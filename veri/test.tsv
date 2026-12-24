@@ -1,0 +1,840 @@
+ya otuz m irtifa düşr lütfen	alcal 30
+drone şark aç.	reddet
+REİS GÖKYÜZÜNE DOĞRU GİT 1 METRE Bİ	yuksel 1
+reis gediğin yere git	eve_don
+bi aşağ sal kendini 9 metre kadar lütfen	alcal 9
+KRAL SAAT KAÇ LÜTFEN	reddet
+Biraz yukarı doğru süzül bi	yuksel
+hafifçe sol tarafa git 30 metre şimdi	git sol 30
+Şimdi 6 metre geri çek hemen	git geri 6
+HIZLI GİT	hiz 6
+şimdi motoru kapat	reddet
+Bİ BEKLE Bİ	bekle
+drone ileri uç 40 mere hemen	git ileri 40
+azıcık on beş metre kadar inme şimdi	reddet
+TAMAM İLERİ GEL 14 METRE KADAR Bİ	git ileri 14
+ŞÖYLE EVE DÖNÜŞ YAP HEMEN	eve_don
+azıcık yirmi beş metre dönme lütfen	reddet
+Hafifçe aşağı in on bir metre lütfen	alcal 11
+hadi sağ kanada doğru kay!	git sag
+kral başlangıç noktasına git bi	eve_don
+biraz geri gel bakalım	git geri
+Bi havada bekle	bekle
+drone 20 m öne git!	git ileri 20
+aşağı sal kendini ya	alcal
+Azıcık geriye git 22 metre lütfen	git geri 22
+Lütfen otuz m sağa kay hemen	git sag 30
+otuz metre aşağı sal kendini	alcal 30
+sekiz metre yere yaklaş!	alcal 8
+Kral bekle biraz lütfen	bekle
+hafifçe geldiğin yere git hemen	eve_don
+Drone yukarı tırman 28 m ya	yuksel 28
+şu an bana çay getir ya	reddet
+hafifçe bkle biraz	bekle
+ŞİMDİ ARKAYA DOĞRU KAÇ!	git geri
+reis iniş yap.	in
+şimdi ere dokun.	in
+KRAL SAĞ KANADA DOĞRU KAY LTFEN	git sag
+lütfen dört m sol köşeye doğru uç.	git sol 4
+şu an biraz yavaşla	hiz 2
+lütfen ileri gel 24 metre şimdi	git ileri 24
+Hadi yüksel lütfen	yuksel
+şimdi sol köşeye doğru uç şimdi	git sol
+Bİ KALK 1 METRE	kalk 1
+İki metre irtifa düşür	alcal 2
+tamam yukarı al yirmi metre kadar lütfen	yuksel 20
+ya arkaı dön bakalım	don sag 180
+hafifçe aşağı in.	alcal
+reis yere yaklaş 12 metre	alcal 12
+Tamam 16 metreye kalk!	kalk 16
+sağa dön 90 derece!	don sag 90
+lütfen yerine kal ya	bekle
+Şöyle arkanı dön bakalım	don sag 180
+hava nasıl.	reddet
+7 METREYE KALK!	kalk 7
+Şimdi geldiğin yere dön.	eve_don
+iniş yap hemen	in
+Drone hızı artır	hiz 6
+şimdi aşağı git bakalım	alcal
+bi kıpırdama lütfen	bekle
+şu an sağa doğru yüz seksen derec dön	don sag 180
+HADİ IŞIKLARI AÇ	reddet
+Kral 45 derece sola dön bakalım	don sol 45
+drone eri çek 21 m	git geri 21
+ŞİMDİ YİRMİ SEKİZ M SAĞA KAYDIR BAKALIM	git sag 28
+biraz aşağı git 29 metre lütfen	alcal 29
+azıcık eve dönüş yap!	eve_don
+azıcık yere otur	in
+biraz 2 mete kalk lütfen	kalk 2
+Hadi ileri sür lütfen	git ileri
+lütfen sol tarafa yanaş yirmi iki metre	git sol 22
+şu an hız 5 olsun	hiz 5
+tamam inişe geç	in
+Saniyede 5 metre hızla git hemen	hiz 5
+şimdi on sekiz metre aşağı in bakalım	alcal 18
+DRONE SOLA GİT!	git sol
+Tamam sola git 21 metre	git sol 21
+bi in bakalım	in
+ya on dört metre ileri gitme hemen	reddet
+biraz başlangıca dön lütfen	eve_don
+ileri gitme	reddet
+Aıcık yere iniş yap lütfen	in
+Şu an sağa yüz yirmi derece dön.	don sag 120
+tamam yirmi dört metre kadar sol köşeye doğru uç	git sol 24
+Şimdi saniyede üç metre hızla git şimdi	hiz 3
+15  GERİYE SÜZÜL BAKALIM	git geri 15
+Kalk on yedi metreye bi	kalk 17
+tamam olduğun yerde bekle	bekle
+şimdi irtifa kaybet yirmi dört metre	alcal 24
+şimdi hızı 5 yap şimdi	hiz 5
+lütfen aşağı in 15 metre hemen	alcal 15
+bi dönme	reddet
+İleriye git yüz metre kadar ya	git ileri 100
+hadi 14 m ilerle.	git ileri 14
+tamam nasılsın	reddet
+Ya yere inş yap bi	in
+Teşekkürler	reddet
+sol köşeye doğru uç 29 m bakalım	git sol 29
+hafifçe sola kır yirmi dokuz m bi	git sol 29
+REİS KALKIŞ NOKTASINA DÖN HEMEN	eve_don
+Şimdi ola git 1 metre hemen	git sol 1
+hafifçe video kaydet bakalım	reddet
+ŞÖYLE HIZI SANİYEDE YEDİ METRE YAP LÜTFEN	hiz 7
+yere kon lütfen	in
+azıcık hemen i hemen	in
+ya yere yaklaş yüz metre kadar ya	alcal 100
+hafifçe 14 metre kadar yukarı tırman	yuksel 14
+şöyle 2 metre geri gel biraz.	git geri 2
+Bi ileri doğru git ya	git ileri
+ya 60 derece sola dön!	don sol 60
+Hafifçe on altı m ilerle	git ileri 16
+Tamam yüz metre sol tarafa yanaş lütfen	git sol 100
+reis eve geri dön bakalım	eve_don
+dönme bi	reddet
+hadi hız  olsun lütfen	hiz 8
+Azıcık ileri gel 8 metre.	git ileri 8
+Tamam sağa dön doksan derece	don sag 90
+BİRAZ YAVAŞÇA İN.	in
+hafifçe sağa gitme!	reddet
+Reis sol tarafa git yedi metre lütfen	git sol 7
+tamm havada bekle.	bekle
+Tamam eve git	eve_don
+Geri çek on br m	git geri 11
+50 METREYE HAVALAN LÜTFEN	kalk 50
+kral 11 m ileri sür bakalım	git ileri 11
+şöyle 19 metre kadar ileriye git lütfen	git ileri 19
+bi yere in şimdi	in
+drone 50 metre sola kaydır lütfen	git sol 50
+Drone arkanı dön.	don sag 180
+ris hızlı git.	hiz 6
+on iki metre kadar sağ kanada doğru kay	git sag 12
+biraz in bakalım	in
+bi yüz m irtifa kazan lütfen	yuksel 100
+drone yukarı git 11 metre bi	yuksel 11
+18 metre kadar sola doğru uç lütfen	git sol 18
+on dört metre kadar geriye süzül bi	git geri 14
+Lütfen ileri doğru git on yedi m ya	git ileri 17
+şöyle sola kır 14 metre kadar hemen	git sol 14
+hafifçe havada kal	bekle
+reis haalan.	kalk
+13 metre yüksekliğe havalan	kalk 13
+drone 26 metre kadar sol köşeye doğru uç bi	git sol 26
+reis pervaneleri durdur bi	reddet
+drone yukarı uç.	yuksel
+yere in ya	in
+Bİ ÜÇ METRE İERİ UÇ	git ileri 3
+Reis hızlı git bakalım	hiz 6
+azıcık geri çek.	git geri
+25 metrey havalan bi	kalk 25
+Şu an havalan 6 metre	kalk 6
+Bİ 11 M ALÇAL ŞİMDİ	alcal 11
+biraz ileri gitme şimdi	reddet
+şimdi havada bekle hemen	bekle
+Sol tarafa git!	git sol
+şöyle yavaş git	hiz 2
+şimdi yere dokun	in
+Kral on dört metre kadar ileri gel.	git ileri 14
+Bi on dokuz m gökyüzüne doğru git!	yuksel 19
+bi inişe başla bi	in
+hadi 9 m kalkma.	reddet
+bi 17 metre yukarı git	yuksel 17
+Nasılsın.	reddet
+17 metre gökyüzüne doğru git bakalım	yuksel 17
+reis havada kal ya	bekle
+azıcık merhaba!	reddet
+geriye git yirmi iki metre kadar	git geri 22
+biraz sağa git 20 metre kadar bi	git sag 20
+hafifçe yirmi beş metre kadar düz devam et şimdi	git ileri 25
+Ya hızlı git şimdi	hiz 6
+reis geriye git sekiz metre bakalım	git geri 8
+hızı saniyede 5 metre yap hemen	hiz 5
+kral yere yaklaş yirmi dokuz metre	alcal 29
+Hadi yirmi sekiz metre sol tarafa git ya	git sol 28
+azıcık yavaş git bi	hiz 2
+Bi aşağı sal kendini.	alcal
+TAMAM AŞAĞI GİT YÜZ METRE KADAR	alcal 100
+drone yukarı doğru süzül yirmi bir metre bakalım	yuksel 21
+Biraz arkaya doğru kaç şimdi	git geri
+Bİ İNİŞ YAP Bİ	in
+lütfen otuz metre kadar sağa kay	git sag 30
+TAMAM 1 METRE GERİYE GİT ŞİMDİ	git geri 1
+Ya iniş yap	in
+azıcık sağa gitme ya	reddet
+şimdi on metre aşağı git!	alcal 10
+ŞİMDİ ŞARKI AÇ A	reddet
+IŞIKLARI AÇ	reddet
+Ya yukarı tırman bi	yuksel
+tamam üç metre sağa kır	git sag 3
+tamam sola kır yedi m	git sol 7
+şu an yirmi beş metre yere yaklaş!	alcal 25
+yüz yirmi derece sola dön ya	don sol 120
+drone 30 m sol tarafa yanaş ya	git sol 30
+şu an 23 metre kadar ileri sür lütfen	git ileri 23
+bi ileri gel ya	git ileri
+lütfen havalan!	kalk
+şu an aşağı sal kendini lütfen	alcal
+Ya ilerle ya	git ileri
+şu an 9 metre kadar yukarı al	yuksel 9
+ŞÖYLE ALÇAL DOKUZ METRE KADAR!	alcal 9
+Şu an arkaya doğru kaç dokuz m	git geri 9
+hızı 3 yap	hiz 3
+bi inişe geç lütfen	in
+şimdi kıpırdama.	bekle
+AZICIK YERE İNİŞ YAP.	in
+ya kalkış noktasına dön	eve_don
+lütfen ileiye git hemen	git ileri
+biraz yere kon lütfn	in
+şu an ileriye git 50 m bi	git ileri 50
+REİS YUKARI ÇIK YİRMİ BE M	yuksel 25
+kral sola doğru 15 derece dön şimdi	don sol 15
+tamam sekiz metre sola kır	git sol 8
+Lütfen 10 metre kalk bkalım	kalk 10
+İleriye git on sekiz metre lütfen	git ileri 18
+bi hız 3 olsun lütfen	hiz 3
+LÜTFEN SAĞA DOĞRU YÜZ SEKSEN DERECE DÖN BAKALIM	don sag 180
+biraz geri git.	git geri
+18 metre kada irtifa kaybet ya	alcal 18
+şimdi yirmi iki metre yüksekliğe havalan şimdi	kalk 22
+hafifçe yere iniş yap bi	in
+25 metre alçal	alcal 25
+BİRAZ SANİYEDE ON METRE HIZLA GİT LÜTFEN	hiz 10
+Biraz kalkış noktasına dön bi	eve_don
+YERE KON	in
+YA VE GEL YA	eve_don
+kalk 22 metree bakalım	kalk 22
+şu an yirmi bir m geri gel	git geri 21
+geri git 22 metre kadar	git geri 22
+REİS BUGÜN GÜNLERDEN NE!	reddet
+lütfen kalktığın yere dön bi	eve_don
+tamam 13 metreye kalk	kalk 13
+reis dönme hemen	reddet
+Azıcık sol tarafa git dokuz metre kadar hemn	git sol 9
+Bi arkanı dö!	don sag 180
+azıcık kalkma bi	reddet
+TAMAM SABİT DUR YA	bekle
+HAFİFÇE GERİ GEL BİRAZ 29 METRE ŞİMDİ	git geri 29
+25 metre yüksekliğe havalan ya	kalk 25
+ŞİMDİ ALÇAL 28 METRE YA	alcal 28
+şu an sola git kırk metre kadar lütfen	git sol 40
+ya hız 2 olsun!	hiz 2
+hafifçe 5 metreye kalk	kalk 5
+Beş metre kalk hemen	kalk 5
+şimdi kalkış noktasına dön bakalım	eve_don
+bi geri gel biraz altı metre!	git geri 6
+bi adın ne lütfen	reddet
+Reis saat kaç	reddet
+hadi biraz yavaşla bi	hiz 2
+lütfen sola kır yirmi üç metre	git sol 23
+şöyle biraz hızlan hemen	hiz 6
+HADİ YİRMİ ALTI METRE ÖNÜNE DOĞRU İLERLE LÜTFEN	git ileri 26
+hafifçe 40 metreye kalk bakalım	kalk 40
+YA SEKİZ METRE KADAR SAĞ TARAFA GİT	git sag 8
+ya sola otuz derece dön	don sol 30
+geldiğin yere git ya	eve_don
+ŞİMDİ DUR BİRAZ	bekle
+Lütfen geri gel on iki metre kadar lütfen	git geri 12
+Şimdi sola kırk beş derece dön bi	don sol 45
+drone 9 metreye kalk şimdi	kalk 9
+lütfen yirmi iki m sağ tarafa doğru ilerl ya	git sag 22
+drone bana kahve getir bakalım	reddet
+Bİ SAĞA GİTME	reddet
+geri git hemen	git geri
+Kral 28 m sol köşeye doğru uç.	git sol 28
+tamam saat kaç!	reddet
+şu an sağ tarafa doğru ilerle 29 metre kadar şimdi	git sag 29
+SAĞA ALTMIŞ DERECE DÖN YA	don sag 60
+lütfen yere inmeni istiyorum bakalım	in
+şimdi 30 metre biraz in.	alcal 30
+Lütfen irtifa düşür şimdi	alcal
+Tamam otuz metre kalkma bi	reddet
+rei kalktığın yere dön.	eve_don
+biaz sola gitme	reddet
+reis aşağı git 28 metre kadar.	alcal 28
+drone yukarı al yirmi iki metre	yuksel 22
+şu an sağa ka sekiz metre hemen	git sag 8
+azıcık sağa gitme	reddet
+ya yukarı doğru süzül bakalım	yuksel
+Tamam alçal bir metre kadar bakalım	alcal 1
+Lütfen 13 m geri çek	git geri 13
+bekle biraz hemen	bekle
+kral başlangıca dön ya	eve_don
+LÜTFEN GELDİĞİN YERE DÖN	eve_don
+hafifçe kalkış oktasına dön!	eve_don
+sola kay dört metre kadar hemen	git sol 4
+Tamam geldiğin yere dön bakalım	eve_don
+lütfen inme!	reddet
+HAFİFÇE SOLA DÖN KIRK BEŞ DERECE!	don sol 45
+Sola doğru 45 derece dön!	don sol 45
+geri çek 6 metre kadar şmdi	git geri 6
+şu an kalk hemen	kalk
+kral yukarı doğru süzül on dokuz metre kadar lütfen	yuksel 19
+azıcık yukarı çık!	yuksel
+YİRMİ M YUKARI DOĞRU SÜZÜL	yuksel 20
+Reis ileri doğru git 7 metre	git ileri 7
+ya yedi metre kadar geri gel biraz	git geri 7
+Biraz hızı düşür.	hiz 2
+Bİ YUKARI DOĞRU SÜZÜL 22 METRE	yuksel 22
+Drone 7 metre sağ tarafa git ya	git sag 7
+şöyle 16 metre kadar sola kay	git sol 16
+Azıcık gökyüzüne doğru git 10 m hemen	yuksel 10
+biraz yukarı git	yuksel
+Drone geri gitme	reddet
+hava nasıl lütfen	reddet
+kral kalk 12 metre.	kalk 12
+Bi yirmi üç metre kadar yukarı tırman lütfen	yuksel 23
+lütfen yuarı uç bakalım	yuksel
+bi yukarı git yirmi üç metre.	yuksel 23
+biraz sağ tarafa doğru ilerle 26 metre kadar ya	git sag 26
+şöyle hızı 7 yap!	hiz 7
+15 derece sola dön	don sol 15
+kral sağa git bi	git sag
+kral sola doğru uç!	git sol
+hafifçe 24 metre kadar biraz in	alcal 24
+TAMAM 12 METRE YUKARI GİT Bİ	yuksel 12
+yirmi dokuz metre kadar geriye süzül hemen	git geri 29
+bi rakımı artır 6 m şimdi	yuksel 6
+reis inişe başla	in
+şimdi yukarı doğru süzül bi	yuksel
+şu an kalkış yap	kalk
+Hafifçe beş metre gökyüzüe doğru git bakalım	yuksel 5
+azıcık kalk bi	kalk
+eve git.	eve_don
+Biraz hz dört olsun lütfen	hiz 4
+ON BEŞ METE İLERİ GİTME LÜTFEN	reddet
+29 METRE KALK!	kalk 29
+Azıcık eve dön	eve_don
+HADİ YUKARI DOĞRU SÜZÜL ÜÇ M	yuksel 3
+kırk metre kadar sağa it hemen	git sag 40
+ŞİMDİ SAĞA DOĞRU DOKSAN DERECE DÖN	don sag 90
+Ya sağa dön yüz yirmi derece ya	don sag 120
+Bİ İNİŞE GEÇ ŞİMDİ	in
+drone biraz in baalım	alcal
+beş metre geri gel biraz lütfen	git geri 5
+şimdi ileri doğu git bi	git ileri
+Hafifçe yere otur	in
+TAMAM HIZI SANİYEDE ÜÇ ETRE YAP	hiz 3
+Dört metre alçalma	reddet
+Şimdi 21 metre zemine yaklaş lütfen	alcal 21
+azıcık yavaşla	hiz 2
+şu an sol trafa yanaş yirmi iki metre	git sol 22
+Biraz geri git	git geri
+GERİ ÇEKİL BAKAIM	git geri
+bi iniş gerçekleştir.	in
+ya on üç metre arkaya doğru kaç.	git geri 13
+Reis kıpırdama lütfen	bekle
+Kral kalktığın yere dön ya	eve_don
+Havalan	kalk
+şimdi iniş gerçekleştir	in
+Yere kon lütfen	in
+tamam alçal 1 metre	alcal 1
+bi 9 metre yüksekliğe havalan bi	kalk 9
+Reis yavaşça in	in
+LÜTFEN SAĞA DOĞU YÜZ SEKSEN DERECE DÖN LÜTFEN	don sag 180
+reis inişe geç bi	in
+hadi sağa doğru 90 derece dön!	don sag 90
+biraz yirmi bir metre sola kay bi	git sol 21
+biraz kaç yaşındasın.	reddet
+tamam yukarı uç beş m.	yuksel 5
+kral aşağı in dört metre lütfen	alcal 4
+Sağa dön yüz yirmi derece	don sag 120
+şimdi yere otur.	in
+hafifçe yirmi sekiz metre sol köşeye doğru uç!	git sol 28
+LÜTFEN GERİ ÇEK YÜZ MTRE KADAR	git geri 100
+AZICIK 23 METRE İLERLE!	git ileri 23
+kral aşağı sal kendini 13 metre kadar.	alcal 13
+ŞU AN HEMEN İN LÜTFN	in
+ya yüz seksen derece sağa dön ya	don sag 180
+inie geç ya	in
+Yere ini yap!	in
+tamam sağa kır 20 metre	git sag 20
+lütfen geri gel biraz altı metre kadar şimdi	git geri 6
+ŞİMDİ 8 METRE KADAR YUKARI DOĞRU SÜZÜL BAKALIM	yuksel 28
+drone pervaneleri durdur lütfen	reddet
+drone yirmi altı metre sağa git	git sag 26
+40 metre yüksekliğe havalan!	kalk 40
+Drone başlangıca dön	eve_don
+biraz başlangıç noktasına dön bakalım	eve_don
+azıcık geri dön yzünü	don sag 180
+lütfen yirmi sekiz metre sola git şimdi	git sol 28
+dokuz metre yukarı çık ya	yuksel 9
+sol köşeye doğru uç bi	git sol
+azıcık hzı saniyede dokuz metre yap bi	hiz 9
+drone kalk 40 metreye	kalk 40
+Bi 12 m aşağı git şimdi	alcal 12
+lütfen nasılsın bakalım	reddet
+Ya 25 metre dönme	reddet
+Şu an havalan 21 metre bakaım	kalk 21
+şimdi sağa git beş metre!	git sag 5
+bi sol köşeye doğru uç 3 metre kadar lütfen	git sol 3
+Hadi yirmi dokuz metre kadar sağa kaydır hemen	git sag 29
+yüksel lütfen	yuksel
+SOL KÖŞEYE DOĞRU UÇ ON İKİ METRE.	git sol 12
+tamam arkaya doğru kaç	git geri
+Şöyle yirmi beş metre kdar gökyüzüne doğru git.	yuksel 25
+zemine yaklaş 22 metre	alcal 22
+biraz başlangıç noktasına git bakalım	eve_don
+hafifçe sola doğru yüz yirmi derece dön bakalım	don sol 120
+6 METRE OL TARAFA YANAŞ.	git sol 6
+şu an sağa kaydır hemen	git sag
+tamam yedi metre irtifa kaybet ya	alcal 7
+Drone ilerle yirmi m bi	git ileri 20
+şu an bana kahve getir bi	reddet
+şimdi sola dön 30 derece	don sol 30
+Ya kalk lütfen	kalk
+ÖNE GİT YEDİ METRE KADAR BAKALIM	git ileri 7
+yukarı al	yuksel
+zemine yaklaş	alcal
+düz devam et lütfen	git ileri
+Drone hızı artır.	hiz 6
+Şöyle irtifa düşür bi	alcal
+şöyle kalk 7 metreye.	kalk 7
+YA ARKAYA DOĞRU KAÇ.	git geri
+Dört m irtifa kaybet bakalım	alcal 4
+sağa gitme!	reddet
+bi ileriye git şimdi	git ileri
+şu an 7 metre yukarı git bi	yuksel 7
+azıcık on metre kadar geriye git şimdi	git geri 10
+11 METRE YÜKSEKLİĞE HAVALAN BAKALIM	kalk 11
+hadi 14 metre geri gel biraz ya	git geri 14
+Şimdi geldiğin yere git hemen	eve_don
+şu an adın ne şimdi	reddet
+reis saat kaç	reddet
+hadi on dokuz metre kadar dönme bi	reddet
+Şmdi iki metre kadar irtifa kaybet!	alcal 2
+1 METRE KADAR SAĞA GİT BAKALIM	git sag 1
+hadi üç metre sağa kaydır	git sag 3
+HAFİFÇE YUKARI UÇ 1 M HEMEN	yuksel 1
+azıcık yirmi üç etre kadar dönme	reddet
+şimdi in	in
+tamam sağa dön on beş derece	don sag 15
+Şu an irtifa kaybet 1 metre hemen	alcal 1
+tamam yukarı doğru süzül bi	yuksel
+hadi in şimdi	in
+ya yukarı al 12 metre ya	yuksel 12
+lütfen 7 m biraz in.	alcal 7
+drone yukarı git	yuksel
+Yere otur	in
+kral 9 m sağa kır lütfen	git sag 9
+ya 40 m ileri sür şimdi	git ileri 40
+şimdi 20 metre yüksekliğe havalan.	kalk 20
+hafifçe bugün günlerden ne şimdi	reddet
+ya sol tarafa yanaş	git sol
+şöyle dört metre sağa kaydır ya	git sag 4
+şöye 45 derece sola dön!	don sol 45
+şöyle hızlı git hemen	hiz 6
+hadi in.	in
+şöyle 22 metre zemine yaklaş ya	alcal 22
+ŞU AN 5 METRE GERİYE GİT	git geri 5
+hafifçe arkanı dön hemen	don sag 180
+tamam sağa kay lütfen	git sag
+Biraz 1 metre kalk!	kalk 1
+AŞAĞI GİT YİRMİ SEKİZ METRE YA	alcal 28
+şu an sola doğru yüz seksen derece dön	don sol 180
+biraz hız 2 olsun	hiz 2
+TAMAM MERHABA HEMEN	reddet
+AZICIK ÜÇ METRE KALK Bİ	kalk 3
+AZICIK 1 METRE İLERİ GİTME ŞİMDİ	reddet
+aşağı sal kendini 20 metre kadar hemen	alcal 20
+Tamam zemine yaklaş 5 metre ya	alcal 5
+şimdi 28 metre geriye süzü lütfen	git geri 28
+Şimdi saniyede 6 metre hızla git bi	hiz 6
+reis aşağı sal kendni şimdi	alcal
+kral başlangıca dön bi	eve_don
+hafifçe ileri doğru git 25 m	git ileri 25
+geri dön yüzünü şimdi	don sag 180
+şöyle sağa dön 30 derece!	don sag 30
+reis zemine yaklaş yirmi altı metre ya	alcal 26
+ŞİMDİ 26 METRE RKIMI ARTIR Bİ	yuksel 26
+kral aşağı in 2 m bakalım	alcal 2
+ya yirmi yedi m sol tarafa git şimdi	git sol 27
+şöyle pencereden çık	reddet
+kalkış yap ltfen	kalk
+Hafifçe geri git on yedi m	git geri 17
+TAMAM 6 METRE KALK LÜTFEN	kalk 6
+reis ilerle yirmi ç metre	git ileri 23
+şöyle ileri doğru git altı metre ya	git ileri 6
+hafifçe sağa doğru doksan derece dön hemen	don sag 90
+KRAL HAVALAN 2 METRE LÜTFEN	kalk 2
+Şimdi sağa kay yirmi dokuz metre bakalım	git sag 29
+ya kalkış noktasına dön bakalım	eve_don
+Ya saniyede altı metre hızla git lütfen	hiz 6
+Azıcık dur bakalım	bekle
+ris irtifa düşür on metre.	alcal 10
+lütfen altı m gökyüzüne doğru git ya	yuksel 6
+lütfen inişe geç bi	in
+Reis 11 metre kadar irtifa kaybet şimdi	alcal 11
+Şu an yukarı doğru süzül on bir m!	yuksel 11
+tamam 7 metre yüksel lütfen	yuksel 7
+hafifçe sağa doğru uç yirmi beş metre ya	git sag 25
+biraz dönme	reddet
+bi ilerle yirmi üç metre kadar.	git ileri 23
+tamam hızı saniyede 2 metre yap	hiz 2
+şöyle gökyüzüne doğru git 3 metre	yuksel 3
+biraz 8 metre sol tarafa yanaş	git sol 8
+azıcık irtifa kazan 13 metre kadar hemen	yuksel 13
+İleri gel 26 metre bakalım	git ileri 26
+HADİ SOL TARAFA GİT DOKUZ METRE YA	git sol 9
+Bi inişe geç bakalım	in
+ŞÖYLE AŞAĞI SÜZÜL 1 M.	alcal 1
+şimdi geldiğin yere git lütfen	eve_don
+arkaya doğru kaç on iki metre şimdi	git geri 12
+tamam 29 m sola doğru uç	git sol 29
+Lütfen sola dön yüz yirmi derece	don sol 120
+şöyle dur biraz.	bekle
+İKİ METRE SAĞA KIR LÜTFEN	git sag 2
+Reis önüne doğru ilerle 19 metre kadar!	git ileri 19
+biraz geri çek yüz metre kadar	git geri 100
+hafifçe yere yaklaş 40 metre ya	alcal 40
+şimdi hızı 5 yap hemen	hiz 5
+ya sola kay	git sol
+Braz eve dön	eve_don
+hız 10 olun	hiz 10
+hadi havalan on dört metre hemen	kalk 14
+Şöyle yirmi dokuz m aşağı in şimdi	alcal 29
+4 metre yüksekliğe havalan hemen	kalk 4
+şimdi eve gel lütfen	eve_don
+Ya yerden kalk şimdi	kalk
+iniş gerçekleştir bakalım	in
+şu an yüz metre inme bakalım	reddet
+şimdi otuz metre kadar sola kır	git sol 30
+şimdi geri git 4 metre kadar bakalım	git geri 4
+Lütfen yukarı al  metre ya	yuksel 2
+biraz on m geri gel	git geri 10
+Azıcık hızı saniyede 7 metre yap bakalım	hiz 7
+Reis alçal on iki metre kadar hemen	alcal 12
+reis müzik çal hemen	reddet
+bi sağa dön 60 derece hemen	don sag 60
+şimdi hava nasıl	reddet
+bi aşağı süzül elli metre	alcal 50
+Res sola kır on yedi metre kadar bi	git sol 17
+ŞU AN 23 M SOL TARAFA GİT Bİ	git sol 23
+Ya hızı artır hemen	hiz 6
+Bi sola kay	git sol
+biraz 18 metre ileri gitme bi	reddet
+kral hızı saniyede beş metre yap!	hiz 5
+şimdi yerinde dur	bekle
+50 m yukarı doğru süzül!	yuksel 50
+ya altmış derece sağa dön bakalım	don sag 60
+reis sola kay on metre kadar şimdi	git sol 10
+azıcık eri gel biraz	git geri
+hemen in bi	in
+ŞÖYLE HIZI 10 YA ŞİMDİ	hiz 10
+Bi 7 metreye havalan	kalk 7
+hadi takla at!	reddet
+krl ileriye git	git ileri
+ŞU AN HIZLAN LÜTFEN	hiz 6
+tamam 27 metre kadar yüksel	yuksel 27
+reis öne git bakalım	git ileri
+LÜTFEN SAĞA DÖN YÜZ SEKSEN DERECE!	don sag 180
+yukarı tırman.	yuksel
+ŞU AN GELDİĞİN YERE GERİ DÖN BAKALIM	eve_don
+Azıcık alçal!	alcal
+şu an sağa gime şimdi	reddet
+ŞİMDİ YAVAŞÇA İN!	in
+şöyle 6 metre kadar sağa kaydır bakalım	git sag 6
+bi havalan hemen	kalk
+Hafifçe 20 m yükselme	reddet
+Tamam geri gel biraz 23 metre kadar!	git geri 23
+Kral yimi sekiz metre sola kaydır	git sol 28
+kral ileriye git	git ileri
+On dört metreye havalan.	kalk 14
+alçalma!	reddet
+lütfen yere inmeni istiyorum	in
+geri çek şimdi	git geri
+lütfen on dokuz m zemine yaklaş hemen	alcal 19
+Bİ ARKAYA DOĞRU KAÇ YA	git geri
+tamam hızı 7 yap ya	hiz 7
+şöyle geldiğin yere git	eve_don
+azıcık hızı düşür	hiz 2
+şöyle yere inmeni istiyorum hemen	in
+kral saniyede 4 metre hızla git	hiz 4
+on beş metre ileri git bakalım	git ileri 15
+TAMAM İLERİ DOĞRU GİT 3 METRE YA	git ileri 3
+biraz inme bakalım	reddet
+tamam aşağı süzül otuz metre bi	alcal 30
+Geri gitme	reddet
+hafifçe irtifa kazan 22 metre	yuksel 22
+Yüz yirmi derece sağa dön bakalım	don sag 120
+TAMAM ZEMİNE YAKLAŞ 10 M BAKALIM	alcal 10
+REİS İLERİ DOĞRU GİT YA	git ileri
+On dokuz m yukarı al	yuksel 19
+şimdi irtifa kaybet 4 m bi	alcal 4
+lütfen inişe başla!	in
+Bi ileri sür dokuz metre ya	git ileri 9
+hafifçe yukarı al bakalım	yuksel
+Drone video kaydet bi	reddet
+Şu an yukarı çık 12 m bi	yuksel 12
+lütfen 20 metre irtifa kaybet	alcal 20
+Hafifçe hızı üç yap ya	hiz 3
+Tamam yerinde kal hemen	bekle
+hafifçe 18 metre yüksekliğe havalan	kalk 18
+Hadi n dört metre sol tarafa git ya	git sol 14
+şu an yavaşla hemen	hiz 2
+aşağı süzül.	alcal
+LÜTFEN YERE YKLAŞ YÜZ METRE	alcal 100
+azıcık yerden kalk	kalk
+drne 15 metre yükselme bi	reddet
+Biraz yirmi iki metre kadar sağa kay.	git sag 22
+ya sola dön 30 derece	don sol 30
+drone kıpırdama bi	bekle
+ya öne git hemen	git ileri
+Azıcık aşağı süzül 18 metre kadar lütfen	alcal 18
+Drone yirmi dört metre kadar sağa doğru uç!	git sag 24
+olduğun yerde kal	bekle
+tamam 20 metre kadar geriye süzül	git geri 20
+azıcık dokuz metre kadar sol tarafa git	git sol 9
+drone 90 derece sola dön bi	don sol 90
+bi pervaeleri durdur	reddet
+lütfen yüz yirmi derece sağa dön bakalım	don sag 120
+tamam ieri uç.	git ileri
+HADİ AŞAĞI SÜZÜL 23 M LÜTFEN	alcal 23
+geri dön yüzünü bi	don sag 180
+drone 22 metreye havalan	kalk 22
+kral 16 metre biraz in	alcal 16
+drone havalan 20 metre hemen	kalk 20
+şöyle sola kay yirmi üç m ya	git sol 23
+yere in şimdi	in
+drone olduğun yerde kal	bekle
+ŞÖYLE HIZI  YAP ŞİMDİ	hiz 8
+TAMAM 5 METRE GERİ ÇEKL YA	git geri 5
+reis irtifa düşür bakalım	alcal
+şu an sola git şimdi	git sol
+Biraz sağa doğru uç on iki metre kadar şimdi	git sag 12
+Sabit dur	bekle
+on yedi metre geri el	git geri 17
+Hafifçe hızlı git.	hiz 6
+azıcık yirmi bir m yere yalaş ya	alcal 21
+Drone ileri uç 21 m lütfen	git ileri 21
+şu an hızlı git	hiz 6
+kral inişe başla ya	in
+ya kalkış yap hemen	kalk
+Lütfen bir metre kadar geri gel biraz.	git geri 1
+kral geri gel biraz	git geri
+hafifçe on iki metre aşağı in	alcal 12
+Şöyle sağa kır yirmi dört metre kadar	git sag 24
+Biraz sağa doğru 45 derece dön hemen	don sag 45
+uçuşa geç hemen	kalk
+Şöyle ileri sür yirmi altı metre kadar ya	git ileri 26
+biraz 28 mtre sağa kay	git sag 28
+hafifçe sekiz metre yüksekliğe havalan.	kalk 8
+sağa doğru yüz seksen derece dön bakalım	don sag 180
+Ya geri git 6 m	git geri 6
+tamam geri gitme şimdi	reddet
+Şimdi biraz yavaşla bakalım	hiz 2
+reis sola dön 15 derece	don sol 15
+KRAL GERİ ÇEK ON METRE YA	git geri 10
+Lütfen sola doğru 15 derece dön bakalım	don sol 15
+DRONE UÇUŞA GEÇ LÜTFEN	kalk
+Sola kır 13 m	git sol 13
+krl adın ne!	reddet
+azıcık yüz seksen derece sağa dön	don sag 180
+azıcık irtifa kazan yirmi metre kadar	yuksel 20
+şimdi sola doğru uç 19 metre	git sol 19
+irtifa düşür yirmi yedi metre	alcal 27
+ya yukarı uç yirmi yedi m	yuksel 27
+bi sabit dur	bekle
+şu an inme lütfen	reddet
+Şu an 1 m ileri gitme ya	reddet
+Hafifçe on dört metre sola kır.	git sol 14
+Kral dört metre zemine yaklaş şimdi	alcal 4
+bi ileri git yirmi sekiz metre kadar lütfen	git ileri 28
+şöyle adın ne emen	reddet
+tamam geri git lütfen	git geri
+tamam üç metre kadar yükselme!	reddet
+20 M YUKARI UÇ YA	yuksel 20
+Tamam yavaşl!	hiz 2
+Hareket etme şimdi	bekle
+drone hız altı olsun lütfen	hiz 6
+şimdi eve git.	eve_don
+Lütfen yere dokun hemen	in
+şu an aşağı git	alcal
+DRONE ARKAYA DOĞRU KAÇ YİRMİ DÖRT METRE!	git geri 24
+lütfen sola dğru uç kırk metre bi	git sol 40
+HADİ HIZI DÖRT YAP	hiz 4
+Kral aşağı süzül şimdi	alcal
+Hadi 5 m alçal bakalım	alcal 5
+Şu an sağa dön doksan derece hemen	don sag 90
+sağa kır 25 metre kadar	git sag 25
+kalkış yap!	kalk
+drone motoru aç hemen	reddet
+sağa dön 15 derece şimdi	don sag 15
+40 metre yukarı çık.	yuksel 40
+kral sola doğru kırk beş derece dön!	don sol 45
+tamam on iki mete ileriye git bakalım	git ileri 12
+şimdi 3 metre düz devam et	git ileri 3
+gökyüzüne doğru git on bir metre ya	yuksel 11
+Ya 21 metre kadar geri çek hemen	git geri 21
+azıcık fotoğraf çek ya	reddet
+şöyle yirmi iki metre yüksekliğe havalan!	kalk 22
+tamam yavaş git.	hiz 2
+y motoru kapat	reddet
+sağa doğru on beş derece dön!	don sag 15
+kral tam tersine dön	don sag 180
+azıcık geri gel biraz şimdi	git geri
+şöyle saniyede beş metre hızla git	hiz 5
+Şöyle sağa kır üç metre	git sag 3
+BİRAZ İRTİFA KAZAN 25 METRE BAKALIM	yuksel 25
+arkaya doğru kaç on sekiz metre hemen	git geri 18
+geldiğin yere geri dön	eve_don
+reis hız altı olsun ya	hiz 6
+hadi hız 4 olsun şimdi	hiz 4
+hadi sağ tarafa git yedi metre	git sag 7
+LÜTFEN İNİŞ YAP	in
+AZICIK HIZI SANİYEDE YEDİ METRE YAP	hiz 7
+Tamam on yedi metre kadar sağa kaydır hemen	git sag 17
+ya sağ kanada doğru kay yirmi dokuz metre	git sag 29
+biraz sola otuz derece dön ya	don sol 30
+Hadi geri çekil.	git geri
+lütfen kıpırdama.	bekle
+drone yukarı çık 22 metre şimdi	yuksel 22
+yere in	in
+Hadi 9 metreye havalan.	kalk 9
+tamam iki metre sola kay ya	git sol 2
+hafifçe sağa doğru uç 15 metre ya	git sag 15
+kral saniyede üç metre hızla git şimdi	hiz 3
+hadi dokuz m yere yaklaş bakalım	alcal 9
+Bi kalk yüz metreye hemen	kalk 100
+ŞİMDİ SAĞ TARAFA GİT 26 METRE!	git sag 26
+Şimdi yukarı uç!	yuksel
+şöyle sol tarafa git 23 metre kadar.	git sol 23
+şu an yirmi bir metre sağa git	git sag 21
+kral hızı düşür!	hiz 2
+Biraz havalan 11 metre şimdi	kalk 11
+hadi on bir metre yukarı uç şimdi	yuksel 11
+lütfen yukarı tırman otuz metre kadar bakalım	yuksel 30
+bekle braz	bekle
+bi başlangıç noktasına git!	eve_don
+drone 24 metre ileri uç lütfen	git ileri 24
+ya 27 metre kadar yukarı doğru süzül!	yuksel 27
+tamam eve dönüş yap!	eve_don
+Şöyle kıpırdama	bekle
+Şimdi kendini kapat!	reddet
+reis 21 metre kadar yere yaklaş lütfen	alcal 21
+azıcık 12 metre ileri sür	git ileri 12
+şimdi uçuşa geç	kalk
+şöyle bana hikaye anlat!	reddet
+ŞÖYLE SAĞ TARAFA DOĞRU İLERLE!	git sag
+HAFİFÇE SANİYEDE 7 METRE HIZLA GİT HEMEN	hiz 7
+bi 50 m ileri doğru git	git ileri 50
+şöyle dur!	bekle
+kral eve git!	eve_don
+şu an rakımı artır 28 mete kadar	yuksel 28
+hadi yerinde kal şimdi	bekle
+tamam olduğun yerde bekle hemen	bekle
+ya sola dön 45 derece	don sol 45
+kral 13 metre kadar ileri gitme	reddet
+yirmi dört metreye kalk.	kalk 24
+Lütfen arkaya doğru kaç 11 metre lütfen	git geri 11
+kral 50 metre kada sağa kaydır	git sag 50
+azıcı sağ tarafa doğru ilerle 22 metre kadar bi	git sag 22
+40 metre aşağı in	alcal 40
+Şu an yavaş git	hiz 2
+şu an havada bekle bakalım	bekle
+Bi sola dön yüz seksen derece	don sol 180
+ya hızlı git	hiz 6
+biraz arkaya doğru kaç şimdi	git geri
+biraz on beş metre yere yaklaş hemen	alcal 15
+Ya haalan 50 metre.	kalk 50
+drone hızı saniyede 3 metre yap hemen	hiz 3
+reis sol tarafa git yirmi iki metre kadar bi	git sol 22
+DRONE ELLİ METRE KADAR YUKARI TIRMAN BAKALIM	yuksel 50
+kral yavaşla!	hiz 2
+kral geriye süzül 26 metre kadar.	git geri 26
+drone sola on beş derece dön lütfen	don sol 15
+kral kalk elli metreye ya	kalk 50
+kalk iki metreye hemen	kalk 2
+Şimdi elli metre kadar sola kaydır şimdi	git sol 50
+Tamam ileri gitme	reddet
+şimdi kırk beş derece sağa dön lütfen	don sag 45
+ŞU AN 40 METRE YÜKSEKLİĞE HAVALAN	kalk 40
+Bi aşağı süzül yüz metre	alcal 100
+Drone yirmi bir metre rakımı artır.	yuksel 21
+şu an geri gel 19 metre lütfen	git geri 19
+REİS SOLA GİT OTUZ METRE KADAR.	git sol 30
+bi yavaşla	hiz 2
+yukarı tırman 13 metre kadar	yuksel 13
+Kalkma	reddet
+hafifçe biraz hızlan şimdi	hiz 6
+şimdi ileriye git 26 metre	git ileri 26
+şimdi yukarı çık on sekiz m!	yuksel 18
+Hadi dur	bekle
+geriye git şimdi	git geri
+lütfen 25 m zemine yaklaş bi	alcal 25
+bira yavaşça in	in
+Bi sol köşeye doğru uç 2 m lütfen	git sol 2
+Şimdi merhaba lütfen	reddet
+sola dön yüz seksen derece bakalım	don sol 180
+Ya yere dokun	in
+SAĞA DOSAN DERECE DÖN	don sag 90
+AZICIK SAĞA IR 11 METRE	git sag 11
+Hafifçe sağa 15 derece dön	don sag 15
+biraz aşağı git ya	alcal
+Hafifçe kalkış noktasına dön lütfen	eve_don
+Kral sola kır bi	git sol
+Kalk lütfen	kalk
+şimdi kalkış noktasına dön	eve_don
+DRONE DÖRT M İRTİFA KAYBET Bİ	alcal 4
+19 M YUKAI ÇIK LÜTFEN	yuksel 19
+Bİ ELLİ M RAKIMI ARTIR!	yuksel 50
+Lütfen sağa dön 90 derece.	don sag 90
+geldiğin yere git hemen	eve_don
+Hafifçe iniş yap bakalım	in
+ŞÖYLE BAŞLANGIÇ NOKTASINA DÖN.	eve_don
+TAMAM SOLA DÖN KIRK BEŞ DERECE.	don sol 45
+Kral on iki m sağ tarafa doğru ilerle ya	git sag 12
+tamam 18 m sola kır bakalım	git sol 18
+drone yüksel	yuksel
+lüfen sola gitme	reddet
+kral 20 metre sola ky	git sol 20
+hafifçe motoru kapat	reddet
+şöyle yere iniş yap	in
+geri dön yüzünü bakalım	don sag 180
+ŞÖYLE SAĞA DOĞRU UÇ YA	git sag
+ileri git 5 mere ya	git ileri 5
+drone aşağı süzül!	alcal
+şimdi bana kahve getir bi	reddet
+in	in
+Bi yedi metre alçal bi	alcal 7
+hafifçe kalkış yap bi	kalk
+tamam 11 metre sola git	git sol 11
+şu an yüz metre geri çek hemen	git geri 100
+lütfen yüksel	yuksel
+Reis yere otur hemen	in
+şu an 20 metre kadar yukarı doğru süzül şimdi	yuksel 20
+Şöyle on altı metre kadar sağ tarafa git bi	git sag 16
+tamam sola dön yüz seksen derece	don sol 180
+şimdi önüne doğru ilerle on dokuz metre kadar	git ileri 19
+reis ileri doğru git ya	git ileri
+Ya yukarı doğru süzül!	yuksel
+ya yere in	in
+yirmi sekiz metre geri çek bi	git geri 28
+drone zemine yaklaş 14 m ya	alcal 14
+şimdi yirmi altı metre kadar yukarı çık hemen	yuksel 26
+LÜTFEN SAĞA GİT ON DÖRT METRE ŞİMDİ	git sag 14
+HADİ 21 METRE YUKARI TIRMAN	yuksel 21
+hadi kık metre kadar sola kır ya	git sol 40
+bi yirmi beş metre dönme bi	reddet
+drone inişe başla bakalım	in
+şimdi 10 metre sağa kaydır lütfen	git sag 10
+hadi on beş m sağ tarafa git bi	git sag 15
+şöyle yavaşça in lütfen	in

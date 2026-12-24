@@ -1,0 +1,122 @@
+irtifanı artır	yuksel
+daha yukarıya çık	yuksel
+göğe doğru çık	yuksel
+yukarı doğru tırman iki metre	yuksel 2
+üç metre kadar yüksel şimdi	yuksel 3
+yüksekliği biraz arttır	yuksel
+yukarı kaldır kendini	yuksel
+yukarıya yönel	yuksel
+yukarı uç altı metre	yuksel 6
+yükseklik ver biraz	yuksel
+irtifanı düşür	alcal
+biraz aşağıya in	alcal
+aşağı doğru yaklaş	alcal
+iki metre aşağı in	alcal 2
+yüksekliği azalt	alcal
+aşağıya al kendini	alcal
+4 metre alçal bakalım	alcal 4
+irtifayı kıs	alcal
+dört metre kadar aşağı sal	alcal 4
+biraz alçaklara in	alcal
+ileriye doğru uç	git ileri
+biraz ileri gidelim	git ileri
+5 metre ileri atıl	git ileri 5
+ileri hamle yap	git ileri
+karşıya doğru git	git ileri
+yedi metre öne doğru git	git ileri 7
+biraz öne çık	git ileri
+öne doğru süzül	git ileri
+arkaya git	git geri
+geri doğru çekil 4 metre	git geri 4
+biraz geri vites	git geri
+arkana doğru git	git geri
+geri çekil iki metre	git geri 2
+geriye doğru uç	git geri
+6 metre arkaya git	git geri 6
+bir miktar geri gel	git geri
+sağ yöne git	git sag
+sağa doğru 5 metre git	git sag 5
+sağ tarafa kaydır	git sag
+sağa yönel biraz	git sag
+sağa çek	git sag
+3 metre sağa kay	git sag 3
+sağa doğru uç	git sag
+sol yöne git	git sol
+sola doğru 5 metre git	git sol 5
+sol tarafa kaydır	git sol
+sola yönel biraz	git sol
+sola çek	git sol
+3 metre sola kay	git sol 3
+sola doğru ilerle	git sol
+havalanabilir misin	kalk
+uçuşa geç	kalk
+yerden havalan	kalk
+uçuşa başla	kalk
+hadi havalanalım	kalk
+yerden kesil	kalk
+kalkışa geç	kalk
+on beş metreye havalan	kalk 15
+uçuşa geç 8 metre	kalk 8
+12 metre yüksekliğe kalk	kalk 12
+toprağa in	in
+iniş pozisyonuna geç	in
+yere doğru in	in
+hadi artık yere in	in
+inişe geçebilirsin	in
+yere iniver	in
+inebilirsin artık	in
+indirelim artık	in
+yere bırak kendini	in
+iniş yapabilir misin	in
+zemine kon	in
+üssüne dön	eve_don
+evine dön	eve_don
+eve geri gidelim	eve_don
+ana noktaya dön	eve_don
+çıkış noktasına dön	eve_don
+eve doğru ilerle	eve_don
+hadi eve dönelim	eve_don
+kalkış alanına geri git	eve_don
+yola çıktığın noktaya dön	eve_don
+buradan eve dön	eve_don
+olduğun yerde asılı kal	bekle
+pozisyonunu koru	bekle
+yerinde sabit dur	bekle
+bir süre dur	bekle
+kıpırdamadan bekle	bekle
+burada kal	bekle
+dur bakalım	bekle
+hareketsiz kal	bekle
+biraz bekle bakalım	bekle
+şimdilik dur	bekle
+aynen böyle kal	bekle
+kendini sabit tut	bekle
+bana müzik çal	reddet
+kaç saattir uçuyorsun	reddet
+kamerayı çalıştır	reddet
+pil yüzde kaç	reddet
+bir fotoğraf çek	reddet
+hızlıca takla at	reddet
+motorları kapat	reddet
+pervaneleri durdur	reddet
+kendini yok et	reddet
+bana bir fıkra anlat	reddet
+sen kimsin	reddet
+bugün günlerden ne	reddet
+şarkı söyle	reddet
+bana sıcak çorba yap	reddet
+kendi etrafında dön	reddet
+sakın alçalma	reddet
+yukarı çıkmasan iyi olur	reddet
+hiç ileri gitme	reddet
+kablosuz internete bağlan	reddet
+lazer ışını yolla	reddet
+bana pizza söyle	reddet
+telefonumu bul	reddet
+ışıkları yak	reddet
+yarın hava nasıl olacak	reddet
+ders çalışmamı sağla	reddet
+bu odanın fotoğrafını çek	reddet
+başka bir drone çağır	reddet
+sesi aç	reddet
+kıvrılarak havalan ve ışık yak	reddet

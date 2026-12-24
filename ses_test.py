@@ -1,5 +1,8 @@
+import os
 import subprocess
-import whisper
+
+WHISPER_BIN = os.path.expanduser("~/whisper.cpp/build/bin/whisper-cli")
+WHISPER_MODEL = os.path.expanduser("~/whisper.cpp/models/ggml-base-q8_0.bin")
 
 IPUCU = (
     "Türkçe drone uçuş komutları: kalk, havalan, yere in, iniş yap, "
@@ -7,10 +10,6 @@ IPUCU = (
     "sağa git, sola git, sağa dön, sola dön, derece, yavaşla, hızlan, hızı yap, "
     "bir, iki, üç, dört, beş, on, yirmi, doksan metre."
 )
-
-print("Whisper base modeli yükleniyor (ilk seferde ~140 MB indirir)...")
-ses_modeli = whisper.load_model("base")
-print("Hazır!")
 
 
 def ses_kaydet(dosya="komut.wav", sure=4):
@@ -29,12 +28,15 @@ def ses_kaydet(dosya="komut.wav", sure=4):
 
 
 def yaziya_cevir(dosya="komut.wav", ipucu=IPUCU):
-    sonuc = ses_modeli.transcribe(
-        dosya, language="tr", fp16=False, initial_prompt=ipucu
+    # -l tr: Türkçe, -nt: zaman damgası basma, --prompt: kelime ipucu
+    sonuc = subprocess.run(
+        [WHISPER_BIN, "-m", WHISPER_MODEL, "-l", "tr",
+         "-nt", "--prompt", ipucu, "-f", dosya],
+        capture_output=True, text=True, check=True
     )
-    return sonuc["text"].strip()
+    return " ".join(sonuc.stdout.strip().split())
 
 
 if __name__ == "__main__":
     if ses_kaydet():
-        print("Whisper'ın anladığı:", yaziya_cevir())
+        print("whisper.cpp (8-bit) anladığı:", yaziya_cevir())

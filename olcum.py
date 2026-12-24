@@ -42,8 +42,8 @@ def degerlendir(ad):
 
 
 print("=== 1. SADECE KÜÇÜK TRANSFORMER ===")
-degerlendir("test.tsv")
-degerlendir("elle_test_son.tsv")
+degerlendir("veri/test.tsv")
+degerlendir("veri/elle_test_son.tsv")
 ram_sadece_tr = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 print(f"Tepe RAM (sadece Transformer + PyTorch): {ram_sadece_tr:.1f} MB\n")
 

@@ -1,13 +1,13 @@
 import subprocess
 from ucus import baglan
 from komut import calistir
-from model_komut import tahmin, ayristir, duzelt
+from model_komut import tahmin_guvenli, ayristir, duzelt
 from ses_test import ses_kaydet, yaziya_cevir
 
 ONAY_IPUCU = "onayla, iptal, evet, hayır, tamam."
 RET_KELIMELERI = ("iptal", "hayır", "hayir", "yok", "dur", "onaylama")
 ONAY_KOKLERI = ("evet", "onay", "tamam", "uygula")
-
+GUVEN_ESIGI = 0.85
 
 def sesli_onay(dosya="onay.wav", sure=2.5):
     print(f"  Onay için konuş ('onayla' / 'iptal', {sure} sn)...")
@@ -39,8 +39,11 @@ while True:
         print("  Ses algılanamadı.")
         continue
 
-    ham = tahmin(metin)
-    print("  Model çıktısı :", ham)
+    ham, guven = tahmin_guvenli(metin)
+    print(f"  Model çıktısı : {ham} (güven: %{guven * 100:.1f})")
+    if guven < GUVEN_ESIGI:
+        print("  Düşük güven — komut uygulanmadı, lütfen tekrar söyle.")
+        continue
     komut, eksik = ayristir(ham)
 
     if komut is None:

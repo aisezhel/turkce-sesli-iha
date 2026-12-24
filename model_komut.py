@@ -53,18 +53,26 @@ def kodla(metin):
 
 
 @torch.no_grad()
-def tahmin(cumle):
-    """Türkçe cümleyi alır, modelin ürettiği kısa komut metnini döner."""
+def tahmin_guvenli(cumle):
+    """(komut_metni, guven) döner. guven: adımlardaki en düşük olasılık (0-1)."""
     src = torch.tensor([kodla(duzelt(cumle)) or [3]])
-    ys = torch.tensor([[1]])                      # <bos> ile başla
+    ys = torch.tensor([[1]])
+    guvenler = []
     for _ in range(25):
         cikti = model(src, ys)
-        sonraki = cikti[:, -1, :].argmax(dim=-1)  # en olası sonraki harf
+        olasiliklar = torch.softmax(cikti[:, -1, :], dim=-1)
+        en_yuksek, sonraki = olasiliklar.max(dim=-1)
+        guvenler.append(en_yuksek.item())
         ys = torch.cat([ys, sonraki.unsqueeze(1)], dim=1)
-        if sonraki.item() == 2:                   # <eos> gelince dur
+        if sonraki.item() == 2:
             break
     idler = [i for i in ys[0].tolist()[1:] if i > 3]
-    return "".join(id2harf[i] for i in idler)
+    guven = min(guvenler) if guvenler else 0.0
+    return "".join(id2harf[i] for i in idler), guven
+
+
+def tahmin(cumle):
+    return tahmin_guvenli(cumle)[0]
 
 
 def ayristir(cikti):

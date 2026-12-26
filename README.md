@@ -56,7 +56,8 @@ flowchart LR
 | **TF-IDF (`char 2–5`) + Logistic Reg.** | `%99.8` *(F1: `%99.8`)* | `%94.7` *(F1: `%95.9`)* | `< 0.01 ms` | Sınıf tahmini + ek sayı çözücü |
 | **TF-IDF (`char 2–5`) + Linear SVM** | `%99.8` *(F1: `%99.8`)* | `%94.7` *(F1: `%95.9`)* | `< 0.01 ms` | Sınıf tahmini + ek sayı çözücü |
 | **Model B1** (Sıfırdan 1.4M Transformer, ONNX INT8) | `%98.7` sınıf / **`%97.4`** tam | `%71.1` *(F1: `%56.4`)* | **`13.2 ms`** | **`1.69 MB`**, sayıyı kendisi üretir |
-| **Model B2** (Ön-eğitimli `BERTurk` 110M + Sayı Çözücü) | **`%97.5`** (819/840) | **`%94.7` (36/38)** | Colab T4 | Yer istasyonu için yüksek dil bilgisi |
+| **Model B1 v2.4** (`BERTurk` Bilgi Damıtmalı 1.4M + Sayı Normalizer) | **`%96.7`** tam | **`%76.3` (29/38)** | **`13.2 ms`** | Aynı **`1.69 MB`** boyutta v1.0 (`%55.3`)'dan **+21 puan!** |
+| **Model B2** (Ön-eğitimli `BERTurk` 110M + Sayı Çözücü) | **`%97.5`** (819/840) | **`%94.7` (36/38)** | Colab T4 | Öğretmen model & yer istasyonu modu |
 
 ### 2. Ses Modelleri ve Pervane Gürültüsü Dayanıklılığı (24 Gerçek Test Sesi)
 | Model / Sistem | Sessiz (Temiz) | Orta Gürültü (15 dB) | Ağır Pervane Gürültüsü (5 dB) |

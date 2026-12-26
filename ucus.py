@@ -85,3 +85,17 @@ def hiz_ayarla(b, hiz):
         b.target_system, b.target_component,
         mavutil.mavlink.MAV_CMD_DO_CHANGE_SPEED,
         0, 1, hiz, -1, 0, 0, 0, 0)
+
+def mevcut_mod(b):
+    m = son_mesaj(b, "HEARTBEAT")
+    if m is None:
+        return None
+    return mavutil.mode_string_v10(m)
+
+
+def yon_acisi(b):
+    """Drone'un kuzeye göre baktığı açı (derece, 0-360)."""
+    m = son_mesaj(b, "GLOBAL_POSITION_INT")
+    if m is None:
+        return 0.0
+    return m.hdg / 100.0

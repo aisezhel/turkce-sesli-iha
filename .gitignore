@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 ses_verisi/
 *.zip
+komut_modeli.onnx
+model_c.onnx

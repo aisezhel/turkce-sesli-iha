@@ -1,3 +1,7 @@
 pymavlink
 torch
 openai-whisper
+transformers
+onnxruntime
+onnx
+numpy

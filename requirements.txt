@@ -5,3 +5,4 @@ transformers
 onnxruntime
 onnx
 numpy
+scikit-learn

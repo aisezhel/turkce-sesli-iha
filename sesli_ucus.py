@@ -7,8 +7,11 @@ from ses_test import akilli_kaydet, yaziya_cevir
 
 SAYI_IPUCU = "bir, iki, üç, dört, beş, altı, yedi, sekiz, dokuz, on, on beş, yirmi, 5, 10, 15, 20 metre."
 KOMUT_DISI_TEK = {"onayla", "onaylıyorum", "onay", "evet", "hayır", "hayir", "iptal", "tamam"}
+ACIL_KOMUTLAR = {"in", "bekle", "eve_don"}
+
 GUVEN_ESIGI = 0.85
 ONAY_ESIGI = 0.70
+ACIL_ESIGI = 0.88
 
 TR_SAYI = {
     "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5,
@@ -41,7 +44,6 @@ def sesli_sayi_sor(dosya="sayi.wav"):
 
 
 def sesli_onay(dosya="onay.wav"):
-    """Model C ile doğrudan sesten ~200 ms içinde onay/iptal karar verir."""
     print("  >>> Onaylıyor musun? ('onayla' / 'evet' / 'iptal')")
     if not akilli_kaydet(dosya, maks_sure=2.5, bekleme_suresi=6.0, sessizlik_sn=0.6):
         return False
@@ -51,7 +53,7 @@ def sesli_onay(dosya="onay.wav"):
 
 
 b = baglan()
-print("\n=== HİBRİT SESLİ İHA KONTROLÜ (v1.6: A+B Komut + Model C Onay) ===")
+print("\n=== HİBRİT SESLİ İHA KONTROLÜ (v2.3: Model C Acil Hızlı Yol + A+B Komut) ===")
 
 while True:
     secim = input("\nKomut için Enter'a bas (çıkmak için 'q'): ")
@@ -63,33 +65,40 @@ while True:
         print("  Ses algılanamadı.")
         continue
 
-    metin = yaziya_cevir("komut.wav")
-    print("  Duyduğum yazı :", metin)
-    if not metin:
-        print("  Geçerli konuşma algılanamadı.")
-        continue
-
-    if duzelt(metin) in KOMUT_DISI_TEK:
-        print("  Önce bir uçuş komutu söyle (onay kelimesi tek başına komut değildir).")
-        continue
-
-    ham, guven = tahmin_guvenli(metin)
-    print(f"  Model B çıktısı: {ham} (güven: %{guven * 100:.1f})")
-    if guven < GUVEN_ESIGI:
-        print("  Düşük güven — lütfen tekrar söyle.")
-        continue
-
-    komut, eksik = ayristir(ham)
-    if komut is None:
-        print("  Anlamadım ya da reddedildi.")
-        continue
-
-    if eksik:
-        sayi = sesli_sayi_sor()
-        if sayi is None:
-            print("  Sayı anlaşılamadı, komut iptal.")
+    # 1) ÖNCE MODEL C ACİL HIZLI YOL (~200 ms): 'in', 'bekle', 'eve_don'
+    c_sinif, c_guven, c_ms = ses_tahmin_c("komut.wav")
+    if c_sinif in ACIL_KOMUTLAR and c_guven >= ACIL_ESIGI:
+        print(f"  [HIZLI YOL - Model C] {c_sinif} (güven: %{c_guven * 100:.1f}, {c_ms:.0f} ms)")
+        komut = {"eylem": c_sinif}
+    else:
+        # 2) NORMAL YOL (A + B): Karmaşık ve sayılı komutlar
+        metin = yaziya_cevir("komut.wav")
+        print("  Duyduğum yazı :", metin)
+        if not metin:
+            print("  Geçerli konuşma algılanamadı.")
             continue
-        komut[eksik] = sayi
+
+        if duzelt(metin) in KOMUT_DISI_TEK:
+            print("  Önce bir uçuş komutu söyle (onay kelimesi tek başına komut değildir).")
+            continue
+
+        ham, guven = tahmin_guvenli(metin)
+        print(f"  Model B çıktısı: {ham} (güven: %{guven * 100:.1f})")
+        if guven < GUVEN_ESIGI:
+            print("  Düşük güven — lütfen tekrar söyle.")
+            continue
+
+        komut, eksik = ayristir(ham)
+        if komut is None:
+            print("  Anlamadım ya da reddedildi.")
+            continue
+
+        if eksik:
+            sayi = sesli_sayi_sor()
+            if sayi is None:
+                print("  Sayı anlaşılamadı, komut iptal.")
+                continue
+            komut[eksik] = sayi
 
     print("  Anladığım     :", komut)
     if not sesli_onay():

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Türkçe Sesli Komutla İHA Kontrolü — Canlı ONNX 8-bit Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120; --panel: #111827; --border: #1f2937;
+      --text: #e5e7eb; --muted: #9ca3af; --accent: #38bdf8;
+      --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 18px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+    .badge {
+      background: #0f172a; border: 1px solid #334155; color: var(--accent);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+    }
+    .badge.ok { border-color: #166534; color: #4ade80; }
+    .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+    .card h2 { font-size: 0.98rem; margin: 0 0 12px; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; }
+    .input-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input[type="text"] {
+      flex: 1; background: #0b1220; border: 1px solid #334155; color: #fff;
+      padding: 11px 13px; border-radius: 10px; font-size: 0.96rem; outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 600;
+      cursor: pointer; font-size: 0.9rem; transition: 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-mic { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+    .btn-mic.rec { background: var(--err); color: #fff; border-color: var(--err); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .chip {
+      background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+      padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: #fff; }
+    .chip.trap { border-color: #7f1d1d; color: #fca5a5; }
+    .mode-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+    .mode-btn {
+      background: #0f172a; color: var(--muted); border: 1px solid #334155;
+      padding: 6px 11px; font-size: 0.8rem; border-radius: 8px;
+    }
+    .mode-btn.active { background: #0369a1; color: #fff; border-color: var(--accent); }
+    .mode-btn.override.active { background: #b45309; color: #fff; border-color: var(--warn); }
+    .box {
+      background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 13px; margin-top: 10px; font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.84rem; line-height: 1.5; white-space: pre-wrap;
+    }
+    .status {
+      padding: 11px 13px; border-radius: 10px; margin-top: 10px; font-weight: 600; font-size: 0.9rem;
+      background: #0f172a; border: 1px solid #334155;
+    }
+    .status.ok { background: #052e16; border-color: #166534; color: #86efac; }
+    .status.err { background: #450a0a; border-color: #991b1b; color: #fca5a5; }
+    .status.warn { background: #451a03; border-color: #92400e; color: #fde68a; }
+    canvas {
+      width: 100%; height: 340px; background: #070d19; border-radius: 12px;
+      border: 1px solid #1e293b; display: block;
+    }
+    .telemetry {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px;
+    }
+    .tel {
+      background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; text-align: center;
+    }
+    .tel .k { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+    .tel .v { font-size: 1.05rem; font-weight: 700; color: var(--accent); margin-top: 2px; }
+    .log { max-height: 145px; overflow-y: auto; font-size: 0.8rem; }
+    footer {
+      margin-top: 16px; text-align: center; color: var(--muted); font-size: 0.8rem;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🚁 Türkçe Sesli Komutla İHA Kontrolü — Tarayıcıda Canlı ONNX 8-bit Demo</h1>
+      <div class="sub">Sunucusuz WebAssembly üzerinde doğrudan çalışan <b>1.69 MB Küçük Transformer (Model B1 v2.4)</b> + 3 Katmanlı Güvenlik &amp; 50 m Geofence Simülatörü</div>
+    </div>
+    <div id="modelStatus" class="badge">⏳ Model B1 (1.69 MB ONNX) yükleniyor...</div>
+  </header>
+
+  <div class="grid">
+    <!-- SOL: KOMUT & MODEL ÇIKTISI -->
+    <div class="card">
+      <h2>
+        <span>💬 Türkçe Komut &amp; Yapay Zekâ Çıkarımı</span>
+        <button class="mode-btn" onclick="resetDrone()">↺ Drone'u Sıfırla</button>
+      </h2>
+
+      <div class="input-row">
+        <input id="cmdInput" type="text" placeholder="Türkçe komut yaz (örn: kalk on metre, beş metre ileri git)..." onkeydown="if(event.key==='Enter') runCommand()" />
+        <button id="micBtn" class="btn-mic" onclick="toggleMic()" title="Tarayıcı mikrofonuyla Türkçe konuş">🎙️ Konuş</button>
+        <button class="btn-primary" onclick="runCommand()">Gönder</button>
+      </div>
+
+      <div class="chips">
+        <span class="chip" onclick="sendPreset('kalk on metre')">kalk on metre</span>
+        <span class="chip" onclick="sendPreset('on metre ileri git')">on metre ileri git</span>
+        <span class="chip" onclick="sendPreset('doksan derece sağa dön')">doksan derece sağa dön</span>
+        <span class="chip" onclick="sendPreset('beş metre yüksel')">beş metre yüksel</span>
+        <span class="chip" onclick="sendPreset('güvenli bi şekilde yere otur')">güvenli bi şekilde yere otur</span>
+        <span class="chip" onclick="sendPreset('eve dön')">eve dön</span>
+        <span class="chip trap" onclick="sendPreset('yüz metre yüksel')">🛑 yüz metre yüksel</span>
+        <span class="chip trap" onclick="sendPreset('bana kahve getir')">🛑 bana kahve getir</span>
+      </div>
+
+      <div class="mode-bar">
+        <span style="font-size:0.8rem; color:var(--muted);">Uçuş Modu (Pilot Devralma):</span>
+        <button class="mode-btn active" id="m-GUIDED" onclick="setMode('GUIDED')">GUIDED (AI Aktif)</button>
+        <button class="mode-btn override" id="m-LOITER" onclick="setMode('LOITER')">LOITER (Pilot Devraldı)</button>
+        <button class="mode-btn override" id="m-RTL" onclick="setMode('RTL')">RTL (Acil Eve Dön)</button>
+      </div>
+
+      <div id="decisionBox" class="status">Model yüklendiğinde önce <b>"kalk on metre"</b> yazarak uçuşu başlatabilirsin.</div>
+      <div id="aiBox" class="box">Model B1 (1.69 MB ONNX INT8) hazır bekleniyor...</div>
+      <div id="jsonBox" class="box">{}</div>
+    </div>
+
+    <!-- SAĞ: CANLI 2D RADAR + 50m GEOFENCE + TELEMETRİ -->
+    <div class="card">
+      <h2>
+        <span>📡 Canlı İHA Radarı &amp; 50 m Coğrafi Sınır (Geofence)</span>
+        <span id="armBadge" class="badge">DISARMED</span>
+      </h2>
+      <canvas id="radar" width="520" height="340"></canvas>
+      <div class="telemetry">
+        <div class="tel"><div class="k">İrtifa (max 30)</div><div class="v" id="tAlt">0.0 m</div></div>
+        <div class="tel"><div class="k">Merkeze Uzaklık</div><div class="v" id="tDist">0.0 m</div></div>
+        <div class="tel"><div class="k">Yön (Yaw)</div><div class="v" id="tYaw">0°</div></div>
+        <div class="tel"><div class="k">Mod / Hız</div><div class="v" id="tMode">GUIDED · 5</div></div>
+      </div>
+      <div id="logBox" class="box log">Uçuş günlüğü hazır.</div>
+    </div>
+  </div>
+
+  <footer>
+    Ankara Üniversitesi Yapay Zekâ ve Veri Mühendisliği · Açık Kaynak Kod &amp; 3D Gazebo / ArduPilot SITL Sürümü:
+    <a href="https://github.com/aisezhel/turkce-sesli-iha" target="_blank">github.com/aisezhel/turkce-sesli-iha</a>
+  </footer>
+</div>
+
+<script>
+// --- Güvenlik Sınırları (komut.py ile birebir aynı) ---
+const MAX_MESAFE = 20, MAX_IRTIFA = 30, MIN_IRTIFA = 2, MIN_HIZ = 1, MAX_HIZ = 10, MAX_YARICAP = 50, GUVEN_ESIGI = 0.85;
+const BIR = {bir:1, iki:2, üç:3, dört:4, beş:5, altı:6, yedi:7, sekiz:8, dokuz:9};
+const ON = {on:10, yirmi:20, otuz:30, kırk:40, elli:50, altmış:60, yetmiş:70, seksen:80, doksan:90};
+const BIRIM = new Set(["metre","metreye","metrelik","m","derece","saniye","saniyede","kadar","buçuk"]);
+
+let session = null, sozluk = [], h2i = {}, i2h = {};
+let drone = { x: 0, y: 0, alt: 0, yaw: 0, speed: 5, mode: "GUIDED", path: [{x:0, y:0}] };
+
+// --- Türkçe Sayı Normalizer ---
+function duzelt(metin) {
+  let m = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase();
+  m = m.replace(/[^\p{L}\p{N}\s.]/gu, " ");
+  const kelimeler = m.trim().split(/\s+/).filter(Boolean);
+  const cikti = [];
+  let i = 0;
+  while (i < kelimeler.length) {
+    const k = kelimeler[i];
+    if (k === "bir" && (i + 1 >= kelimeler.length || !BIRIM.has(kelimeler[i + 1]))) {
+      cikti.push(k); i++; continue;
+    }
+    if (k in BIR || k in ON || k === "yüz") {
+      let toplam = 0, aktif = 0, j = i;
+      while (j < kelimeler.length) {
+        const w = kelimeler[j];
+        if (w === "yüz") { toplam += (aktif || 1) * 100; aktif = 0; j++; }
+        else if (w in ON) { aktif += ON[w]; j++; }
+        else if (w in BIR) { aktif += BIR[w]; j++; }
+        else break;
+      }
+      toplam += aktif;
+      if (j < kelimeler.length && kelimeler[j] === "buçuk") j++;
+      cikti.push(String(toplam));
+      i = j;
+    } else {
+      cikti.push(k); i++;
+    }
+  }
+  return cikti.join(" ").trim();
+}
+
+function softmax(arr) {
+  let max = -Infinity;
+  for (let i = 0; i < arr.length; i++) if (arr[i] > max) max = arr[i];
+  const exps = new Float32Array(arr.length);
+  let sum = 0;
+  for (let i = 0; i < arr.length; i++) { exps[i] = Math.exp(arr[i] - max); sum += exps[i]; }
+  for (let i = 0; i < arr.length; i++) exps[i] /= sum;
+  return exps;
+}
+
+// --- ONNX Runtime Web Başlatma (Tek thread WASM — her tarayıcıda %100 uyumlu) ---
+async function initModel() {
+  try {
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+    sozluk = await (await fetch("./sozluk.json")).json();
+    sozluk.forEach((h, idx) => { h2i[h] = idx; i2h[idx] = h; });
+    session = await ort.InferenceSession.create("./komut_modeli_int8.onnx", { executionProviders: ["wasm"] });
+    const st = document.getElementById("modelStatus");
+    st.textContent = "✅ Model B1 (1.69 MB ONNX INT8) Tarayıcıda Hazır";
+    st.classList.add("ok");
+    document.getElementById("aiBox").textContent = "Model tarayıcına yüklendi (0 sunucu çağrısı, tamamen çevrimdışı çalışır).";
+  } catch (e) {
+    document.getElementById("modelStatus").textContent = "❌ Model yükleme hatası";
+    document.getElementById("aiBox").textContent = "Hata: " + e.message;
+  }
+}
+
+async function tahminB1(cumle) {
+  const t0 = performance.now();
+  const norm = duzelt(cumle);
+  const kodlar = [...norm].slice(0, 64).map(h => (h in h2i ? h2i[h] : 3));
+  if (kodlar.length === 0) kodlar.push(3);
+
+  const srcData = new BigInt64Array(64);
+  kodlar.forEach((v, i) => srcData[i] = BigInt(v));
+  const srcTensor = new ort.Tensor("int64", srcData, [1, 64]);
+
+  const tgtData = new BigInt64Array(25);
+  tgtData[0] = 1n; // <bos>
+  const V = sozluk.length;
+  let sonuc = "", guvenler = [];
+
+  for (let adim = 0; adim < 24; adim++) {
+    const tgtTensor = new ort.Tensor("int64", tgtData, [1, 25]);
+    const out = await session.run({ src: srcTensor, tgt: tgtTensor });
+    const logits = out.logits.data.subarray(adim * V, (adim + 1) * V);
+    const probs = softmax(logits);
+    let best = 0;
+    for (let k = 1; k < V; k++) if (probs[k] > probs[best]) best = k;
+    guvenler.push(probs[best]);
+    if (best === 2) break; // <eos>
+    tgtData[adim + 1] = BigInt(best);
+    if (best > 3) sonuc += i2h[best];
+  }
+  const ms = performance.now() - t0;
+  const guven = guvenler.length ? Math.min(...guvenler) : 0;
+  return { norm, ham: sonuc, guven, ms };
+}
+
+function ayristir(cikti) {
+  const t = cikti.trim().split(/\s+/).filter(Boolean);
+  if (!t.length) return [null, null];
+  const e = t[0];
+  if (["in", "eve_don", "bekle"].includes(e)) return t.length === 1 ? [{ eylem: e }, null] : [null, null];
+  if (e === "git" && (t.length === 2 || t.length === 3) && ["ileri","geri","sag","sol"].includes(t[1])) {
+    const k = { eylem: "git", yon: t[1] };
+    if (t.length === 3 && /^\d+$/.test(t[2])) { k.mesafe = parseInt(t[2]); return [k, null]; }
+    return [k, "mesafe"];
+  }
+  if ((e === "yuksel" || e === "alcal") && (t.length === 1 || t.length === 2)) {
+    const k = { eylem: e };
+    if (t.length === 2 && /^\d+$/.test(t[1])) { k.mesafe = parseInt(t[1]); return [k, null]; }
+    return [k, "mesafe"];
+  }
+  if (e === "kalk" && (t.length === 1 || t.length === 2)) {
+    const k = { eylem: "kalk" };
+    if (t.length === 2 && /^\d+$/.test(t[1])) { k.irtifa = parseInt(t[1]); return [k, null]; }
+    return [k, "irtifa"];
+  }
+  if (e === "don" && t.length === 3 && ["sag","sol"].includes(t[1]) && /^\d+$/.test(t[2])) {
+    return [{ eylem: "don", yon: t[1], aci: parseInt(t[2]) }, null];
+  }
+  if (e === "hiz" && t.length === 2 && /^\d+$/.test(t[1])) {
+    return [{ eylem: "hiz", deger: parseInt(t[1]) }, null];
+  }
+  return [null, null];
+}
+
+function dogrula(komut) {
+  const e = komut.eylem;
+  if (drone.alt >= 1 && drone.mode !== "GUIDED") {
+    return [false, `Pilot kontrolü devraldı (Mod: ${drone.mode}). Devam için GUIDED moda alın.`];
+  }
+  if (["git","yuksel","alcal","bekle","eve_don","in","don","hiz"].includes(e) && drone.alt < 1) {
+    return [false, "Drone yerde — önce 'kalk on metre' komutu verin."];
+  }
+  if (e === "kalk" && drone.alt >= 1) return [false, "Drone zaten havada."];
+  if (e === "kalk" && (komut.irtifa < MIN_IRTIFA || komut.irtifa > MAX_IRTIFA)) {
+    return [false, `Kalkış irtifası sınır dışı (${MIN_IRTIFA}–${MAX_IRTIFA} m).`];
+  }
+  if (e === "git") {
+    if (komut.mesafe <= 0 || komut.mesafe > MAX_MESAFE) return [false, `Mesafe sınır dışı (1–${MAX_MESAFE} m).`];
+    const ileri = komut.yon === "ileri" ? komut.mesafe : (komut.yon === "geri" ? -komut.mesafe : 0);
+    const sag = komut.yon === "sag" ? komut.mesafe : (komut.yon === "sol" ? -komut.mesafe : 0);
+    const rad = drone.yaw * Math.PI / 180;
+    const nx = drone.x + ileri * Math.cos(rad) - sag * Math.sin(rad);
+    const ny = drone.y + ileri * Math.sin(rad) + sag * Math.cos(rad);
+    const dist = Math.hypot(nx, ny);
+    if (dist > MAX_YARICAP) return [false, `Coğrafi sınır (${MAX_YARICAP} m Geofence) aşılır (hedef: ${dist.toFixed(1)} m).`];
+  }
+  if (e === "yuksel" || e === "alcal") {
+    if (komut.mesafe <= 0 || komut.mesafe > MAX_MESAFE) return [false, `Mesafe sınır dışı (1–${MAX_MESAFE} m).`];
+    if (e === "yuksel" && drone.alt + komut.mesafe > MAX_IRTIFA) return [false, `Maksimum irtifa (${MAX_IRTIFA} m) aşılır.`];
+    if (e === "alcal" && drone.alt - komut.mesafe < MIN_IRTIFA) return [false, `Minimum irtifa (${MIN_IRTIFA} m) altına iner.`];
+  }
+  if (e === "don" && (komut.aci <= 0 || komut.aci > 360)) return [false, "Açı sınır dışı (1–360°)."];
+  if (e === "hiz" && (komut.deger < MIN_HIZ || komut.deger > MAX_HIZ)) return [false, `Hız sınır dışı (${MIN_HIZ}–${MAX_HIZ} m/s).`];
+  return [true, "Tüm güvenlik katmanlarından geçti — MAVLink komutu uygulandı."];
+}
+
+function uygula(komut) {
+  const e = komut.eylem;
+  if (e === "kalk") { drone.mode = "GUIDED"; drone.alt = komut.irtifa; updateModeUI(); }
+  else if (e === "in") { drone.alt = 0; }
+  else if (e === "eve_don") { drone.x = 0; drone.y = 0; drone.alt = 0; drone.path.push({x:0, y:0}); }
+  else if (e === "yuksel") { drone.alt += komut.mesafe; }
+  else if (e === "alcal") { drone.alt -= komut.mesafe; }
+  else if (e === "don") { drone.yaw = (drone.yaw + (komut.yon === "sag" ? komut.aci : -komut.aci) + 360) % 360; }
+  else if (e === "hiz") { drone.speed = komut.deger; }
+  else if (e === "git") {
+    const ileri = komut.yon === "ileri" ? komut.mesafe : (komut.yon === "geri" ? -komut.mesafe : 0);
+    const sag = komut.yon === "sag" ? komut.mesafe : (komut.yon === "sol" ? -komut.mesafe : 0);
+    const rad = drone.yaw * Math.PI / 180;
+    drone.x += ileri * Math.cos(rad) - sag * Math.sin(rad);
+    drone.y += ileri * Math.sin(rad) + sag * Math.cos(rad);
+    drone.path.push({ x: drone.x, y: drone.y });
+  }
+  drawRadar();
+}
+
+function addLog(msg) {
+  const el = document.getElementById("logBox");
+  el.textContent = `[${new Date().toLocaleTimeString("tr-TR")}] ${msg}\n` + el.textContent;
+}
+
+async function runCommand() {
+  if (!session) return;
+  const text = document.getElementById("cmdInput").value.trim();
+  if (!text) return;
+  const { norm, ham, guven, ms } = await tahminB1(text);
+  document.getElementById("aiBox").textContent =
+    `Normalizer : "${norm}"\nModel B1   : "${ham}"  |  Güven: %${(guven*100).toFixed(1)}  |  Tarayıcı Süresi: ${ms.toFixed(1)} ms`;
+
+  const dec = document.getElementById("decisionBox");
+  if (guven < GUVEN_ESIGI) {
+    dec.className = "status err";
+    dec.textContent = `🛑 REDDEDİLDİ (Düşük güven: %${(guven*100).toFixed(1)} < %85 eşiği)`;
+    document.getElementById("jsonBox").textContent = "{}";
+    addLog(`REDDEDİLDİ (düşük güven): "${text}"`);
+    return;
+  }
+
+  const [komut, eksik] = ayristir(ham);
+  if (!komut) {
+    dec.className = "status err";
+    dec.textContent = `🛑 REDDEDİLDİ: Kapsam dışı veya geçersiz komut ("${ham}").`;
+    document.getElementById("jsonBox").textContent = '{"eylem": "reddet"}';
+    addLog(`REDDEDİLDİ (kapsam dışı): "${text}"`);
+    return;
+  }
+
+  if (eksik) {
+    const vars = 5;
+    komut[eksik] = vars;
+    dec.className = "status warn";
+    document.getElementById("jsonBox").textContent = JSON.stringify(komut, null, 2);
+    const [ok, sebep] = dogrula(komut);
+    if (ok) {
+      uygula(komut);
+      dec.textContent = `⚠️ Sayı belirtilmediği için demo varsayılan ${vars} m ile uygulandı (gerçek sistemde sesle 'Kaç metre?' sorar).`;
+      addLog(`UYGULANDI (${vars} m vars.): ${JSON.stringify(komut)}`);
+    } else {
+      dec.className = "status err";
+      dec.textContent = `🛑 GÜVENLİK ENGELLEDİ: ${sebep}`;
+      addLog(`GÜVENLİK REDDİ: ${sebep}`);
+    }
+    return;
+  }
+
+  document.getElementById("jsonBox").textContent = JSON.stringify(komut, null, 2);
+  const [ok, sebep] = dogrula(komut);
+  if (ok) {
+    uygula(komut);
+    dec.className = "status ok";
+    dec.textContent = `✅ ONAYLANDI: ${sebep}`;
+    addLog(`UYGULANDI: ${JSON.stringify(komut)}`);
+  } else {
+    dec.className = "status err";
+    dec.textContent = `🛑 GÜVENLİK ENGELLEDİ: ${sebep}`;
+    addLog(`GÜVENLİK REDDİ: ${sebep}`);
+  }
+}
+
+function sendPreset(txt) {
+  document.getElementById("cmdInput").value = txt;
+  runCommand();
+}
+
+function setMode(m) {
+  drone.mode = m;
+  if (m === "RTL") { drone.x = 0; drone.y = 0; drone.alt = 0; drone.path.push({x:0, y:0}); addLog("PİLOT RTL DEVRALDI: Drone başlangıca indi."); }
+  else if (m === "LOITER") { addLog("PİLOT LOITER DEVRALDI: Yapay zekâ komutları kilitlendi!"); }
+  else { addLog("MOD GUIDED: Yapay zekâ kontrolü tekrar aktif."); }
+  updateModeUI();
+  drawRadar();
+}
+
+function updateModeUI() {
+  ["GUIDED","LOITER","RTL"].forEach(m => {
+    document.getElementById("m-"+m).classList.toggle("active", drone.mode === m);
+  });
+}
+
+function resetDrone() {
+  drone = { x: 0, y: 0, alt: 0, yaw: 0, speed: 5, mode: "GUIDED", path: [{x:0, y:0}] };
+  updateModeUI(); drawRadar();
+  addLog("Simülasyon sıfırlandı.");
+}
+
+// --- Tarayıcı Mikrofonu (Web Speech API - Türkçe) ---
+let recognition = null;
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert("Tarayıcınız Web Speech API desteklemiyor (Chrome/Edge önerilir). Metin kutusunu kullanabilirsiniz."); return; }
+  const btn = document.getElementById("micBtn");
+  if (recognition) { recognition.stop(); recognition = null; btn.classList.remove("rec"); btn.textContent = "🎙️ Konuş"; return; }
+  recognition = new SR();
+  recognition.lang = "tr-TR";
+  recognition.interimResults = false;
+  btn.classList.add("rec"); btn.textContent = "⏹ Dinliyor...";
+  recognition.onresult = (ev) => {
+    const txt = ev.results[0][0].transcript;
+    document.getElementById("cmdInput").value = txt;
+    runCommand();
+  };
+  recognition.onend = () => { recognition = null; btn.classList.remove("rec"); btn.textContent = "🎙️ Konuş"; };
+  recognition.start();
+}
+
+// --- Canlı 2D Radar & 50 m Geofence Çizimi ---
+function drawRadar() {
+  const c = document.getElementById("radar"), ctx = c.getContext("2d");
+  const W = c.width, H = c.height, cx = W / 2, cy = H / 2, scale = 2.6; // 50m = 130px
+  ctx.clearRect(0, 0, W, H);
+
+  // Izgara & 50 m Geofence çemberi
+  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+  [20, 40].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r * scale, 0, Math.PI * 2); ctx.stroke(); });
+  ctx.strokeStyle = "#ef4444"; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(cx, cy, MAX_YARICAP * scale, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#64748b"; ctx.font = "11px monospace";
+  ctx.fillText("KUZEY (N)", cx - 28, 16);
+  ctx.fillStyle = "#f87171";
+  ctx.fillText("50m GEOFENCE SINIRI", cx + 46, cy - MAX_YARICAP * scale + 10);
+
+  // Ev (Home) noktası
+  ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillText("HOME (0,0)", cx + 7, cy + 4);
+
+  // Uçuş rotası (NED: x=Kuzey yukarı, y=Doğu sağa)
+  if (drone.path.length > 1) {
+    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2; ctx.beginPath();
+    drone.path.forEach((p, idx) => {
+      const px = cx + p.y * scale, py = cy - p.x * scale;
+      if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+
+  // Drone simgesi + yön oku
+  const dx = cx + drone.y * scale, dy = cy - drone.x * scale;
+  const rad = drone.yaw * Math.PI / 180;
+  ctx.save(); ctx.translate(dx, dy); ctx.rotate(rad);
+  ctx.fillStyle = drone.alt > 0 ? "#22c55e" : "#94a3b8";
+  ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(9, 10); ctx.lineTo(0, 5); ctx.lineTo(-9, 10); ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  // Telemetri güncelle
+  document.getElementById("tAlt").textContent = drone.alt.toFixed(1) + " m";
+  document.getElementById("tDist").textContent = Math.hypot(drone.x, drone.y).toFixed(1) + " m";
+  document.getElementById("tYaw").textContent = Math.round(drone.yaw) + "°";
+  document.getElementById("tMode").textContent = `${drone.mode} · ${drone.speed}`;
+  const ab = document.getElementById("armBadge");
+  ab.textContent = drone.alt > 0 ? "ARMED · HAVADA" : "DISARMED · YERDE";
+  ab.classList.toggle("ok", drone.alt > 0);
+}
+
+drawRadar();
+initModel();
+</script>
+</body>
+</html>

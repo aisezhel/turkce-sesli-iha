@@ -1,5 +1,11 @@
 # Küçük Transformer Modelleriyle Türkçe Sesli Komutla İHA Kontrolü
 
+[![Canlı Web Demo](https://img.shields.io/badge/%F0%9F%A4%97%20Taray%C4%B1c%C4%B1da%20Canl%C4%B1%20Dene-Hugging%20Face%20Spaces-blue?style=for-the-badge)](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha)
+[![License: MIT](https://img.shields.io/badge/Lisans-MIT-green?style=for-the-badge)](LICENSE)
+[![ONNX 8-bit](https://img.shields.io/badge/ONNX%20INT8-266%20MB%20RAM%20(1%20CPU)-orange?style=for-the-badge)](#3-k%C4%B1s%C4%B1tl%C4%B1-donan%C4%B1m-1-cpu-ve-g%C3%BCvenlik-%C3%B6l%C3%A7%C3%BCmleri)
+
+> 🚀 **Kurulumsuz Canlı Demo:** [Tarayıcıda Canlı İHA & ONNX 8-bit Demosunu Aç](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha) *(Sunucusuz WebAssembly üzerinde doğrudan çalışan `1.69 MB` Model B1 + 50 m Geofence Radarı + Pilot Devralma Kilidi + Mikrofon!)*
+
 Çevrimdışı (internet gerektirmeyen) çalışan, Türkçe sesli komutları yapılandırılmış uçuş komutlarına çevirip çok katmanlı güvenlik doğrulayıcısından geçirerek **ArduPilot SITL**, **Mission Planner** ve **3D Gazebo Jetty** üzerindeki dört pervaneli bir İHA'yı yöneten hibrit yapay zekâ sistemi.
 
 ---

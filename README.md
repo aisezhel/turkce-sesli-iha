@@ -59,6 +59,9 @@ flowchart LR
 | **Model B1 v2.4** (`BERTurk` Bilgi Damıtmalı 1.4M + Sayı Normalizer) | **`%96.7`** tam | **`%76.3` (29/38)** | **`13.2 ms`** | Aynı **`1.69 MB`** boyutta v1.0 (`%55.3`)'dan **+21 puan!** |
 | **Model B2** (Ön-eğitimli `BERTurk` 110M + Sayı Çözücü) | **`%97.5`** (819/840) | **`%94.7` (36/38)** | Colab T4 | Öğretmen model & yer istasyonu modu |
 
+> **Teknik Şeffaflık — Neden `TF-IDF + SVM` varken Transformer (`Model B1`) Kullanıyoruz?**
+> Karakter n-gram `TF-IDF + Linear SVM` sabit komut sınıflandırmasında `< 0.01 ms` hız ve `%94.7` doğal konuşma doğruluğu ile çok güçlü bir klasik baseline oluşturur; ancak yalnızca **sınıf etiketi** üretebilir ve sayısal parametreler için harici kural tabanlı bir ayrıştırıcıya bağımlıdır. Sıfırdan eğitilmiş uçtan uca Seq2Seq Transformer (**Model B1**, `1.69 MB` ONNX INT8) ise hem eylemi hem yönü hem de sayısal parametreyi tek geçişte üretebilir, Whisper kaynaklı harf bozulmalarını (`"Üzümetri yüksel" → "yuksel 100"`) telafi edebilir ve ileride çoklu/karmaşık görev parametrelerine doğrudan genişletilebilir.
+
 ### 2. Ses Modelleri ve Pervane Gürültüsü Dayanıklılığı (24 Gerçek Test Sesi)
 | Model / Sistem | Sessiz (Temiz) | Orta Gürültü (15 dB) | Ağır Pervane Gürültüsü (5 dB) |
 |---|---|---|---|
@@ -121,3 +124,8 @@ Depoda eğitilmiş ağırlıklar (`komut_modeli.pt`, `komut_modeli_int8.onnx`, `
 2. **ArduPilot SITL (Gazebo ile):** `cd ~/ardupilot/ArduCopter && sim_vehicle.py -v ArduCopter -f gazebo-iris --model JSON --map --console` *(2D için yalnızca `sim_vehicle.py --console --map`)*
 3. **Mission Planner (opsiyonel):** Windows'ta aç → `UDP` → `CONNECT` → Port `14550`
 4. **Ana Program:** `cd ~/turkce-sesli-iha && python sesli_ucus.py` *(veya otomatik 10/10 demo: `python gorev_testi.py`)*
+5. **Web Demo (Gradio — kurulumsuz test):** `pip install gradio && python app.py`
+
+## Katkıda Bulunma ve Lisans
+- Türkçe ses veri setine katkıda bulunmak için `python ses_topla.py` scripti ile yeni konuşmacı kayıtları eklenebilir.
+- Bu proje **MIT Lisansı** altında açık kaynaklıdır — ayrıntılar için [LICENSE](LICENSE) dosyasına bakın.

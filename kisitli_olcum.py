@@ -43,7 +43,7 @@ def duzelt(metin):
                     break
             toplam += aktif
             if j < len(kelimeler) and kelimeler[j] == "buçuk":
-                cikti.append(f"{toplam}.5"); j += 1
+                cikti.append(str(toplam)); j += 1
             else:
                 cikti.append(str(toplam))
             i = j

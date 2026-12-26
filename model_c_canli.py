@@ -1,4 +1,3 @@
-import resource
 import time
 import wave
 import numpy as np
@@ -37,35 +36,34 @@ def wav_oku(dosya):
     return np.frombuffer(ham, dtype=np.int16).astype(np.float32) / 32768.0
 
 
-print("Model C (8.26M, tek model) yükleniyor...")
-kayit = torch.load("model_c.pt", map_location="cpu")
-SINIFLAR = kayit["siniflar"]
-extractor = WhisperFeatureExtractor.from_pretrained("openai/whisper-tiny")
-model = ModelC(len(SINIFLAR))
-model.load_state_dict(kayit["model"])
-model.eval()
-print(f"Hazır! ({len(SINIFLAR)} sınıf) — Ara metin yok, doğrudan sesten komuta!\n")
+print("Model C (8.26M) yükleniyor...")
+_kayit = torch.load("model_c.pt", map_location="cpu")
+SINIFLAR = _kayit["siniflar"]
+_extractor = WhisperFeatureExtractor.from_pretrained("openai/whisper-tiny")
+_model = ModelC(len(SINIFLAR))
+_model.load_state_dict(_kayit["model"])
+_model.eval()
+print("Model C hazır!")
 
-while True:
-    secim = input("Konuşmak için Enter'a bas (çıkmak için 'q'): ")
-    if secim.strip().lower() == "q":
-        break
 
-    print("  Konuşabilirsin...")
-    if not akilli_kaydet("komut_c.wav", maks_sure=3.0, bekleme_suresi=8.0, sessizlik_sn=0.7):
-        print("  Ses algılanamadı.\n")
-        continue
-
+@torch.no_grad()
+def ses_tahmin_c(dosya):
+    """Ses dosyasından doğrudan (sinif, guven, sure_ms) döner."""
     t0 = time.perf_counter()
-    ses = wav_oku("komut_c.wav")
-    x = extractor(ses, sampling_rate=16000, return_tensors="pt").input_features
-    with torch.no_grad():
-        olasilik = torch.softmax(model(x), dim=-1)[0]
-    en_iyi3 = torch.topk(olasilik, 3)
+    ses = wav_oku(dosya)
+    x = _extractor(ses, sampling_rate=16000, return_tensors="pt").input_features
+    olasilik = torch.softmax(_model(x), dim=-1)[0]
+    guven, idx = olasilik.max(dim=-1)
     sure_ms = (time.perf_counter() - t0) * 1000
-    ram_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    return SINIFLAR[idx.item()], guven.item(), sure_ms
 
-    print(f"  Süre: {sure_ms:.0f} ms (CPU) | Tepe RAM: {ram_mb:.1f} MB")
-    for p, idx in zip(en_iyi3.values.tolist(), en_iyi3.indices.tolist()):
-        print(f"    -> {SINIFLAR[idx]:12s} : %{p * 100:.1f}")
-    print()
+
+if __name__ == "__main__":
+    while True:
+        secim = input("\nKonuşmak için Enter'a bas (çıkmak için 'q'): ")
+        if secim.strip().lower() == "q":
+            break
+        print("  Konuşabilirsin...")
+        if akilli_kaydet("komut_c.wav", maks_sure=3.0, bekleme_suresi=8.0, sessizlik_sn=0.7):
+            s, g, ms = ses_tahmin_c("komut_c.wav")
+            print(f"  Tahmin: {s} (%{g*100:.1f}) | Süre: {ms:.0f} ms")

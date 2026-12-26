@@ -2,14 +2,13 @@ import re
 from ucus import baglan
 from komut import calistir
 from model_komut import tahmin_guvenli, ayristir, duzelt
+from model_c_canli import ses_tahmin_c
 from ses_test import akilli_kaydet, yaziya_cevir
 
-ONAY_IPUCU = "onayla, onaylıyorum, iptal, evet, hayır, tamam."
 SAYI_IPUCU = "bir, iki, üç, dört, beş, altı, yedi, sekiz, dokuz, on, on beş, yirmi, 5, 10, 15, 20 metre."
-RET_KELIMELERI = ("iptal", "hayır", "hayir", "yok", "onaylama")
-ONAY_KOKLERI = ("evet", "onay", "tamam", "uygula")
 KOMUT_DISI_TEK = {"onayla", "onaylıyorum", "onay", "evet", "hayır", "hayir", "iptal", "tamam"}
 GUVEN_ESIGI = 0.85
+ONAY_ESIGI = 0.70
 
 TR_SAYI = {
     "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5,
@@ -42,18 +41,17 @@ def sesli_sayi_sor(dosya="sayi.wav"):
 
 
 def sesli_onay(dosya="onay.wav"):
-    print("  >>> Onaylıyor musun? ('evet' / 'onayla' / 'iptal')")
-    if not akilli_kaydet(dosya, maks_sure=3.0, bekleme_suresi=6.0, sessizlik_sn=0.8):
+    """Model C ile doğrudan sesten ~200 ms içinde onay/iptal karar verir."""
+    print("  >>> Onaylıyor musun? ('onayla' / 'evet' / 'iptal')")
+    if not akilli_kaydet(dosya, maks_sure=2.5, bekleme_suresi=6.0, sessizlik_sn=0.6):
         return False
-    yanit = duzelt(yaziya_cevir(dosya, ipucu=ONAY_IPUCU))
-    print("  Onay yanıtı   :", yanit)
-    if any(r in yanit for r in RET_KELIMELERI):
-        return False
-    return any(k in yanit for k in ONAY_KOKLERI)
+    sinif, guven, sure_ms = ses_tahmin_c(dosya)
+    print(f"  Model C onay  : {sinif} (güven: %{guven * 100:.1f}, {sure_ms:.0f} ms)")
+    return (sinif == "onay") and (guven >= ONAY_ESIGI)
 
 
 b = baglan()
-print("\n=== SESLİ İHA KONTROLÜ (v1.5 — small 8-bit + VAD) ===")
+print("\n=== HİBRİT SESLİ İHA KONTROLÜ (v1.6: A+B Komut + Model C Onay) ===")
 
 while True:
     secim = input("\nKomut için Enter'a bas (çıkmak için 'q'): ")
@@ -76,7 +74,7 @@ while True:
         continue
 
     ham, guven = tahmin_guvenli(metin)
-    print(f"  Model çıktısı : {ham} (güven: %{guven * 100:.1f})")
+    print(f"  Model B çıktısı: {ham} (güven: %{guven * 100:.1f})")
     if guven < GUVEN_ESIGI:
         print("  Düşük güven — lütfen tekrar söyle.")
         continue

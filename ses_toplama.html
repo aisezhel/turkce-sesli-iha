@@ -205,12 +205,35 @@
     .hint { text-align: center; font-size: 0.79rem; color: var(--muted); margin-top: 10px; }
     .hidden { display: none; }
     footer { text-align: center; font-size: 0.76rem; color: var(--muted); margin-top: 22px; }
+    .head-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .theme-btn {
+      padding: 6px 13px; font-size: 0.76rem; font-weight: 600; border-radius: 9999px;
+      background: var(--btn); color: var(--text); border: 1px solid var(--border-strong); cursor: pointer;
+    }
+    .theme-btn:hover { background: var(--btn-hover); }
+    html[data-theme="dark"] {
+      --bg: #000000; --card: #161618; --surface: #1C1C1E; --btn: #242426; --btn-hover: #2E2E30;
+      --border: #2C2C2E; --border-strong: #3A3A3C; --text: #F5F5F7; --muted: #8E8E93; --accent: #0A84FF;
+    }
+    html[data-theme="dark"] h1, html[data-theme="dark"] .prompt-text { color: #FFFFFF; }
+    html[data-theme="dark"] .guide-list, html[data-theme="dark"] .consent, html[data-theme="dark"] .status { color: #D1D1D6; }
+    html[data-theme="dark"] input[type="text"], html[data-theme="dark"] select, html[data-theme="dark"] .cat-tag { background: #1C1C1E; color: #F5F5F7; }
+    html[data-theme="dark"] .btn-white { background: #FFFFFF; color: #000000; border-color: #FFFFFF; }
+    html[data-theme="dark"] .btn-white:hover:not(:disabled) { background: #E5E5EA; }
+    html[data-theme="dark"] .progress-wrap, html[data-theme="dark"] .meter-wrap { background: #2C2C2E; }
+    html[data-theme="dark"] .progress-bar { background: #FFFFFF; }
+    html[data-theme="dark"] .status.ok { background: #0E2216; border-color: #1F4E32; color: #86EFAC; }
+    html[data-theme="dark"] .status.err { background: #261010; border-color: #5C1D1D; color: #FCA5A5; }
+    html[data-theme="dark"] .status.warn { background: #261C0B; border-color: #5C4015; color: #FDE68A; }
   </style>
 </head>
 <body>
 <div class="shell">
   <div class="head">
-    <span class="eyebrow">Ankara Üniversitesi · Yapay Zekâ ve Veri Mühendisliği</span>
+    <div class="head-top">
+      <span class="eyebrow" style="margin:0;">Ankara Üniversitesi · Yapay Zekâ ve Veri Mühendisliği</span>
+      <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()">Koyu Tema</button>
+    </div>
     <h1>Türkçe İHA Ses Verisi</h1>
     <p class="sub">Çevrimdışı Türkçe sesli İHA kontrol modeli için anonim gönüllü ses katkısı. 40 kısa komut yaklaşık 2-3 dakika sürer.</p>
   </div>
@@ -599,6 +622,18 @@ async function uploadToDrive() {
     showStatus("submitStatus", "Bağlantı hatası (" + err.message + "). ZIP İndir seçeneğini kullanabilirsiniz.", "err");
   }
 }
+
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  const b = document.getElementById("themeBtn");
+  if (b) b.textContent = t === "dark" ? "Açık Tema" : "Koyu Tema";
+}
+function toggleTheme() {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  localStorage.setItem("iha_tema", next);
+  applyTheme(next);
+}
+applyTheme(localStorage.getItem("iha_tema") || "light");
 </script>
 </body>
 </html>

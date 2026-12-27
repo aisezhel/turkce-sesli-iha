@@ -242,7 +242,24 @@
     }
     footer a { color: var(--accent); text-decoration: none; font-weight: 500; }
 
+    html[data-theme="dark"] {
+      --bg: #000000; --soft: #161618; --border: #2C2C2E; --border-s: #3A3A3C;
+      --ink: #F5F5F7; --black: #FFFFFF; --muted: #8E8E93; --accent: #0A84FF;
+    }
+    html[data-theme="dark"] .nav-list a { color: #AEAEB2; }
+    html[data-theme="dark"] .nav-list a:hover, html[data-theme="dark"] .nav-list a.active { color: #FFFFFF; }
+    html[data-theme="dark"] p, html[data-theme="dark"] ul, html[data-theme="dark"] .callout, html[data-theme="dark"] .meta-strip { color: #D1D1D6; }
+    html[data-theme="dark"] .pill-btn { background: #1C1C1E; color: #F5F5F7; border-color: #3A3A3C; }
+    html[data-theme="dark"] .pill-btn:hover { background: #2C2C2E; }
+    html[data-theme="dark"] .pill-btn.primary { background: #FFFFFF; color: #000000; border-color: #FFFFFF; }
+    html[data-theme="dark"] .pill-btn.primary:hover { background: #E5E5EA; }
+
     @media print {
+      html[data-theme="dark"] {
+        --bg: #FFFFFF; --soft: #F5F5F7; --border: #E8E8ED; --border-s: #D2D2D7;
+        --ink: #1D1D1F; --black: #000000; --muted: #6E6E73;
+      }
+      html[data-theme="dark"] p, html[data-theme="dark"] ul, html[data-theme="dark"] .callout, html[data-theme="dark"] .meta-strip { color: #333336; }
       aside, .nav-actions { display: none !important; }
       .layout { grid-template-columns: 1fr; padding: 0; gap: 0; max-width: 100%; }
       body { font-size: 10.5pt; }
@@ -265,6 +282,7 @@
       <li><a href="#sunum">Sunum Menüsü</a></li>
     </ul>
     <div class="nav-actions">
+      <button id="themeBtn" class="pill-btn" type="button" onclick="toggleTheme()">Koyu Tema</button>
       <button class="pill-btn primary" onclick="window.print()">PDF Olarak Yazdır</button>
       <a class="pill-btn" href="index.html">Canlı Web Demo</a>
       <a class="pill-btn" href="ses_toplama.html">Ses Katkısı</a>
@@ -395,5 +413,18 @@
     </footer>
   </main>
 </div>
+<script>
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  const b = document.getElementById("themeBtn");
+  if (b) b.textContent = t === "dark" ? "Açık Tema" : "Koyu Tema";
+}
+function toggleTheme() {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  localStorage.setItem("iha_tema", next);
+  applyTheme(next);
+}
+applyTheme(localStorage.getItem("iha_tema") || "light");
+</script>
 </body>
 </html>

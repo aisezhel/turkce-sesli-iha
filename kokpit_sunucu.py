@@ -422,6 +422,22 @@ KOKPIT_HTML = """<!DOCTYPE html>
   code { background:#F5F5F7; padding:2px 7px; border-radius:9999px; color:#1D1D1F; font-size:0.74rem; border:1px solid var(--border); }
   a.pill-link { color:var(--accent); text-decoration:none; background:#FFFFFF; border:1px solid var(--border-s); padding:5px 12px; border-radius:9999px; font-size:0.76rem; font-weight:600; }
   a.pill-link:hover { background:var(--btn-h); }
+  .head-actions { display:flex; align-items:center; gap:8px; }
+  html[data-theme="dark"] {
+    --bg:#000000; --card:#161618; --sub:#1C1C1E; --btn:#242426; --btn-h:#2E2E30;
+    --border:#2C2C2E; --border-s:#3A3A3C; --text:#F5F5F7; --muted:#8E8E93; --accent:#0A84FF;
+  }
+  html[data-theme="dark"] h1, html[data-theme="dark"] .ptitle, html[data-theme="dark"] .metric .v { color:#FFFFFF; }
+  html[data-theme="dark"] input, html[data-theme="dark"] button, html[data-theme="dark"] .chip,
+  html[data-theme="dark"] .status, html[data-theme="dark"] table, html[data-theme="dark"] a.pill-link { background:#242426; color:#F5F5F7; border-color:#3A3A3C; }
+  html[data-theme="dark"] th { background:#1C1C1E; color:#8E8E93; }
+  html[data-theme="dark"] code { background:#1C1C1E; color:#F5F5F7; border-color:#3A3A3C; }
+  html[data-theme="dark"] canvas { background:#0A0A0C; border-color:#2C2C2E; }
+  html[data-theme="dark"] .btn-w, html[data-theme="dark"] .btn-active { background:#FFFFFF; color:#000000; border-color:#FFFFFF; }
+  html[data-theme="dark"] .btn-w:hover, html[data-theme="dark"] .btn-active:hover { background:#E5E5EA; }
+  html[data-theme="dark"] .badge.ok, html[data-theme="dark"] .status.ok { background:#0E2216; border-color:#1F4E32; color:#86EFAC; }
+  html[data-theme="dark"] .status.err, html[data-theme="dark"] .btn-red { background:#261010; border-color:#5C1D1D; color:#FCA5A5; }
+  html[data-theme="dark"] .btn-amber { background:#261C0B; border-color:#5C4015; color:#FDE68A; }
 </style>
 </head>
 <body>
@@ -431,7 +447,10 @@ KOKPIT_HTML = """<!DOCTYPE html>
       <h1>Türkçe Sesli İHA — Canlı Yer Kontrol Kokpiti</h1>
       <div class="sub" id="connInfo">ArduPilot bağlantısı bekleniyor...</div>
     </div>
-    <span class="badge" id="armState">DISARMED</span>
+    <div class="head-actions">
+      <span class="badge" id="armState">DISARMED</span>
+      <button id="themeBtn" class="btn-sm" type="button" onclick="toggleTheme()">Koyu Tema</button>
+    </div>
   </header>
 
   <div class="strip">
@@ -537,46 +556,48 @@ function ciz(d) {
   bt.textContent = d.tts_aktif ? "Ses: Açık" : "Ses: Kapalı";
   bt.classList.toggle("btn-active", d.tts_aktif);
 
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
   document.getElementById("bbBody").innerHTML = d.kayitlar.slice().reverse().map(k =>
-    `<tr><td>${k.zaman}</td><td>${k.metin}</td><td><code>${k.ham}</code></td><td>%${k.guven}</td><td>${k.ms}</td><td style="color:${k.uygulandi?'#137333':'#C5221F'};font-weight:600;">${k.uygulandi?'Uygulandı':'Red'}</td></tr>`
+    `<tr><td>${k.zaman}</td><td>${k.metin}</td><td><code>${k.ham}</code></td><td>%${k.guven}</td><td>${k.ms}</td><td style="color:${k.uygulandi?(dark?'#86EFAC':'#137333'):(dark?'#FCA5A5':'#C5221F')};font-weight:600;">${k.uygulandi?'Uygulandı':'Red'}</td></tr>`
   ).join("");
 
   const c = document.getElementById("radar"), ctx = c.getContext("2d");
   const W = c.width, H = c.height, cx = W/2, cy = H/2, scale = 2.6;
   ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = "#E5E5EA"; ctx.lineWidth = 1;
+  ctx.strokeStyle = dark ? "#2C2C2E" : "#E5E5EA"; ctx.lineWidth = 1;
   [20, 40].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r*scale, 0, Math.PI*2); ctx.stroke(); });
-  ctx.strokeStyle = "#D93025"; ctx.setLineDash([5,4]); ctx.lineWidth = 1.3;
+  ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.setLineDash([5,4]); ctx.lineWidth = 1.3;
   ctx.beginPath(); ctx.arc(cx, cy, d.max_yaricap*scale, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = "#86868B"; ctx.font = "600 10px -apple-system, Inter, sans-serif"; ctx.fillText("Kuzey (N)", cx - 22, 16);
+  ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.font = "600 10px -apple-system, Inter, sans-serif"; ctx.fillText("Kuzey (N)", cx - 22, 16);
 
   for (const e of (d.engeller || [])) {
     const ex = cx + e.y*scale, ey = cy - e.x*scale;
-    ctx.fillStyle = "rgba(217,48,37,0.12)"; ctx.strokeStyle = "#D93025"; ctx.lineWidth = 1.2;
+    ctx.fillStyle = dark ? "rgba(255,69,58,0.20)" : "rgba(217,48,37,0.12)";
+    ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.arc(ex, ey, e.yaricap*scale, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = "rgba(217,48,37,0.32)"; ctx.setLineDash([3,3]);
+    ctx.strokeStyle = dark ? "rgba(255,69,58,0.36)" : "rgba(217,48,37,0.32)"; ctx.setLineDash([3,3]);
     ctx.beginPath(); ctx.arc(ex, ey, (e.yaricap + d.engel_payi)*scale, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#C5221F"; ctx.font = "600 10px -apple-system, Inter, sans-serif"; ctx.fillText(e.ad, ex + e.yaricap*scale + 5, ey + 3);
+    ctx.fillStyle = dark ? "#FCA5A5" : "#C5221F"; ctx.font = "600 10px -apple-system, Inter, sans-serif"; ctx.fillText(e.ad, ex + e.yaricap*scale + 5, ey + 3);
   }
   if (d.plan_iz && d.plan_iz.length > 1) {
-    ctx.strokeStyle = "#6E6E73"; ctx.lineWidth = 1.8; ctx.setLineDash([5,4]); ctx.beginPath();
+    ctx.strokeStyle = dark ? "#8E8E93" : "#6E6E73"; ctx.lineWidth = 1.8; ctx.setLineDash([5,4]); ctx.beginPath();
     d.plan_iz.forEach((p, i) => { const px=cx+p.y*scale, py=cy-p.x*scale; if(!i) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
     ctx.stroke(); ctx.setLineDash([]);
   }
   if (d.hayalet_iz && d.hayalet_iz.length > 1) {
-    ctx.strokeStyle = "#D93025"; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.beginPath();
+    ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.beginPath();
     d.hayalet_iz.forEach((p, i) => { const px=cx+p.y*scale, py=cy-p.x*scale; if(!i) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
     ctx.stroke(); ctx.setLineDash([]);
   }
   if (d.iz && d.iz.length > 1) {
-    ctx.strokeStyle = "#0071E3"; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = dark ? "#0A84FF" : "#0071E3"; ctx.lineWidth = 2; ctx.beginPath();
     d.iz.forEach((p, i) => { const px=cx+p.y*scale, py=cy-p.x*scale; if(!i) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
     ctx.stroke();
   }
-  ctx.fillStyle = "#86868B"; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill();
   const dx = cx + d.y*scale, dy = cy - d.x*scale;
   ctx.save(); ctx.translate(dx, dy); ctx.rotate(d.yaw * Math.PI / 180);
-  ctx.fillStyle = d.alt > 0.5 ? "#1D1D1F" : "#86868B";
+  ctx.fillStyle = d.alt > 0.5 ? (dark ? "#30D158" : "#1D1D1F") : "#8E8E93";
   ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(8,9); ctx.lineTo(0,5); ctx.lineTo(-8,9); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
@@ -610,6 +631,18 @@ function toggleMic() {
   recog.onend = () => { recog = null; btn.classList.remove("rec"); btn.textContent = "Mikrofon"; };
   recog.start();
 }
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  const b = document.getElementById("themeBtn");
+  if (b) b.textContent = t === "dark" ? "Açık Tema" : "Koyu Tema";
+  if (sonVeri) ciz(sonVeri);
+}
+function toggleTheme() {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  localStorage.setItem("iha_tema", next);
+  applyTheme(next);
+}
+applyTheme(localStorage.getItem("iha_tema") || "light");
 setInterval(yenile, 250);
 yenile();
 </script>

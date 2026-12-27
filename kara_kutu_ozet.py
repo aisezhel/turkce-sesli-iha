@@ -109,12 +109,27 @@ def html_rapor_olustur(satirlar, ozet, cikti="kara_kutu_rapor.html"):
   code {{ background:#F5F5F7; border:1px solid #E8E8ED; padding:2px 7px; border-radius:999px; color:#1D1D1F; font-size:12px; }}
   .ok {{ background:#EDF7F0; border:1px solid #C7E8D1; color:#137333; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:600; }}
   .err {{ background:#FDF2F2; border:1px solid #F5C2C0; color:#C5221F; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:600; }}
+  .top-row {{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }}
+  .theme-btn {{ background:#FFFFFF; color:#1D1D1F; border:1px solid #D2D2D7; border-radius:999px; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit; }}
+  .theme-btn:hover {{ background:#EAEAEF; }}
+  html[data-theme="dark"] body {{ background:#000000; color:#F5F5F7; }}
+  html[data-theme="dark"] h1, html[data-theme="dark"] .v {{ color:#FFFFFF; }}
+  html[data-theme="dark"] .card, html[data-theme="dark"] .table-wrap {{ background:#161618; border-color:#2C2C2E; }}
+  html[data-theme="dark"] th {{ background:#1C1C1E; color:#8E8E93; border-color:#2C2C2E; }}
+  html[data-theme="dark"] td {{ color:#F5F5F7; border-color:#2C2C2E; }}
+  html[data-theme="dark"] code, html[data-theme="dark"] .theme-btn {{ background:#242426; border-color:#3A3A3C; color:#F5F5F7; }}
+  html[data-theme="dark"] svg {{ filter:invert(0.92) hue-rotate(180deg); }}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="eyebrow">Ankara Üniversitesi · Yapay Zekâ ve Veri Mühendisliği</div>
-  <h1>Türkçe Sesli İHA — Kara Kutu Uçuş Denetim Raporu</h1>
+  <div class="top-row">
+    <div>
+      <div class="eyebrow">Ankara Üniversitesi · Yapay Zekâ ve Veri Mühendisliği</div>
+      <h1>Türkçe Sesli İHA — Kara Kutu Uçuş Denetim Raporu</h1>
+    </div>
+    <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()">Koyu Tema</button>
+  </div>
   <div class="sub">Kaynak: <code>ucus_kaydi.csv</code> · Toplam {ozet['toplam']} kayıt · Saf ONNX 8-bit Hibrit Sistem (v3.4)</div>
   <div class="cards">
     <div class="card"><div class="k">Toplam Komut</div><div class="v">{ozet['toplam']}</div></div>
@@ -136,6 +151,19 @@ def html_rapor_olustur(satirlar, ozet, cikti="kara_kutu_rapor.html"):
     </table>
   </div>
 </div>
+<script>
+function applyTheme(t) {{
+  document.documentElement.setAttribute("data-theme", t);
+  const b = document.getElementById("themeBtn");
+  if (b) b.textContent = t === "dark" ? "Açık Tema" : "Koyu Tema";
+}}
+function toggleTheme() {{
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  localStorage.setItem("iha_tema", next);
+  applyTheme(next);
+}}
+applyTheme(localStorage.getItem("iha_tema") || "light");
+</script>
 </body>
 </html>"""
     with open(cikti, "w", encoding="utf-8") as f:

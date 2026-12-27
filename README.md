@@ -5,7 +5,7 @@
 [![ONNX 8-bit](https://img.shields.io/badge/Saf%20ONNX%20INT8-184.9%20MB%20RAM-orange?style=for-the-badge)](#3-k%C4%B1s%C4%B1tl%C4%B1-donan%C4%B1m-1-cpu-ve-g%C3%BCvenlik-%C3%B6l%C3%A7%C3%BCmleri)
 [![Görev Testi](https://img.shields.io/badge/G%C3%B6rev%20Testi-20%2F20%20(200%2F200)-brightgreen?style=for-the-badge)](#3-k%C4%B1s%C4%B1tl%C4%B1-donan%C4%B1m-1-cpu-ve-g%C3%BCvenlik-%C3%B6l%C3%A7%C3%BCmleri)
 
-> 🚀 **Kurulumsuz Canlı Demo:** [Tarayıcıda Canlı İHA & ONNX 8-bit Demosunu Aç](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha) *(Sunucusuz WebAssembly üzerinde doğrudan çalışan `1.69 MB` Model B1 + 50 m Geofence Radarı + Pilot Devralma Kilidi + Mikrofon!)*
+> 🚀 **Kurulumsuz Canlı Demo:** [Tarayıcıda Canlı İHA & ONNX 8-bit Demosunu Aç](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha) *(Sunucusuz WebAssembly üzerinde doğrudan çalışan `1.69 MB` Model B1 + **Zincirleme Çoklu Komut & Ön-Uçuş Hayalet Rota Simülasyonu** + 50 m Geofence Radarı + Pilot Devralma Kilidi + Kara Kutu CSV İndirme + Mikrofon!)*
 
 Çevrimdışı (internet gerektirmeyen) çalışan, Türkçe sesli komutları yapılandırılmış uçuş komutlarına çevirip çok katmanlı güvenlik doğrulayıcısından geçirerek **ArduPilot SITL**, **Mission Planner** ve **3D Gazebo Jetty** üzerindeki dört pervaneli bir İHA'yı yöneten hibrit yapay zekâ sistemi.
 

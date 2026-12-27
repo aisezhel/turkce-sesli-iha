@@ -81,11 +81,11 @@ for d in range(1, DENEME_SAYISI + 1):
     if tam:
         basarili_deneme += 1
     ek = (" | " + "; ".join(hatalar)) if hatalar else ""
-    print(f"Deneme {d:2d}/{DENEME_SAYISI} | {d_gecen:2d}/10 adım | {'✅ BAŞARILI' if tam else '❌ EKSİK'}{ek}")
+    print(f"Deneme {d:2d}/{DENEME_SAYISI} | {d_gecen:2d}/10 adım | {'BASARILI' if tam else 'EKSIK'}{ek}")
 
 ram_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 print("\n================ RESMİ GÖREV BAŞARIMI RAPORU ================")
-print(f"Tamamlanan Görev  : {basarili_deneme}/{DENEME_SAYISI}  (Hocanın hedefi: >= 18/20)")
+print(f"Tamamlanan Görev  : {basarili_deneme}/{DENEME_SAYISI}  (Hedef: >= 18/20)")
 print(f"Toplam Komut      : {gecen_adim}/{toplam_adim} (%{gecen_adim/toplam_adim*100:.1f})")
 print(f"Ort. Model B1 Hız : {sum(sureler_ms)/len(sureler_ms):.1f} ms (ONNX 8-bit)")
 print(f"Tepe RAM          : {ram_mb:.1f} MB (PyTorch: {'torch' in sys.modules})")

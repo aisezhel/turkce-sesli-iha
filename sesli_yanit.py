@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -15,11 +16,27 @@ _ESPEAK = shutil.which("espeak-ng") or shutil.which("espeak")
 _PAPLAY = shutil.which("paplay")
 
 
+def _piper_json_duzelt(json_yol):
+    """Piper C++ ikilisinde çok karakterli fonem (orn. 'aI') hatasını otomatik temizler."""
+    try:
+        with open(json_yol, encoding="utf-8") as f:
+            veri = json.load(f)
+        harita = veri.get("phoneme_id_map")
+        if isinstance(harita, dict) and any(len(k) != 1 for k in harita):
+            veri["phoneme_id_map"] = {k: v for k, v in harita.items() if len(k) == 1}
+            with open(json_yol, "w", encoding="utf-8") as f:
+                json.dump(veri, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
 def _piper_model_bul():
     if not os.path.isfile(_PIPER_BIN):
         return None
     for yol in _PIPER_ADAYLAR:
-        if os.path.isfile(yol) and os.path.isfile(yol + ".json") and os.path.getsize(yol) > 1_000_000:
+        json_yol = yol + ".json"
+        if os.path.isfile(yol) and os.path.isfile(json_yol) and os.path.getsize(yol) > 1_000_000:
+            _piper_json_duzelt(json_yol)
             return yol
     return None
 
@@ -34,7 +51,7 @@ def tts_motoru():
 
 
 def tts_hazir_mi():
-    """Sistemde çevrimdışı Türkçe TTS (Piper Nöral veya espeak-ng) kurulu mu?"""
+    """Sistemde çevrimdışı Türkçe TTS (Piper Nöral veya espeak-ng) kurulu mu kontrol eder."""
     return tts_motoru() is not None
 
 
@@ -75,10 +92,10 @@ def plani_okunusa_cevir(adimlar):
 
 def konus(metin, aktif=True, hiz=155):
     """
-    Tamamen çevrimdışı Türkçe sesli kokpit geri bildirimi:
-    1) Önce insan sesine yakın Piper Nöral ONNX (tr_TR-fahrettin-medium)
+    Çevrimdışı Türkçe sesli kokpit geri bildirimi:
+    1) Piper Nöral ONNX (tr_TR-dfki-medium)
     2) Kurulu değilse espeak-ng yedek motoru
-    Mikrofon yankısını önlemek için senkron çalışır; ses bittikten sonra döner.
+    Mikrofon yankısını önlemek için senkron çalışır.
     """
     if not aktif or not metin:
         return False
@@ -138,15 +155,15 @@ def konus(metin, aktif=True, hiz=155):
 
 if __name__ == "__main__":
     print(f"Aktif TTS Motoru : {tts_motoru() or 'YOK'}")
-    print(f"paplay yolu      : {_PAPLAY}")
+    print(f"Ses Çıkışı       : {_PAPLAY or 'Varsayılan'}")
     if not tts_hazir_mi():
         print("UYARI: Piper veya espeak-ng kurulu değil.")
     else:
         for mesaj in [
             "Kokpit sesli asistanı hazır.",
-            "10 metre kalkış. Onaylıyor musunuz?",
-            "Güvenlik engeli: Elli metre coğrafi sınır aşılıyor.",
+            "On metre kalkış. Onaylıyor musunuz?",
+            "Güvenlik engeli. Elli metre coğrafi sınır aşılıyor.",
         ]:
-            print("  🔊", mesaj)
+            print("  [ANONS]", mesaj)
             konus(mesaj)
-        print("✅ Çevrimdışı Türkçe TTS doğrulandı!")
+        print("Çevrimdışı Türkçe TTS doğrulaması tamamlandı.")

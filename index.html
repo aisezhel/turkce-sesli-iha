@@ -107,37 +107,37 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>🚁 Türkçe Sesli Komutla İHA Kontrolü — Canlı ONNX 8-bit Demo (v2.8)</h1>
-      <div class="sub">Sunucusuz WebAssembly üzerinde doğrudan çalışan <b>1.69 MB Model B1 (v2.4)</b> + <b>Zincirleme Çoklu Komut &amp; Ön-Uçuş Simülasyonu</b> + 50 m Geofence &amp; Kara Kutu</div>
+      <h1>Türkçe Sesli Komutla İHA Kontrolü — Tarayıcıda ONNX 8-bit Demo</h1>
+      <div class="sub">Sunucusuz WebAssembly üzerinde doğrudan çalışan <b>1.69 MB Model B1 (v2.4)</b>, zincirleme komut ön-uçuş simülasyonu, 50 m geofence radarı ve kara kutu günlüğü</div>
     </div>
-    <div id="modelStatus" class="badge">⏳ Model B1 (1.69 MB ONNX) yükleniyor...</div>
+    <div id="modelStatus" class="badge">Model B1 (1.69 MB ONNX) yükleniyor...</div>
   </header>
 
   <div class="grid">
     <!-- SOL: KOMUT & MODEL ÇIKTISI -->
     <div class="card">
       <h2>
-        <span>💬 Tekli veya Zincirleme Türkçe Komut</span>
-        <button class="mode-btn" onclick="resetDrone()">↺ Drone'u Sıfırla</button>
+        <span>Tekli veya Zincirleme Türkçe Komut</span>
+        <button class="mode-btn" onclick="resetDrone()">Drone'u Sıfırla</button>
       </h2>
 
       <div class="input-row">
-        <input id="cmdInput" type="text" placeholder="Örn: kalk on metre ve on metre ileri git sonra doksan derece sağa dön..." onkeydown="if(event.key==='Enter') runCommand()" />
-        <button id="micBtn" class="btn-mic" onclick="toggleMic()" title="Tarayıcı mikrofonuyla Türkçe konuş">🎙️ Konuş</button>
+        <input id="cmdInput" type="text" placeholder="Örnek: kalk on metre ve on metre ileri git sonra doksan derece sağa dön..." onkeydown="if(event.key==='Enter') runCommand()" />
+        <button id="micBtn" class="btn-mic" onclick="toggleMic()" title="Tarayıcı mikrofonuyla Türkçe konuş">Mikrofon</button>
         <button class="btn-primary" onclick="runCommand()">Gönder</button>
       </div>
 
       <div class="chips">
-        <span class="chip chain" onclick="sendPreset('kalk on metre ve on beş metre ileri git sonra doksan derece sağa dön ve on metre ileri git')">🔗 4 Adımlı Uçuş Zinciri</span>
-        <span class="chip trap" onclick="sendPreset('on metre kalk sonra yirmi metre ileri git sonra yirmi metre ileri git sonra yirmi metre ileri git')">🛑 Zincir Geofence Tuzağı (60m)</span>
+        <span class="chip chain" onclick="sendPreset('kalk on metre ve on beş metre ileri git sonra doksan derece sağa dön ve on metre ileri git')">4 Adımlı Uçuş Zinciri</span>
+        <span class="chip trap" onclick="sendPreset('on metre kalk sonra yirmi metre ileri git sonra yirmi metre ileri git sonra yirmi metre ileri git')">Zincir Geofence Tuzağı (60 m)</span>
         <span class="chip" onclick="sendPreset('kalk on metre')">kalk on metre</span>
         <span class="chip" onclick="sendPreset('on metre ileri git')">on metre ileri git</span>
         <span class="chip" onclick="sendPreset('doksan derece sağa dön')">doksan derece sağa dön</span>
         <span class="chip" onclick="sendPreset('beş metre yüksel')">beş metre yüksel</span>
         <span class="chip" onclick="sendPreset('güvenli bi şekilde yere otur')">güvenli bi şekilde yere otur</span>
         <span class="chip" onclick="sendPreset('eve dön')">eve dön</span>
-        <span class="chip trap" onclick="sendPreset('on metre kalk ve yüz metre yüksel')">🛑 Zincir 100m Tuzağı</span>
-        <span class="chip trap" onclick="sendPreset('bana kahve getir')">🛑 bana kahve getir</span>
+        <span class="chip trap" onclick="sendPreset('on metre kalk ve yüz metre yüksel')">Zincir 100 m Tuzağı</span>
+        <span class="chip trap" onclick="sendPreset('bana kahve getir')">bana kahve getir</span>
       </div>
 
       <div class="mode-bar">
@@ -147,34 +147,34 @@
         <button class="mode-btn override" id="m-RTL" onclick="setMode('RTL')">RTL (Acil Eve Dön)</button>
       </div>
 
-      <div id="decisionBox" class="status">Model yüklendiğinde tekli komut ya da <b>"🔗 4 Adımlı Uçuş Zinciri"</b> ile uçuşu başlatabilirsin!</div>
-      <div id="aiBox" class="box">Model B1 (1.69 MB ONNX INT8) hazır bekleniyor...</div>
+      <div id="decisionBox" class="status">Model yüklendiğinde tekli bir komut veya <b>"4 Adımlı Uçuş Zinciri"</b> seçeneği ile uçuş başlatılabilir.</div>
+      <div id="aiBox" class="box">Model B1 (1.69 MB ONNX INT8) bekleniyor...</div>
       <div id="jsonBox" class="box">{}</div>
     </div>
 
     <!-- SAĞ: CANLI 2D RADAR + 50m GEOFENCE + TELEMETRİ + KARA KUTU -->
     <div class="card">
       <h2>
-        <span>📡 Canlı İHA Radarı &amp; 50 m Geofence</span>
+        <span>Canlı İHA Radarı ve 50 m Geofence</span>
         <span id="armBadge" class="badge">DISARMED · YERDE</span>
       </h2>
       <canvas id="radar" width="520" height="330"></canvas>
       <div class="telemetry">
-        <div class="tel"><div class="k">İrtifa (max 30)</div><div class="v" id="tAlt">0.0 m</div></div>
+        <div class="tel"><div class="k">İrtifa (maks 30)</div><div class="v" id="tAlt">0.0 m</div></div>
         <div class="tel"><div class="k">Merkeze Uzaklık</div><div class="v" id="tDist">0.0 m</div></div>
         <div class="tel"><div class="k">Yön (Yaw)</div><div class="v" id="tYaw">0°</div></div>
         <div class="tel"><div class="k">Mod / Hız</div><div class="v" id="tMode">GUIDED · 5</div></div>
       </div>
       <div class="bb-bar">
-        <span id="bbStats">🛰️ Kara Kutu: 0 kayıt (0 uygulandı · 0 engellendi)</span>
-        <button class="mode-btn" onclick="downloadCSV()">📥 Kara Kutu CSV İndir</button>
+        <span id="bbStats">Kara Kutu: 0 kayıt (0 uygulandı · 0 engellendi)</span>
+        <button class="mode-btn" onclick="downloadCSV()">Kara Kutu CSV İndir</button>
       </div>
       <div id="logBox" class="box log">Uçuş günlüğü hazır.</div>
     </div>
   </div>
 
   <footer>
-    Ankara Üniversitesi Yapay Zekâ ve Veri Mühendisliği · 20/20 Resmi Görev &amp; 3D Gazebo / ArduPilot SITL Sürümü:
+    Ankara Üniversitesi Yapay Zekâ ve Veri Mühendisliği · 20/20 Resmi Görev ve 3D Gazebo / ArduPilot SITL Kaynak Kodu:
     <a href="https://github.com/aisezhel/turkce-sesli-iha" target="_blank">github.com/aisezhel/turkce-sesli-iha</a>
   </footer>
 </div>
@@ -248,11 +248,11 @@ async function initModel() {
     sozluk.forEach((h, idx) => { h2i[h] = idx; i2h[idx] = h; });
     session = await ort.InferenceSession.create("./komut_modeli_int8.onnx", { executionProviders: ["wasm"] });
     const st = document.getElementById("modelStatus");
-    st.textContent = "✅ Model B1 (1.69 MB ONNX INT8) Tarayıcıda Hazır";
+    st.textContent = "Model B1 (1.69 MB ONNX INT8) Hazır";
     st.classList.add("ok");
-    document.getElementById("aiBox").textContent = "Model tarayıcına yüklendi (0 sunucu çağrısı, tamamen çevrimdışı + Ön-Uçuş Simülasyonu aktif).";
+    document.getElementById("aiBox").textContent = "Model tarayıcıya yüklendi (sunucu çağrısı olmadan çevrimdışı çalışır, ön-uçuş simülasyonu etkin).";
   } catch (e) {
-    document.getElementById("modelStatus").textContent = "❌ Model yükleme hatası";
+    document.getElementById("modelStatus").textContent = "Model yükleme hatası";
     document.getElementById("aiBox").textContent = "Hata: " + e.message;
   }
 }
@@ -404,7 +404,7 @@ function karaKutuEkle(yol, metin, cikti, guven, ms, guvenlik, uygulandi) {
   });
   const okN = karaKutu.filter(r => r.uygulandi).length;
   document.getElementById("bbStats").textContent =
-    `🛰️ Kara Kutu: ${karaKutu.length} kayıt (${okN} uygulandı · ${karaKutu.length - okN} engellendi)`;
+    `Kara Kutu: ${karaKutu.length} kayıt (${okN} uygulandı · ${karaKutu.length - okN} engellendi)`;
 }
 
 function downloadCSV() {
@@ -460,7 +460,7 @@ async function runCommand() {
       if (guven < GUVEN_ESIGI) {
         document.getElementById("aiBox").textContent = ozetSatir.join("\n");
         dec.className = "status err";
-        dec.textContent = `🛑 REDDEDİLDİ (Adım ${i + 1} düşük güven: %${(guven*100).toFixed(1)} < %85 eşiği)`;
+        dec.textContent = `REDDEDİLDİ (Adım ${i + 1} düşük güven: %${(guven*100).toFixed(1)} < %85 eşiği)`;
         document.getElementById("jsonBox").textContent = "{}";
         addLog(`REDDEDİLDİ (düşük güven): "${p}"`);
         karaKutuEkle(yol, text, ham, guven, toplamMs, `Adım ${i+1} düşük güven`, false);
@@ -469,7 +469,7 @@ async function runCommand() {
       if (!komut) {
         document.getElementById("aiBox").textContent = ozetSatir.join("\n");
         dec.className = "status err";
-        dec.textContent = `🛑 REDDEDİLDİ: Adım ${i + 1} kapsam dışı veya geçersiz komut ("${ham}").`;
+        dec.textContent = `REDDEDİLDİ: Adım ${i + 1} kapsam dışı veya geçersiz komut ("${ham}").`;
         document.getElementById("jsonBox").textContent = '{"eylem": "reddet"}';
         addLog(`REDDEDİLDİ (kapsam dışı): "${p}"`);
         karaKutuEkle(yol, text, ham, guven, toplamMs, `Adım ${i+1} kapsam dışı (${ham})`, false);
@@ -479,7 +479,7 @@ async function runCommand() {
         if (zincirMi) {
           document.getElementById("aiBox").textContent = ozetSatir.join("\n");
           dec.className = "status err";
-          dec.textContent = `🛑 REDDEDİLDİ: Zincir komutta Adım ${i + 1} için sayı (${eksik}) belirtilmeli.`;
+          dec.textContent = `REDDEDİLDİ: Zincir komutta Adım ${i + 1} için sayısal parametre (${eksik}) belirtilmelidir.`;
           karaKutuEkle(yol, text, ham, guven, toplamMs, `Adım ${i+1} eksik parametre`, false);
           return;
         }
@@ -495,7 +495,7 @@ async function runCommand() {
       zincirMi ? adimlar.map(a => a.komut) : adimlar[0].komut, null, 2
     );
 
-    // Ön-Uçuş Durum Simülasyonu (Drone kalkmadan tüm adımları denetler!)
+    // Ön-Uçuş Durum Simülasyonu (Drone kalkmadan tüm adımları denetler)
     const kontrol = onUcusDogrula(adimlar);
     if (!kontrol.ok) {
       ghostPath = kontrol.hayalet.length > 1 ? kontrol.hayalet : null;
@@ -504,18 +504,18 @@ async function runCommand() {
         ? `ÖN-UÇUŞ REDDİ (Adım ${kontrol.adimNo}): ${kontrol.sebep}`
         : kontrol.sebep;
       dec.className = "status err";
-      dec.textContent = `🛑 GÜVENLİK ENGELLEDİ: ${sebep}`;
+      dec.textContent = `GÜVENLİK ENGELLEDİ: ${sebep}`;
       addLog(`GÜVENLİK REDDİ: ${sebep}`);
       karaKutuEkle(yol, text, adimlar.map(a => a.ham).join(" -> "), Math.min(...adimlar.map(a => a.guven)), toplamMs, sebep, false);
       return;
     }
 
-    // Güvenli -> Adım adım uygula!
+    // Güvenli -> Adım adım uygula
     dec.className = "status ok";
     for (let i = 0; i < adimlar.length; i++) {
       const a = adimlar[i];
       if (zincirMi) {
-        dec.textContent = `🚁 Zincir Uygulanıyor (${i + 1}/${adimlar.length}): ${a.ham}`;
+        dec.textContent = `Zincir uygulanıyor (${i + 1}/${adimlar.length}): ${a.ham}`;
       }
       uygula(a.komut);
       addLog(`UYGULANDI${zincirMi ? ` [${i+1}/${adimlar.length}]` : ""}: ${JSON.stringify(a.komut)}`);
@@ -523,8 +523,8 @@ async function runCommand() {
       if (zincirMi && i + 1 < adimlar.length) await bekle(480);
     }
     dec.textContent = zincirMi
-      ? `✅ ZİNCİR TAMAMLANDI: ${adimlar.length}/${adimlar.length} adım ön-uçuş doğrulamasıyla uygulandı!`
-      : `✅ ONAYLANDI: Tüm güvenlik katmanlarından geçti — MAVLink komutu uygulandı.`;
+      ? `ZİNCİR TAMAMLANDI: ${adimlar.length}/${adimlar.length} adım ön-uçuş doğrulaması ile uygulandı.`
+      : `ONAYLANDI: Tüm güvenlik katmanlarından geçti ve MAVLink komutu uygulandı.`;
   } finally {
     busy = false;
   }
@@ -564,17 +564,17 @@ function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert("Tarayıcınız Web Speech API desteklemiyor (Chrome/Edge önerilir). Metin kutusunu kullanabilirsiniz."); return; }
   const btn = document.getElementById("micBtn");
-  if (recognition) { recognition.stop(); recognition = null; btn.classList.remove("rec"); btn.textContent = "🎙️ Konuş"; return; }
+  if (recognition) { recognition.stop(); recognition = null; btn.classList.remove("rec"); btn.textContent = "Mikrofon"; return; }
   recognition = new SR();
   recognition.lang = "tr-TR";
   recognition.interimResults = false;
-  btn.classList.add("rec"); btn.textContent = "⏹ Dinliyor...";
+  btn.classList.add("rec"); btn.textContent = "Dinleniyor...";
   recognition.onresult = (ev) => {
     const txt = ev.results[0][0].transcript;
     document.getElementById("cmdInput").value = txt;
     runCommand();
   };
-  recognition.onend = () => { recognition = null; btn.classList.remove("rec"); btn.textContent = "🎙️ Konuş"; };
+  recognition.onend = () => { recognition = null; btn.classList.remove("rec"); btn.textContent = "Mikrofon"; };
   recognition.start();
 }
 

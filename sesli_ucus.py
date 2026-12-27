@@ -4,7 +4,7 @@ import datetime
 import os
 import re
 import time
-from ucus import baglan, yukseklik, mevcut_mod, konum, yon_acisi, batarya, gps_durumu, motor_acik_mi, ayar_yukle
+from ucus import baglan, yukseklik, mevcut_mod, konum, yon_acisi, batarya, gps_durumu, motor_acik_mi, ayar_yukle, git
 from komut import calistir
 from onnx_motor import tahmin_guvenli, ses_tahmin_c, ayristir, duzelt
 from planlayici import zincir_coz, on_ucus_dogrula, zincir_plan_yazdir
@@ -12,11 +12,15 @@ from ses_test import akilli_kaydet, yaziya_cevir
 from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi, tts_motoru
 
 SAYI_IPUCU = "bir, iki, üç, dört, beş, altı, yedi, sekiz, dokuz, on, on beş, yirmi, 5, 10, 15, 20 metre."
+ONAY_IPUCU = "onayla, onaylıyorum, evet, tamam, iptal, hayır."
+ONAY_KELIMELERI = ("onayla", "onaylıyorum", "onayliyorum", "onay", "evet", "tamam")
+IPTAL_KELIMELERI = ("iptal", "hayır", "hayir", "vazgeç", "vazgec", "dur", "yok")
 KOMUT_DISI_TEK = {"onayla", "onaylıyorum", "onay", "evet", "hayır", "hayir", "iptal", "tamam"}
 ACIL_KOMUTLAR = {"in", "bekle", "eve_don"}
 
 GUVEN_ESIGI = 0.85
-ONAY_ESIGI = 0.70
+ONAY_ESIGI = 0.60
+ONAY_DESTEK_ESIGI = 0.35
 ACIL_ESIGI = 0.88
 LOG_DOSYASI = "ucus_kaydi.csv"
 
@@ -56,9 +60,9 @@ def metinden_sayi(metin):
 
 
 def sesli_sayi_sor(dosya="sayi.wav", tts=True):
-    print("  >>> Kaç metre? (Sesle söyle, örn. 'on' veya 'beş metre')")
     konus("Kaç metre?", aktif=tts)
-    if not akilli_kaydet(dosya, maks_sure=3.5, bekleme_suresi=6.0, sessizlik_sn=0.8):
+    print("  >>> Kaç metre? Şimdi söyle (örn. 'on' veya 'beş metre')")
+    if not akilli_kaydet(dosya, maks_sure=3.5, bekleme_suresi=6.0, sessizlik_sn=0.65):
         return None
     yanit = yaziya_cevir(dosya, ipucu=SAYI_IPUCU)
     print("  Duyulan sayı  :", yanit)
@@ -66,15 +70,24 @@ def sesli_sayi_sor(dosya="sayi.wav", tts=True):
 
 
 def sesli_onay(dosya="onay.wav", ozet="", tts=True):
-    print("  >>> Onaylıyor musun? ('onayla' / 'evet' / 'iptal')")
     anons = f"{ozet}. Onaylıyor musunuz?" if ozet else "Onaylıyor musunuz?"
     konus(anons, aktif=tts)
-    if not akilli_kaydet(dosya, maks_sure=2.5, bekleme_suresi=6.0, sessizlik_sn=0.6):
+    print("  >>> Şimdi söyle: 'onayla' / 'onaylıyorum' / 'evet' / 'iptal'")
+    if not akilli_kaydet(dosya, maks_sure=2.8, bekleme_suresi=6.0, sessizlik_sn=0.55):
         return False, "ZAMAN_ASIMI"
     sinif, guven, sure_ms = ses_tahmin_c(dosya)
     print(f"  Model C onay  : {sinif} (güven: %{guven * 100:.1f}, {sure_ms:.0f} ms)")
-    ok = (sinif == "onay") and (guven >= ONAY_ESIGI)
-    return ok, f"{sinif}(%{guven*100:.0f})"
+    if sinif == "onay" and guven >= ONAY_ESIGI:
+        return True, f"onay(%{guven*100:.0f})"
+    # Model C orta guvenle 'onay' derse (orn. 'onayliyorum') whisper.cpp ile hizli cift kontrol
+    if sinif == "onay" and guven >= ONAY_DESTEK_ESIGI:
+        yazi = duzelt(yaziya_cevir(dosya, ipucu=ONAY_IPUCU))
+        print(f"  Onay doğrulama: '{yazi}'")
+        iptal_var = any(k in yazi for k in IPTAL_KELIMELERI)
+        onay_var = any(k in yazi for k in ONAY_KELIMELERI)
+        if onay_var and not iptal_var:
+            return True, f"onay+whisper(%{guven*100:.0f})"
+    return False, f"{sinif}(%{guven*100:.0f})"
 
 
 if __name__ == "__main__":
@@ -109,8 +122,8 @@ if __name__ == "__main__":
         if secim.strip().lower() == "q":
             break
 
-        print("  Konuşabilirsin (tekli veya 've / sonra' ile çoklu komut söyleyebilirsin)...")
-        if not akilli_kaydet("komut.wav", maks_sure=7.0, bekleme_suresi=8.0, sessizlik_sn=1.0):
+        print("  Konuşabilirsin (tekli veya 've / sonra' ile çoklu komut)...")
+        if not akilli_kaydet("komut.wav", maks_sure=6.5, bekleme_suresi=8.0, sessizlik_sn=0.75):
             print("  Ses algılanamadı.")
             continue
 
@@ -198,18 +211,24 @@ if __name__ == "__main__":
             kara_kutu_yaz(yol, metin, ozet_ham, min_g, gecikme_ms, onay_etiket, "IPTAL", False)
             continue
 
-        # 5) SIRALI UÇUŞ + KARA KUTU
-        konus("Onaylandı, uygulanıyor.", aktif=tts_aktif)
+        # 5) SIRALI UÇUŞ + KARA KUTU (Ctrl+C acil havada durdurma korumalı)
+        konus("Onaylandı, uygulanıyor.", aktif=tts_aktif, yanki_bekle=0.1)
         tamam_mi = True
-        for a in adimlar:
-            if len(adimlar) > 1:
-                print(f"  >> Adım {a['no']}/{len(adimlar)} uygulanıyor: {a['komut']}")
-            ok, sebep = calistir(b, a["komut"], detay_don=True, gercek_iha=args.gercek_iha)
-            kara_kutu_yaz(yol, a["metin"], a["ham"], a["guven"], a["ms"] if len(adimlar) > 1 else gecikme_ms, onay_etiket, sebep, ok)
-            if not ok:
-                tamam_mi = False
-                print("  ⚠️ Zincir güvenlik nedeniyle durduruldu!")
-                konus(f"Uçuş durduruldu. {sebep}", aktif=tts_aktif)
-                break
+        try:
+            for a in adimlar:
+                if len(adimlar) > 1:
+                    print(f"  >> Adım {a['no']}/{len(adimlar)} uygulanıyor: {a['komut']}")
+                ok, sebep = calistir(b, a["komut"], detay_don=True, gercek_iha=args.gercek_iha)
+                kara_kutu_yaz(yol, a["metin"], a["ham"], a["guven"], a["ms"] if len(adimlar) > 1 else gecikme_ms, onay_etiket, sebep, ok)
+                if not ok:
+                    tamam_mi = False
+                    print("  Zincir güvenlik nedeniyle durduruldu.")
+                    konus(f"Uçuş durduruldu. {sebep}", aktif=tts_aktif, yanki_bekle=0.1)
+                    break
+        except KeyboardInterrupt:
+            tamam_mi = False
+            print("\n  ACİL DURDURMA (Ctrl+C): Drone havada sabitleniyor.")
+            git(b, 0, 0, 0)
+            konus("Acil durdurma. Drone havada sabitlendi.", aktif=tts_aktif, yanki_bekle=0.1)
         if tamam_mi:
-            konus("Görev tamamlandı.", aktif=tts_aktif)
+            konus("Görev tamamlandı.", aktif=tts_aktif, yanki_bekle=0.1)

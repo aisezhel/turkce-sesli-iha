@@ -4,11 +4,11 @@
 
 Çevrimdışı çalışan, düşük bellekli (ONNX 8-bit) ve çok katmanlı güvenlik doğrulamalı Türkçe sesli insansız hava aracı kontrol sistemi
 
-[![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1%20Demo-Hugging%20Face%20Spaces-FFD21E?style=flat-square&logo=huggingface&logoColor=000)](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha)
-[![CI Testleri](https://img.shields.io/github/actions/workflow/status/aisezhel/turkce-sesli-iha/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI%20Testleri)](https://github.com/aisezhel/turkce-sesli-iha/actions/workflows/ci.yml)
-[![Saf ONNX](https://img.shields.io/badge/ONNX%20INT8-184.9%20MB%20RAM-005CED?style=flat-square&logo=onnx&logoColor=white)](#3-kısıtlı-donanım-1-cpu-saf-onnx-canlı-motor-ve-görev-başarımı)
-[![Görev Testi](https://img.shields.io/badge/G%C3%B6rev%20Testi-20%2F20%20(%25100)-22C55E?style=flat-square)](#3-kısıtlı-donanım-1-cpu-saf-onnx-canlı-motor-ve-görev-başarımı)
-[![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-64748B?style=flat-square)](LICENSE)
+[![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1%20Demo-Hugging%20Face%20Spaces-FFD21E?style=flat&logo=huggingface&logoColor=000)](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha)
+[![CI Testleri](https://img.shields.io/github/actions/workflow/status/aisezhel/turkce-sesli-iha/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI%20Testleri)](https://github.com/aisezhel/turkce-sesli-iha/actions/workflows/ci.yml)
+[![Saf ONNX](https://img.shields.io/badge/ONNX%20INT8-184.9%20MB%20RAM-2563EB?style=flat&logo=onnx&logoColor=white)](#3-kısıtlı-donanım-1-cpu-saf-onnx-canlı-motor-ve-görev-başarımı)
+[![Görev Testi](https://img.shields.io/badge/G%C3%B6rev%20Testi-20%2F20%20(%25100)-16A34A?style=flat)](#3-kısıtlı-donanım-1-cpu-saf-onnx-canlı-motor-ve-görev-başarımı)
+[![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-475569?style=flat)](LICENSE)
 
 </div>
 
@@ -25,20 +25,52 @@ Bu proje, internet bağlantısına ihtiyaç duymadan (çevrimdışı) çalışan
 ## Sistem Mimarisi
 
 ```mermaid
-flowchart LR
-    A["Mikrofon<br/>(16 kHz · Akıllı VAD)"] --> B{"Model C Hızlı Yol<br/>(ONNX INT8 · Saf NumPy Mel)"}
-    B -->|"in / bekle / eve_don<br/>(Güven >= %88)"| E["Sesli Onay<br/>(Model C ONNX · ~200 ms)"]
-    B -->|"Tekli veya Zincirleme Komut"| C["Model A (Konuşma Tanıma)<br/>whisper.cpp 8-bit"]
-    C --> D["Zincirleme Planlayıcı + Model B1 v2.4<br/>(1.69 MB ONNX INT8 · Ön-Uçuş Simülasyonu)"]
-    D --> E
-    E -->|"onay >= %70"| F["6 Katmanlı Güvenlik Doğrulayıcısı<br/>(Batarya · GPS 6+ Uydu · 50 m Geofence · Pilot ve Arm Kilidi)"]
-    F --> G["pymavlink + Akıllı Hedef Bekleme<br/>(SITL / Pixhawk · MAV_TYPE_GCS Süzgeçli)"]
-    F -.->|"Denetim Kaydı"| K["Kara Kutu ve Grafik Rapor<br/>(ucus_kaydi.csv -> HTML ve PNG)"]
-    F -.->|"Sesli Anons"| L["Çevrimdışı Türkçe TTS<br/>(Piper Nöral ONNX / espeak-ng)"]
-    G --> H["ArduPilot SITL / Gerçek İHA<br/>(Guided Kipi)"]
-    H -->|"Telemetri (İrtifa, Konum, Mod, Batarya, GPS)"| F
-    H -->|"UDP 14550"| I["Mission Planner (2D + HUD)"]
-    H -->|"JSON"| J["Gazebo Jetty (3D Fizik ve Pist)"]
+flowchart TB
+    subgraph K1["1. Ses Girişi ve Akustik Ön-İşleme"]
+        A["Mikrofon (16 kHz · 0.5 sn Ön-Tamponlu Akıllı VAD · ses_test.py)"]
+        A1["Saf NumPy 80-Bant Slaney Mel-Spektrogram (onnx_motor.py)"]
+        A2["Uyarlamalı Pervane Gürültü Filtresi (Opsiyonel · -19 dB · 21.7 ms · gurultu_filtre.py)"]
+        A --> A1
+        A --> A2
+    end
+
+    subgraph K2["2. Çift Yollu Saf ONNX 8-bit Yapay Zekâ Motoru (184.9 MB RAM · PyTorch Yok)"]
+        B["Model C Hızlı Yol (9.67 MB ONNX INT8 · in / bekle / eve_don · ~200 ms)"]
+        C["Model A Konuşma Tanıma (whisper.cpp 8-bit / İnce Ayarlı whisper-tiny)"]
+        D["Türkçe Sayı Normalizer ve Zincirleme Planlayıcı (planlayici.py)"]
+        D2["Model B1 v2.4 (1.69 MB ONNX INT8 · BERTurk Damıtmalı · 13.5 ms · Güven >= %85)"]
+        A1 --> B
+        A2 --> C
+        C --> D
+        D --> D2
+    end
+
+    subgraph K3["3. Ön-Uçuş Simülasyonu, Kokpit Onayı ve 6 Katmanlı Sim-to-Real Güvenlik"]
+        P["Atomik Ön-Uçuş Durum Simülasyonu (İrtifa · Mod · 50 m Geofence · planlayici.py)"]
+        T["Çevrimdışı Türkçe TTS Kokpit Anonsu (Piper Nöral ONNX / espeak-ng · sesli_yanit.py)"]
+        E["Sesli Onay Doğrulaması (Model C ONNX · onay >= %70 · Fail-Safe)"]
+        F["6 Katmanlı Güvenlik Doğrulayıcısı (Batarya >= %25 · GPS 3D Fix 6+ Uydu · Pilot Kilidi · Arm Kilidi · komut.py)"]
+        B -->|"Acil Komut >= %88"| P
+        D2 -->|"Tekli veya Zincirleme Plan"| P
+        P --> T
+        T --> E
+        E -->|"Onaylandı"| F
+    end
+
+    subgraph K4["4. Uçuş Kontrolü, Simülasyon, Donanım ve Denetim"]
+        G["pymavlink ve Kapalı Döngü Hedef Bekleme (MAV_TYPE_GCS Süzgeçli · ucus.py)"]
+        H["ArduPilot SITL / Gerçek Pixhawk İHA (Guided Kipi · ayarlar.json)"]
+        I["Mission Planner (UDP 14550 · 2D Harita + HUD + Pilot Devralma)"]
+        J["3D Gazebo Jetty (JSON · RTX 3050 GPU)"]
+        K["Kara Kutu ve Grafik Rapor (ucus_kaydi.csv -> HTML ve PNG · kara_kutu_ozet.py)"]
+        F --> G
+        G --> H
+        H -->|"Telemetri (İrtifa · Konum · Mod · Batarya · GPS)"| F
+        H -->|"Telemetri"| P
+        H --> I
+        H --> J
+        F -.->|"Denetim Kaydı"| K
+    end
 ```
 
 ---
@@ -51,7 +83,7 @@ flowchart LR
 
 | Tarayıcıda ONNX WebAssembly Demosu (60 m Ön-Uçuş Geofence Engeli) | 3D Gazebo Jetty (RTX 3050 GPU Hızlandırmalı) |
 | :---: | :---: |
-| ![WebAssembly Demo ve Ön-Uçuş Geofence](gorseller/web_demo_geofence.png) | ![3D Gazebo Uçuş Ortamı](gorseller/gazebo_3d_demo.jpg) |
+| ![WebAssembly Demo ve Ön-Uçuş Geofence](gorseller/web_demo_geofence.png) | ![3D Gazebo Uçuş Ortamı](gorseller/gazebo_3d_demo.png) |
 
 ![Kara Kutu Uçuş Denetim Özeti](gorseller/kara_kutu_rapor.png)
 

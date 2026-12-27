@@ -3,6 +3,8 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
+import wave
 
 _YON_OKUNUS = {"ileri": "ileri", "geri": "geri", "sag": "sağa", "sol": "sola"}
 
@@ -28,6 +30,14 @@ def _piper_json_duzelt(json_yol):
                 json.dump(veri, f, ensure_ascii=False, indent=2)
     except Exception:
         pass
+
+
+def _wav_suresi(wav_yol):
+    try:
+        with wave.open(wav_yol, "rb") as w:
+            return w.getnframes() / float(w.getframerate() or 22050)
+    except Exception:
+        return 0.0
 
 
 def _piper_model_bul():
@@ -87,15 +97,16 @@ def plani_okunusa_cevir(adimlar):
         return komutu_okunusa_cevir(adimlar[0]["komut"])
     ozet = ", ".join(komutu_okunusa_cevir(a["komut"]) for a in adimlar[:4])
     ek = " ve devamı" if len(adimlar) > 4 else ""
-    return f"{len(adimlar)} adımlı uçuş planı: {ozet}{ek}"
+    return f"{len(adimlar)} adımlı plan: {ozet}{ek}"
 
 
-def konus(metin, aktif=True, hiz=155):
+def konus(metin, aktif=True, hiz=160, yanki_bekle=0.35):
     """
     Çevrimdışı Türkçe sesli kokpit geri bildirimi:
-    1) Piper Nöral ONNX (tr_TR-dfki-medium)
+    1) Piper Nöral ONNX (tr_TR-dfki-medium, akıcı kokpit temposu)
     2) Kurulu değilse espeak-ng yedek motoru
-    Mikrofon yankısını önlemek için senkron çalışır.
+    PulseAudio tamponu bitip hoparlör yankısı sönene kadar bekler, böylece mikrofon
+    drone'un kendi sesini asla komut veya onay sanmaz.
     """
     if not aktif or not metin:
         return False
@@ -104,13 +115,15 @@ def konus(metin, aktif=True, hiz=155):
         try:
             wav_yol = os.path.join(tempfile.gettempdir(), "iha_tts.wav")
             subprocess.run(
-                [_PIPER_BIN, "-m", model, "-f", wav_yol],
+                [_PIPER_BIN, "-m", model, "--length_scale", "0.88", "-f", wav_yol],
                 input=(metin + "\n").encode("utf-8"),
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=15,
                 check=True,
             )
+            sure = _wav_suresi(wav_yol)
+            t0 = time.perf_counter()
             subprocess.run(
                 [_PAPLAY, wav_yol],
                 stdout=subprocess.DEVNULL,
@@ -118,6 +131,10 @@ def konus(metin, aktif=True, hiz=155):
                 timeout=15,
                 check=False,
             )
+            gecen = time.perf_counter() - t0
+            kalan = max(0.0, sure - gecen) + yanki_bekle
+            if kalan > 0:
+                time.sleep(kalan)
             return True
         except Exception:
             pass
@@ -147,6 +164,8 @@ def konus(metin, aktif=True, hiz=155):
                     timeout=12,
                     check=False,
                 )
+            if yanki_bekle > 0:
+                time.sleep(yanki_bekle)
             return True
         except Exception:
             return False

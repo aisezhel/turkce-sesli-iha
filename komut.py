@@ -1,4 +1,5 @@
 import math
+import time
 from ucus import *
 
 # Güvenlik sınırları
@@ -13,6 +14,15 @@ IZINLI_EYLEMLER = ["kalk", "in", "git", "yuksel", "alcal", "bekle", "eve_don", "
 IZINLI_YONLER = ["ileri", "geri", "sag", "sol"]
 
 
+def hedef_xy_hesapla(xy, aci_deg, yon, m):
+    ileri = m if yon == "ileri" else (-m if yon == "geri" else 0)
+    sag = m if yon == "sag" else (-m if yon == "sol" else 0)
+    rad = math.radians(aci_deg)
+    yeni_x = xy[0] + ileri * math.cos(rad) - sag * math.sin(rad)
+    yeni_y = xy[1] + ileri * math.sin(rad) + sag * math.cos(rad)
+    return yeni_x, yeni_y
+
+
 def dogrula(komut, yukseklik, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
     """Komut güvenliyse (True, ''), değilse (False, 'sebep') döner."""
     eylem = komut.get("eylem")
@@ -20,7 +30,7 @@ def dogrula(komut, yukseklik, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
     if eylem not in IZINLI_EYLEMLER:
         return False, "Tanınmayan eylem: " + str(eylem)
 
-    # 1) Pilot devralma kilidi: drone havadayken mod GUIDED değilse pilot devralmıştır!
+    # 1) Pilot devralma kilidi
     if yukseklik >= 1 and mod and mod != "GUIDED":
         return False, f"Pilot kontrolü devraldı (Mod: {mod}). Devam için GUIDED moda alın."
 
@@ -43,12 +53,8 @@ def dogrula(komut, yukseklik, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
         if not (0 < m <= MAX_MESAFE):
             return False, f"Mesafe sınır dışı (1-{MAX_MESAFE} m)"
 
-        # 2) Coğrafi sınır (Geofence): hedef nokta 50 m yarıçap dışına çıkıyor mu?
-        ileri = m if yon == "ileri" else (-m if yon == "geri" else 0)
-        sag = m if yon == "sag" else (-m if yon == "sol" else 0)
-        rad = math.radians(aci_deg)
-        yeni_x = xy[0] + ileri * math.cos(rad) - sag * math.sin(rad)
-        yeni_y = xy[1] + ileri * math.sin(rad) + sag * math.cos(rad)
+        # 2) Coğrafi sınır (50 m Geofence)
+        yeni_x, yeni_y = hedef_xy_hesapla(xy, aci_deg, yon, m)
         if math.hypot(yeni_x, yeni_y) > MAX_YARICAP:
             return False, f"Coğrafi sınır ({MAX_YARICAP} m) aşılır (hedef: {math.hypot(yeni_x, yeni_y):.1f} m)"
 
@@ -74,7 +80,7 @@ def dogrula(komut, yukseklik, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
     return True, ""
 
 
-def calistir(b, komut):
+def calistir(b, komut, detay_don=False, yazdir=True):
     h = yukseklik(b)
     if h is None:
         h = 0
@@ -84,8 +90,9 @@ def calistir(b, komut):
 
     ok, sebep = dogrula(komut, h, mod=mod, xy=xy, aci_deg=aci)
     if not ok:
-        print("REDDEDİLDİ:", sebep)
-        return False
+        if yazdir:
+            print("REDDEDİLDİ:", sebep)
+        return (False, sebep) if detay_don else False
 
     eylem = komut["eylem"]
     if eylem == "kalk":
@@ -94,10 +101,11 @@ def calistir(b, komut):
         irtifa_bekle(b, irtifa)
     elif eylem == "in":
         in_(b)
-        yere_inene_kadar_bekle(b)
+        yere_inene_kadar_bekle(b, yazdir=yazdir)
     elif eylem == "git":
         m = komut["mesafe"]
         yon = komut["yon"]
+        hx, hy = hedef_xy_hesapla(xy, aci, yon, m)
         if yon == "ileri":
             git(b, m, 0, 0)
         elif yon == "geri":
@@ -106,25 +114,28 @@ def calistir(b, komut):
             git(b, 0, m, 0)
         elif yon == "sol":
             git(b, 0, -m, 0)
-        time.sleep(m / 2 + 2)
+        hedef_konum_bekle(b, hx, hy)
     elif eylem == "yuksel":
         git(b, 0, 0, -komut["mesafe"])
-        time.sleep(komut["mesafe"] / 2 + 2)
+        hedef_irtifa_bekle(b, h + komut["mesafe"])
     elif eylem == "alcal":
         git(b, 0, 0, komut["mesafe"])
-        time.sleep(komut["mesafe"] / 2 + 2)
+        hedef_irtifa_bekle(b, h - komut["mesafe"])
     elif eylem == "bekle":
         git(b, 0, 0, 0)
-        time.sleep(2)
+        time.sleep(1.5)
     elif eylem == "eve_don":
         b.set_mode("RTL")
-        yere_inene_kadar_bekle(b, 120)
+        yere_inene_kadar_bekle(b, 120, yazdir=yazdir)
     elif eylem == "don":
+        delta = komut["aci"] if komut["yon"] == "sag" else -komut["aci"]
+        hedef_aci = (aci + delta) % 360
         don(b, komut["aci"], komut["yon"])
-        time.sleep(komut["aci"] / 30 + 1)
+        hedef_yon_bekle(b, hedef_aci)
     elif eylem == "hiz":
         hiz_ayarla(b, komut["deger"])
-        time.sleep(1)
+        time.sleep(0.5)
 
-    print("Tamamlandı:", komut)
-    return True
+    if yazdir:
+        print("Tamamlandı:", komut)
+    return (True, "ONAYLANDI") if detay_don else True

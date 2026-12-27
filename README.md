@@ -11,18 +11,18 @@
 
 ---
 
-## Sistem Mimarisi (v2.7 Saf ONNX + NumPy Hibrit Yapı)
+## Sistem Mimarisi (v2.8 Saf ONNX + Zincirleme Planlayıcı + Kara Kutu)
 
 ```mermaid
 flowchart LR
     A["Mikrofon<br/>(16 kHz · Akıllı VAD)"] --> B{"Model C Fast-Path<br/>(ONNX INT8 · Saf NumPy Mel)"}
     B -->|"in / bekle / eve_don<br/>(Güven >= %88)"| E["Sesli Onay<br/>(Model C ONNX · ~200 ms)"]
-    B -->|"Diğer / Sayılı Komutlar"| C["Model A (Kulak)<br/>whisper.cpp 8-bit"]
-    C --> D["Model B1 v2.4 (Beyin)<br/>1.69 MB ONNX INT8 + Normalizer"]
+    B -->|"Tekli veya Zincirleme Komut"| C["Model A (Kulak)<br/>whisper.cpp 8-bit"]
+    C --> D["Zincirleme Planlayıcı + Model B1 v2.4<br/>(1.69 MB ONNX INT8 · Ön-Uçuş Simülasyonu)"]
     D --> E
     E -->|"onay >= %70"| F["Güvenlik Doğrulayıcı<br/>(50 m Geofence · Pilot Kilidi · Sınırlar)"]
     F --> G["pymavlink + Akıllı Hedef Bekleme<br/>(MAV_TYPE_GCS Süzgeçli)"]
-    F -.->|"Denetim Kaydı"| K["Kara Kutu<br/>(ucus_kaydi.csv)"]
+    F -.->|"Denetim Kaydı"| K["Kara Kutu + Grafik Rapor<br/>(ucus_kaydi.csv -> HTML & PNG)"]
     G --> H["ArduPilot SITL<br/>(Guided Kipi)"]
     H -->|"Telemetri (İrtifa, Konum, Mod)"| F
     H -->|"UDP 14550"| I["Mission Planner (2D + HUD)"]
@@ -31,11 +31,13 @@ flowchart LR
 
 ---
 
-## Canlı Simülasyon Görüntüleri
+## Canlı Simülasyon ve Kara Kutu Denetim Görüntüleri
 
 | Mission Planner Yer Kontrol İstasyonu (`10/10` Görev Testi) | 3D Gazebo Jetty (RTX 3050) + Pilot Devralma Testi |
 | :---: | :---: |
 | ![Mission Planner Canlı Uçuş](gorseller/mission_planner_demo.jpg) | ![3D Gazebo Uçuş ve Güvenlik Testi](gorseller/gazebo_3d_demo.jpg) |
+
+![Kara Kutu Uçuş Denetim Özeti](gorseller/kara_kutu_rapor.png)
 
 ---
 
@@ -88,7 +90,10 @@ flowchart LR
   - **Tamamlanan Görev:** **`20 / 20`** *(Hedef: ≥ 18/20 ✅)*
   - **Toplam Komut (güvenlik tuzakları dahil):** **`200 / 200` (`%100.0`)**
   - **Tepe RAM:** **`105.0 MB`** (`PyTorch: False`) · **Akıllı Hedef Bekleme** (`konum` / `irtifa` / `yaw` telemetrisi) + `MAV_TYPE_GCS` kalp atışı süzgeci doğrulandı.
-- **Kara Kutu Uçuş Günlüğü (`ucus_kaydi.csv`):** Her sesli komutun zaman damgası, yol (`FAST_PATH_C` / `A+B_ONNX`), duyulan metin, güven skoru, gecikme (ms), onay ve güvenlik kararı kalıcı CSV dosyasına kaydedilir.
+- **Zincirleme Çoklu Komut & Ön-Uçuş Durum Simülasyonu (`planlayici.py` + `gorev_zincir_test.py`):**
+  - *"kalk on metre ve hızı 6 yap sonra beş metre ileri git ve doksan derece sağa dön sonra eve dön"* gibi çoklu Türkçe komutları böler, **drone kalkmadan önce** tüm adımların irtifa, mod (`GUIDED`) ve 50 m Geofence sınırlarını simüle eder.
+  - **Canlı ArduPilot Testi:** **`5 / 5`** (`105.2 MB` RAM, `PyTorch: False`) — 60 m Geofence aşımı (4. adım), 100 m irtifa tuzağı (2. adım) ve kapsam dışı komut tuzağı **kalkışa geçilmeden önce** yakalandı!
+- **Kara Kutu Uçuş Günlüğü ve Grafik Raporlayıcı (`ucus_kaydi.csv` → `kara_kutu_ozet.py`):** Her komutun zaman damgası, yol, duyulan metin, güven skoru (`ort. %98.9`), gecikme (`ort. 48.2 ms` / `medyan 27.6 ms`), onay ve güvenlik kararı kaydedilir; tek komutla interaktif **HTML (`kara_kutu_rapor.html`)** ve yüksek çözünürlüklü **PNG (`kara_kutu_rapor.png`)** denetim grafiği üretilir.
 
 ---
 
@@ -118,11 +123,13 @@ Depoda eğitilmiş ağırlıklar (`komut_modeli.pt`, `komut_modeli_int8.onnx`, `
 ---
 
 ## Dosya Yapısı
-- `onnx_motor.py` — **v2.7 Saf ONNX + NumPy canlı çıkarım motoru** (`PyTorch` ve `Transformers` olmadan `Model B1` + `Model C` + Slaney Mel, **`184.9 MB` RAM**)
+- `onnx_motor.py` — **Saf ONNX + NumPy canlı çıkarım motoru** (`PyTorch` ve `Transformers` olmadan `Model B1` + `Model C` + Slaney Mel, **`184.9 MB` RAM**)
+- `planlayici.py` — **v2.8 Zincirleme Çoklu Komut Planlayıcı + Ön-Uçuş Durum Simülasyonu** (kalkış öncesi tüm zinciri irtifa/mod/50 m Geofence açısından denetler)
+- `kara_kutu_ozet.py` — **v2.8 Kara Kutu Denetim & Grafik Raporlayıcı** (`ucus_kaydi.csv` → terminal özeti + interaktif HTML + PNG grafik)
 - `ucus.py` — ArduPilot SITL bağlantısı, `MAV_TYPE_GCS` süzgeçli kalp atışı, telemetri ve akıllı hedef bekleme (`hedef_konum_bekle`, `hedef_irtifa_bekle`, `hedef_yon_bekle`)
 - `komut.py` — Güvenlik doğrulayıcısı (mesafe, irtifa, hız, 50 m coğrafi sınır, pilot devralma kilidi) ve çalıştırıcı
-- `sesli_ucus.py` — Hibrit (`Model C` ONNX acil hızlı yol & onay + `A+B` ONNX komut + `ucus_kaydi.csv` kara kutu) ana program
-- `gorev_20_test.py` — **20 tekrarlı × 10 komut (`200/200`)** resmi görev başarımı doğrulama scripti
+- `sesli_ucus.py` — Hibrit (`Model C` ONNX acil hızlı yol & onay + tekli/zincirleme `A+B` ONNX + `ucus_kaydi.csv` kara kutu) ana program
+- `gorev_20_test.py` / `gorev_zincir_test.py` — **20 tekrarlı (`20/20`, `200/200`)** ve **5 senaryolu zincirleme (`5/5`)** resmi görev doğrulama scriptleri
 - `veri_uret.py` — Serbest sözcük sırası ve `%15` harf gürültüsü destekli Türkçe veri üreteci
 - `model_komut.py` / `model_c_canli.py` — PyTorch eğitim/test referans modülleri (`Model B1` 1.4M & `Model C` 8.26M)
 - `ses_test.py` — Ön-tamponlu Akıllı VAD (`parecord`) ve 8-bit `whisper.cpp` arayüzü
@@ -137,7 +144,7 @@ Depoda eğitilmiş ağırlıklar (`komut_modeli.pt`, `komut_modeli_int8.onnx`, `
 1. **3D Gazebo (opsiyonel):** `gz sim -r iris_runway.sdf`
 2. **ArduPilot SITL (Gazebo ile):** `cd ~/ardupilot/ArduCopter && sim_vehicle.py -v ArduCopter -f gazebo-iris --model JSON --map --console` *(2D için yalnızca `sim_vehicle.py --console --map`)*
 3. **Mission Planner (opsiyonel):** Windows'ta aç → `UDP` → `CONNECT` → Port `14550`
-4. **Ana Program:** `cd ~/turkce-sesli-iha && python sesli_ucus.py` *(veya 20 tekrarlı resmi test: `python gorev_20_test.py`)*
+4. **Ana Program & Testler:** `cd ~/turkce-sesli-iha && python sesli_ucus.py` *(20 tekrarlı resmi test: `python gorev_20_test.py` · zincirleme test + grafik rapor: `python gorev_zincir_test.py && python kara_kutu_ozet.py`)*
 5. **Canlı Web Demo (kurulumsuz):** [huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha)
 
 ## Katkıda Bulunma ve Lisans

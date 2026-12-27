@@ -4,6 +4,7 @@
   "baud": 57600,
   "gercek_iha": false,
   "sesli_geribildirim": true,
+  "otomatik_kacinma": true,
   "guvenlik": {
     "max_mesafe_m": 20,
     "max_irtifa_m": 30,
@@ -14,6 +15,23 @@
     "min_batarya_yuzde": 25,
     "kritik_batarya_yuzde": 15,
     "min_gps_uydu": 6,
-    "min_gps_fix": 3
-  }
+    "min_gps_fix": 3,
+    "engel_guvenlik_payi_m": 1.5
+  },
+  "yasakli_bolgeler": [
+    {
+      "ad": "Kuzey Kulesi",
+      "x": 11.0,
+      "y": 0.0,
+      "yaricap": 3.0,
+      "max_irtifa": 25.0
+    },
+    {
+      "ad": "Dogu Yasakli Bolge",
+      "x": 0.0,
+      "y": 12.0,
+      "yaricap": 3.0,
+      "max_irtifa": 25.0
+    }
+  ]
 }

@@ -1,8 +1,9 @@
 import math
 import time
+from pymavlink import mavutil
 from komut import dogrula, calistir, YASAKLI_BOLGELER
 from engel import kacinma_rotasi_hesapla
-from ucus import baglan, yukseklik, konum, motor_acik_mi, yere_inene_kadar_bekle
+from ucus import baglan, yukseklik, konum, yon_acisi, motor_acik_mi, yere_inene_kadar_bekle, hedef_yon_bekle
 
 print("=== PAKET A: 3D YASAKLI BÖLGE & OTOMATİK ENGELDEN KAÇINMA TESTİ ===\n")
 
@@ -41,6 +42,15 @@ if h is not None and h > 0.5:
         time.sleep(0.25)
 
 ok1, s1 = calistir(b, {"eylem": "kalk", "irtifa": 10}, detay_don=True)
+if ok1:
+    mevcut_aci = yon_acisi(b)
+    if abs((mevcut_aci + 180) % 360 - 180) > 8.0:
+        print(f"  Drone burnu kule yönüne (Kuzey 0°) hizalanıyor (mevcut: {mevcut_aci:.0f}°)...")
+        b.mav.command_long_send(
+            b.target_system, b.target_component,
+            mavutil.mavlink.MAV_CMD_CONDITION_YAW,
+            0, 0, 45, 1, 0, 0, 0, 0)
+        hedef_yon_bekle(b, 0.0, tolerans=6.0, sure=15)
 ok2, s2 = calistir(b, {"eylem": "git", "yon": "ileri", "mesafe": 20}, detay_don=True)
 xy_son = konum(b) or (0.0, 0.0)
 print(f"  Varış konumu (NED): x={xy_son[0]:.1f} m, y={xy_son[1]:.1f} m (hedef ~20 m, kule 11 m'de aşıldı)")

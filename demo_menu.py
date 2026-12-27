@@ -39,6 +39,7 @@ def menu_yazdir():
     print("  13) 20 Tekrarlı (200 Komut) Resmi Görev Başarımı Testi")
     print("  14) Canlı Mikrofonlu Hibrit Sesli Uçuş (Simülasyon)")
     print("  15) Mevcut Kara Kutu Günlüğünden Rapor Üret (ucus_kaydi.csv)")
+    print("  16) Gelen Gönüllü Sesleri Anti-Troll Karantina Denetiminden Geçir")
     print()
     print("   0) Çıkış")
     print("=" * 68)
@@ -48,7 +49,7 @@ def main():
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     while True:
         menu_yazdir()
-        secim = input("Seçiminiz (0-15): ").strip()
+        secim = input("Seçiminiz (0-16): ").strip()
 
         if secim == "0":
             print("Çıkış yapıldı.")
@@ -94,8 +95,10 @@ def main():
             calistir_komut([PY, "sesli_ucus.py"])
         elif secim == "15":
             calistir_komut([PY, "kara_kutu_ozet.py"])
+        elif secim == "16":
+            calistir_komut([PY, "ses_denetle.py"])
         else:
-            print("Geçersiz seçim. Lütfen 0 ile 15 arasında bir sayı girin.")
+            print("Geçersiz seçim. Lütfen 0 ile 16 arasında bir sayı girin.")
 
 
 if __name__ == "__main__":

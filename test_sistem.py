@@ -11,6 +11,7 @@ from planlayici import cumleyi_bol, zincir_coz, on_ucus_dogrula
 from sesli_yanit import komutu_okunusa_cevir, plani_okunusa_cevir
 from kara_kutu_ozet import kayitlari_oku, html_rapor_olustur
 from gurultu_filtre import pervane_gurultusu_ekle, pervane_filtrele
+from ses_denetle import ses_fizik_kontrol, kayit_karari, konusmaci_guvenilir_mi, paket_denetle
 
 
 class TestTurkceNormalizer(unittest.TestCase):
@@ -175,6 +176,58 @@ class TestKaraKutuVeSesliAnons(unittest.TestCase):
         once = float(np.mean(np.abs(np.fft.rfft(gurultulu))[motor_band] ** 2))
         sonra = float(np.mean(np.abs(np.fft.rfft(temiz))[motor_band] ** 2))
         self.assertLess(sonra, once * 0.25)
+
+
+class TestAntiTrollSesDenetimi(unittest.TestCase):
+    def _wav_olustur(self, yol, sure_sn, genlik=0.25):
+        import wave
+        sr = 16000
+        t = np.arange(int(sr * sure_sn), dtype=np.float32) / sr
+        ses = np.clip(genlik * np.sin(2 * np.pi * 440.0 * t), -1.0, 1.0)
+        with wave.open(yol, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+            w.writeframes((ses * 32767.0).astype(np.int16).tobytes())
+
+    def test_fizik_ve_troll_metin_filtresi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sessiz = os.path.join(tmp, "sessiz.wav")
+            kisa = os.path.join(tmp, "kisa.wav")
+            bagiris = os.path.join(tmp, "bagiris.wav")
+            normal = os.path.join(tmp, "normal.wav")
+            self._wav_olustur(sessiz, 1.5, genlik=0.001)
+            self._wav_olustur(kisa, 0.15, genlik=0.3)
+            self._wav_olustur(bagiris, 1.5, genlik=4.0)
+            self._wav_olustur(normal, 1.5, genlik=0.25)
+
+            self.assertFalse(ses_fizik_kontrol(sessiz)[0])
+            self.assertFalse(ses_fizik_kontrol(kisa)[0])
+            self.assertFalse(ses_fizik_kontrol(bagiris)[0])
+            self.assertTrue(ses_fizik_kontrol(normal)[0])
+
+        self.assertEqual(kayit_karari("beş metre ileri git", "Beş metre ileri git.")[0], "ONAY")
+        self.assertEqual(kayit_karari("beş metre ileri git", "selam kanka naber ne yapıyorsun")[0], "TROLL_RED")
+        self.assertTrue(konusmaci_guvenilir_mi(40, 5)[0])
+        self.assertFalse(konusmaci_guvenilir_mi(40, 15)[0])
+
+    def test_troll_paket_karantinada_reddedilir(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            z_yol = os.path.join(tmp, "troll_01.zip")
+            hedef = os.path.join(tmp, "ses_verisi_test")
+            w1 = os.path.join(tmp, "kayit_0001.wav")
+            w2 = os.path.join(tmp, "kayit_0002.wav")
+            self._wav_olustur(w1, 1.5, genlik=0.25)
+            self._wav_olustur(w2, 1.5, genlik=0.25)
+            with zipfile.ZipFile(z_yol, "w") as z:
+                z.write(w1, "kayit_0001.wav")
+                z.write(w2, "kayit_0002.wav")
+                z.writestr("etiketler.tsv", "kayit_0001.wav\tkalk on metre\nkayit_0002.wav\tbeş metre ileri git\n")
+
+            sahte_troll_cevirici = lambda _: "alakasız rastgele saçma cümle"
+            ozet = paket_denetle(z_yol, cevirici=sahte_troll_cevirici, birlestir=True, hedef_klasor=hedef)
+            self.assertFalse(ozet["guvenilir"])
+            self.assertEqual(ozet["eklenen"], 0)
+            self.assertFalse(os.path.exists(hedef))
 
 
 if __name__ == "__main__":

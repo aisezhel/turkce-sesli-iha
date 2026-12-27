@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Türkçe İHA Sesli Komut Veri Toplama — Gönüllü Katkı Platformu</title>
+  <style>
+    :root {
+      --bg: #0b1120; --panel: #111827; --border: #1f2937;
+      --text: #e5e7eb; --muted: #9ca3af; --accent: #38bdf8;
+      --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 16px;
+      display: flex; justify-content: center; min-height: 100vh;
+    }
+    .wrap { width: 100%; max-width: 580px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; margin-bottom: 14px;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 6px; color: #f8fafc; }
+    h2 { font-size: 1rem; margin: 0 0 10px; color: #f8fafc; }
+    .sub { color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
+    label { display: block; font-size: 0.84rem; color: #cbd5e1; margin: 12px 0 5px; font-weight: 600; }
+    input[type="text"], select {
+      width: 100%; background: #0b1220; border: 1px solid #334155; color: #fff;
+      padding: 11px 12px; border-radius: 10px; font-size: 0.95rem; outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    .consent {
+      display: flex; gap: 10px; align-items: flex-start; margin-top: 14px;
+      padding: 12px; background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+      font-size: 0.82rem; color: #cbd5e1; line-height: 1.45;
+    }
+    .consent input { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; }
+    button {
+      border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 600;
+      cursor: pointer; font-size: 0.94rem; transition: 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #082f49; width: 100%; }
+    .btn-ok { background: var(--ok); color: #052e16; width: 100%; }
+    .btn-rec { background: #dc2626; color: #fff; width: 100%; font-size: 1.05rem; padding: 15px; }
+    .btn-rec.active { background: #f59e0b; color: #1c1917; animation: pulse 1s infinite; }
+    .btn-sec { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.72; } }
+    .progress-wrap { background: #0b1220; height: 9px; border-radius: 999px; overflow: hidden; margin: 10px 0 14px; }
+    .progress-bar { height: 100%; background: var(--accent); width: 0%; transition: width 0.2s; }
+    .meta-row { display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); }
+    .prompt-box {
+      background: #070d19; border: 1px solid #334155; border-radius: 14px;
+      padding: 26px 16px; text-align: center; margin: 14px 0;
+    }
+    .cat-tag {
+      display: inline-block; background: #1e293b; color: var(--accent);
+      padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; margin-bottom: 10px;
+    }
+    .prompt-text { font-size: 1.55rem; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
+    .meter-wrap { background: #0b1220; height: 10px; border-radius: 999px; overflow: hidden; margin: 12px 0; border: 1px solid #1e293b; }
+    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); transition: width 0.06s; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .status {
+      margin-top: 12px; padding: 11px 13px; border-radius: 10px; font-size: 0.86rem;
+      background: #0b1220; border: 1px solid #334155; line-height: 1.45;
+    }
+    .status.ok { background: #052e16; border-color: #166534; color: #86efac; }
+    .status.err { background: #450a0a; border-color: #991b1b; color: #fca5a5; }
+    .status.warn { background: #451a03; border-color: #92400e; color: #fde68a; }
+    .hidden { display: none; }
+    footer { text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Türkçe İHA Sesli Komut Veri Toplama</h1>
+    <div class="sub">
+      Ankara Üniversitesi Yapay Zekâ ve Veri Mühendisliği akademik projesi kapsamında çevrimdışı Türkçe sesli İHA komut veri kümesi oluşturulmaktadır. Toplam 40 kısa cümle yaklaşık 2-3 dakika sürer.
+    </div>
+  </div>
+
+  <!-- ADIM 1: GİRİŞ & KVKK ONAYI -->
+  <div id="stepIntro" class="card">
+    <h2>Katılımcı Bilgileri (Anonim)</h2>
+    <label for="speakerId">Takma Ad / Konuşmacı Kodu (Gerçek ad gerekmez)</label>
+    <input id="speakerId" type="text" placeholder="Örnek: konusmaci_03 veya ali_k" />
+
+    <label for="speakerGroup">Ses Profili (Veri çeşitliliği istatistiği için, isteğe bağlı)</label>
+    <select id="speakerGroup">
+      <option value="belirtilmedi">Belirtmek istemiyorum</option>
+      <option value="erkek">Erkek ses</option>
+      <option value="kadin">Kadın ses</option>
+    </select>
+
+    <div id="inviteWrap" class="hidden">
+      <label for="inviteCode">Davet Kodu</label>
+      <input id="inviteCode" type="text" placeholder="Proje sahibinin paylaştığı kod" />
+    </div>
+
+    <div class="consent">
+      <input id="consentCheck" type="checkbox" />
+      <span>
+        Kaydettiğim 16 kHz anonim Türkçe ses komutlarının yalnızca akademik araştırma ve açık kaynak yapay zekâ model eğitimi amacıyla işlenmesine gönüllü olarak onay veriyorum. Kişisel kimlik bilgisi saklanmaz.
+      </span>
+    </div>
+
+    <button id="startBtn" class="btn-primary" style="margin-top:16px;" onclick="startSession()">
+      Mikrofon İzni Ver ve Başla (40 Komut)
+    </button>
+    <div id="introStatus" class="status hidden"></div>
+  </div>
+
+  <!-- ADIM 2: KAYIT EKRANI -->
+  <div id="stepRecord" class="card hidden">
+    <div class="meta-row">
+      <span id="counterText">Komut 1 / 40</span>
+      <span id="doneText">Kaydedilen: 0 / 40</span>
+    </div>
+    <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+
+    <div class="prompt-box">
+      <div id="catTag" class="cat-tag">Kategori</div>
+      <div id="promptText" class="prompt-text">kalk on metre</div>
+    </div>
+
+    <div class="meter-wrap"><div id="meterFill" class="meter-fill"></div></div>
+
+    <button id="recBtn" class="btn-rec" onclick="toggleRecord()">Kaydı Başlat</button>
+
+    <div class="row3">
+      <button id="playBtn" class="btn-sec" onclick="playCurrent()" disabled>Dinle</button>
+      <button id="prevBtn" class="btn-sec" onclick="goStep(-1)">Önceki</button>
+      <button id="nextBtn" class="btn-sec" onclick="goStep(1)">Sonraki</button>
+    </div>
+
+    <div id="recStatus" class="status">
+      "Kaydı Başlat" düğmesine basın, cümleyi doğal sesinizle okuyun ve bitince "Durdur" düğmesine basın.
+    </div>
+
+    <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:14px;">
+      <button id="finishBtn" class="btn-ok" onclick="openSubmit()" disabled>
+        Kayıtları Tamamla ve Gönder (En az 10 kayıt)
+      </button>
+    </div>
+  </div>
+
+  <!-- ADIM 3: GÖNDERİM & YEDEK ZIP -->
+  <div id="stepSubmit" class="card hidden">
+    <h2>Kayıt Paketi Gönderimi</h2>
+    <div id="submitSummary" class="sub" style="margin-bottom:14px;"></div>
+
+    <button id="uploadBtn" class="btn-ok" onclick="uploadToDrive()">Otomatik Gönder (Google Drive Karantina)</button>
+    <div class="row" style="margin-top:10px;">
+      <button class="btn-sec" onclick="downloadZip()">ZIP Olarak İndir (Yedek)</button>
+      <button class="btn-sec" onclick="backToRecord()">Kayıtlara Dön</button>
+    </div>
+    <div id="submitStatus" class="status hidden"></div>
+  </div>
+
+  <footer>
+    Tüm kayıtlar 16 kHz tek kanal WAV olarak kodlanır ve eğitim öncesinde otomatik kalite denetiminden geçer.
+  </footer>
+</div>
+
+<script>
+// Google Apps Script Web Uygulaması URL'si (otomatik Google Drive karantina alıcısı)
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxwCMt7-lap9va4Al8Q6idAi9QqLFDHSpCvKOyNNC66cyHBnyex6Zu2lPQ6YmWFzcMz/exec";
+const DAVET_KODU_GEREKLI = false;
+const MIN_GONDERIM = 10;
+
+// 11 sınıfı dengeli kapsayan 40 Türkçe İHA komutu (onaylıyorum dahil)
+const KOMUTLAR = [
+  ["kalk", "kalk"],
+  ["kalk", "beş metreye kalk"],
+  ["kalk", "on metre kalk"],
+  ["kalk", "kalk on metre"],
+  ["in", "in"],
+  ["in", "yere in"],
+  ["in", "iniş yap"],
+  ["in", "güvenli şekilde yere in"],
+  ["eve_don", "eve dön"],
+  ["eve_don", "başlangıca dön"],
+  ["eve_don", "eve geri dön"],
+  ["eve_don", "kalktığın yere dön"],
+  ["bekle", "bekle"],
+  ["bekle", "dur"],
+  ["bekle", "olduğun yerde bekle"],
+  ["bekle", "havada sabit kal"],
+  ["git", "beş metre ileri git"],
+  ["git", "on metre ileri git"],
+  ["git", "üç metre geri git"],
+  ["git", "dört metre sağa git"],
+  ["git", "beş metre sola git"],
+  ["yuksel", "üç metre yüksel"],
+  ["yuksel", "beş metre yukarı çık"],
+  ["yuksel", "dört metre yüksel"],
+  ["alcal", "üç metre alçal"],
+  ["alcal", "iki metre aşağı in"],
+  ["alcal", "dört metre alçal"],
+  ["don", "doksan derece sağa dön"],
+  ["don", "doksan derece sola dön"],
+  ["don", "kırk beş derece sağa dön"],
+  ["hiz", "hızı beş yap"],
+  ["hiz", "hızlan"],
+  ["hiz", "yavaşla"],
+  ["onay", "onayla"],
+  ["onay", "onaylıyorum"],
+  ["onay", "evet"],
+  ["onay", "evet onayla"],
+  ["iptal", "iptal"],
+  ["iptal", "hayır"],
+  ["iptal", "iptal et"]
+];
+
+let stream = null, mediaRec = null, chunks = [], recTimer = null, meterRAF = null;
+let audioCtx = null, analyser = null;
+let recording = false, idx = 0;
+let speakerId = "", speakerGroup = "belirtilmedi", inviteCode = "";
+const wavStore = {}; // idx -> { wavBytes: Uint8Array, duration: number, blobUrl: string }
+let cachedZip = null;
+
+if (DAVET_KODU_GEREKLI) document.getElementById("inviteWrap").classList.remove("hidden");
+
+function showStatus(id, msg, cls) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = "status" + (cls ? " " + cls : "");
+  el.classList.remove("hidden");
+}
+
+async function startSession() {
+  if (!document.getElementById("consentCheck").checked) {
+    showStatus("introStatus", "Devam etmek için gönüllü katılım onay kutusunu işaretleyin.", "warn");
+    return;
+  }
+  const raw = document.getElementById("speakerId").value.trim();
+  speakerId = (raw || ("gonullu_" + Math.floor(100 + Math.random() * 900)))
+    .replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 28);
+  speakerGroup = document.getElementById("speakerGroup").value;
+  inviteCode = document.getElementById("inviteCode").value.trim();
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+    });
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+    const src = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+
+    document.getElementById("stepIntro").classList.add("hidden");
+    document.getElementById("stepRecord").classList.remove("hidden");
+    renderPrompt();
+  } catch (err) {
+    showStatus("introStatus", "Mikrofon izni alınamadı: " + err.message, "err");
+  }
+}
+
+function renderPrompt() {
+  const [cat, text] = KOMUTLAR[idx];
+  const doneCount = Object.keys(wavStore).length;
+  document.getElementById("counterText").textContent = `Komut ${idx + 1} / ${KOMUTLAR.length}`;
+  document.getElementById("doneText").textContent = `Kaydedilen: ${doneCount} / ${KOMUTLAR.length}`;
+  document.getElementById("progressBar").style.width = `${(doneCount / KOMUTLAR.length) * 100}%`;
+  document.getElementById("catTag").textContent = `Kategori: ${cat}`;
+  document.getElementById("promptText").textContent = text;
+  document.getElementById("prevBtn").disabled = (idx === 0 || recording);
+  document.getElementById("nextBtn").disabled = (idx === KOMUTLAR.length - 1 || recording);
+  document.getElementById("playBtn").disabled = (!wavStore[idx] || recording);
+
+  const fBtn = document.getElementById("finishBtn");
+  fBtn.disabled = (doneCount < MIN_GONDERIM || recording);
+  fBtn.textContent = doneCount >= KOMUTLAR.length
+    ? `40 / 40 Tamamlandı — Paketi Gönder`
+    : (doneCount >= MIN_GONDERIM ? `Kayıtları Tamamla ve Gönder (${doneCount} kayıt)` : `Kayıtları Tamamla ve Gönder (En az ${MIN_GONDERIM} kayıt)`);
+
+  if (wavStore[idx]) {
+    showStatus("recStatus", `Bu komut kaydedildi (${wavStore[idx].duration.toFixed(1)} sn). İsterseniz dinleyebilir veya tekrar kaydedebilirsiniz.`, "ok");
+  } else {
+    showStatus("recStatus", `"Kaydı Başlat" düğmesine basın ve cümleyi doğal sesinizle okuyun.`, "");
+  }
+}
+
+function updateMeter() {
+  if (!recording || !analyser) return;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteTimeDomainData(data);
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+  const rms = Math.sqrt(sum / data.length);
+  document.getElementById("meterFill").style.width = `${Math.min(100, rms * 380)}%`;
+  meterRAF = requestAnimationFrame(updateMeter);
+}
+
+function toggleRecord() {
+  if (recording) stopRecord();
+  else beginRecord();
+}
+
+function beginRecord() {
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  chunks = [];
+  const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+    ? "audio/webm;codecs=opus"
+    : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+  mediaRec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  mediaRec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+  mediaRec.onstop = handleRecordingStop;
+
+  recording = true;
+  const btn = document.getElementById("recBtn");
+  btn.textContent = "Kaydı Durdur (Konuşabilirsiniz)";
+  btn.classList.add("active");
+  document.getElementById("prevBtn").disabled = true;
+  document.getElementById("nextBtn").disabled = true;
+  document.getElementById("playBtn").disabled = true;
+  showStatus("recStatus", "Dinleniyor... Cümleyi okuyup 'Kaydı Durdur' düğmesine basın.", "warn");
+
+  mediaRec.start();
+  updateMeter();
+  recTimer = setTimeout(() => { if (recording) stopRecord(); }, 5500);
+}
+
+function stopRecord() {
+  if (!recording) return;
+  recording = false;
+  clearTimeout(recTimer);
+  cancelAnimationFrame(meterRAF);
+  document.getElementById("meterFill").style.width = "0%";
+  const btn = document.getElementById("recBtn");
+  btn.textContent = "Kaydı Başlat";
+  btn.classList.remove("active");
+  if (mediaRec && mediaRec.state !== "inactive") mediaRec.stop();
+}
+
+async function handleRecordingStop() {
+  try {
+    const rawBlob = new Blob(chunks);
+    const arrBuf = await rawBlob.arrayBuffer();
+    const decoded = await audioCtx.decodeAudioData(arrBuf.slice(0));
+    const pcm16k = await resampleTo16kMono(decoded);
+    const dur = pcm16k.length / 16000.0;
+    if (dur < 0.30) {
+      showStatus("recStatus", "Kayıt çok kısa (< 0.3 sn). Lütfen cümleyi tam okuyup tekrar deneyin.", "err");
+      renderPrompt();
+      return;
+    }
+    const wavBytes = encodeWav16k(pcm16k);
+    if (wavStore[idx] && wavStore[idx].blobUrl) URL.revokeObjectURL(wavStore[idx].blobUrl);
+    const wavBlob = new Blob([wavBytes], { type: "audio/wav" });
+    wavStore[idx] = { wavBytes, duration: dur, blobUrl: URL.createObjectURL(wavBlob) };
+    cachedZip = null;
+
+    if (idx < KOMUTLAR.length - 1) {
+      idx++;
+      renderPrompt();
+    } else {
+      renderPrompt();
+    }
+  } catch (err) {
+    showStatus("recStatus", "Ses işleme hatası: " + err.message, "err");
+    renderPrompt();
+  }
+}
+
+async function resampleTo16kMono(audioBuffer) {
+  const targetLen = Math.max(1, Math.ceil(audioBuffer.duration * 16000));
+  const off = new OfflineAudioContext(1, targetLen, 16000);
+  const src = off.createBufferSource();
+  src.buffer = audioBuffer;
+  src.connect(off.destination);
+  src.start(0);
+  const rendered = await off.startRendering();
+  return rendered.getChannelData(0);
+}
+
+function encodeWav16k(samples) {
+  const n = samples.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, "RIFF");
+  v.setUint32(4, 36 + n * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);     // PCM
+  v.setUint16(22, 1, true);     // Mono
+  v.setUint32(24, 16000, true); // 16 kHz
+  v.setUint32(28, 32000, true); // ByteRate
+  v.setUint16(32, 2, true);     // BlockAlign
+  v.setUint16(34, 16, true);    // 16-bit
+  writeStr(36, "data");
+  v.setUint32(40, n * 2, true);
+  let off = 44;
+  for (let i = 0; i < n; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    off += 2;
+  }
+  return new Uint8Array(buf);
+}
+
+function playCurrent() {
+  if (!wavStore[idx]) return;
+  const a = new Audio(wavStore[idx].blobUrl);
+  a.play();
+}
+
+function goStep(delta) {
+  const nxt = idx + delta;
+  if (nxt >= 0 && nxt < KOMUTLAR.length) { idx = nxt; renderPrompt(); }
+}
+
+// --- Sıfır Bağımlılıklı Standart ZIP Oluşturucu (Store + CRC32) ---
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function buildZip(entries) {
+  const enc = new TextEncoder();
+  const localParts = [], centralParts = [];
+  let offset = 0;
+
+  for (const { name, data } of entries) {
+    const nameBytes = enc.encode(name);
+    const crc = crc32(data);
+    const lh = new ArrayBuffer(30 + nameBytes.length);
+    const lv = new DataView(lh);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(8, 0, true); // Store
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    new Uint8Array(lh, 30).set(nameBytes);
+    localParts.push(new Uint8Array(lh), data);
+
+    const ch = new ArrayBuffer(46 + nameBytes.length);
+    const cv = new DataView(ch);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    new Uint8Array(ch, 46).set(nameBytes);
+    centralParts.push(new Uint8Array(ch));
+    offset += lh.byteLength + data.length;
+  }
+
+  let cdSize = 0;
+  for (const p of centralParts) cdSize += p.length;
+  const eocd = new ArrayBuffer(22);
+  const ev = new DataView(eocd);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+
+  const total = offset + cdSize + 22;
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const p of localParts) { out.set(p, pos); pos += p.length; }
+  for (const p of centralParts) { out.set(p, pos); pos += p.length; }
+  out.set(new Uint8Array(eocd), pos);
+  return out;
+}
+
+function getPackageZip() {
+  if (cachedZip) return cachedZip;
+  const enc = new TextEncoder();
+  const entries = [];
+  const tsvLines = [];
+  const keys = Object.keys(wavStore).map(Number).sort((a, b) => a - b);
+
+  keys.forEach((k, i) => {
+    const [cat, text] = KOMUTLAR[k];
+    const fname = `kayit_${String(i + 1).padStart(4, "0")}.wav`;
+    entries.push({ name: fname, data: wavStore[k].wavBytes });
+    tsvLines.push(`${fname}\t${text}\t${cat}`);
+  });
+
+  entries.push({ name: "etiketler.tsv", data: enc.encode(tsvLines.join("\n") + "\n") });
+  entries.push({
+    name: "meta.json",
+    data: enc.encode(JSON.stringify({
+      konusmaci: speakerId,
+      profil: speakerGroup,
+      kayit_sayisi: keys.length,
+      tarih: new Date().toISOString(),
+      onay_kvkk: true
+    }, null, 2))
+  });
+  cachedZip = buildZip(entries);
+  return cachedZip;
+}
+
+function uint8ToBase64(bytes) {
+  let bin = "";
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  return btoa(bin);
+}
+
+function openSubmit() {
+  const n = Object.keys(wavStore).length;
+  const zip = getPackageZip();
+  document.getElementById("stepRecord").classList.add("hidden");
+  document.getElementById("stepSubmit").classList.remove("hidden");
+  document.getElementById("submitSummary").textContent =
+    `Konuşmacı: ${speakerId} · Toplam ${n} adet 16 kHz WAV kayıt (${(zip.length / 1024 / 1024).toFixed(2)} MB).`;
+  if (!GOOGLE_SCRIPT_URL) {
+    document.getElementById("uploadBtn").disabled = true;
+    showStatus("submitStatus", "Otomatik Drive bağlantısı henüz tanımlanmadı; şimdilik 'ZIP Olarak İndir' seçeneğini kullanabilirsiniz.", "warn");
+  }
+}
+
+function backToRecord() {
+  document.getElementById("stepSubmit").classList.add("hidden");
+  document.getElementById("stepRecord").classList.remove("hidden");
+}
+
+function downloadZip() {
+  const zip = getPackageZip();
+  const blob = new Blob([zip], { type: "application/zip" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${speakerId}_sesler.zip`;
+  a.click();
+  showStatus("submitStatus", `Paket indirildi: ${speakerId}_sesler.zip`, "ok");
+}
+
+async function uploadToDrive() {
+  if (!GOOGLE_SCRIPT_URL) return;
+  const btn = document.getElementById("uploadBtn");
+  btn.disabled = true;
+  showStatus("submitStatus", "Kayıt paketi şifreli bağlantı üzerinden Google Drive karantina klasörüne yükleniyor...", "warn");
+
+  try {
+    const zip = getPackageZip();
+    const payload = JSON.stringify({
+      konusmaci: speakerId,
+      kayitSayisi: Object.keys(wavStore).length,
+      davetKodu: inviteCode,
+      zipBase64: uint8ToBase64(zip)
+    });
+    const res = await fetch(GOOGLE_SCRIPT_URL, {
+      method: "POST",
+      redirect: "follow",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: payload
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showStatus("submitStatus", `Gönderim tamamlandı (${data.dosya}, ${data.boyutKB} KB). Katkınız için teşekkür ederiz.`, "ok");
+    } else {
+      btn.disabled = false;
+      showStatus("submitStatus", "Gönderim reddedildi: " + (data.hata || "Bilinmeyen hata") + ". Yedek olarak 'ZIP Olarak İndir' seçeneğini kullanabilirsiniz.", "err");
+    }
+  } catch (err) {
+    btn.disabled = false;
+    showStatus("submitStatus", "Bağlantı hatası oluştu (" + err.message + "). Lütfen 'ZIP Olarak İndir' ile indirip proje sahibine iletin.", "err");
+  }
+}
+</script>
+</body>
+</html>

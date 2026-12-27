@@ -19,6 +19,7 @@
 Bu proje, internet bağlantısına ihtiyaç duymadan (çevrimdışı) çalışan Türkçe sesli komutları yapılandırılmış uçuş komutlarına dönüştüren, altı katmanlı güvenlik doğrulayıcısından geçiren ve standart MAVLink protokolü üzerinden **ArduPilot SITL**, **Mission Planner** ve **3D Gazebo Jetty** ortamındaki dört pervaneli bir İHA'yı yöneten hibrit bir yapay zekâ kontrol sistemidir. Mimari, bağlantı adresi ve güvenlik profili üzerinden gerçek Pixhawk/ArduPilot donanımına geçişe (Sim-to-Real) uyumlu olacak şekilde tasarlanmıştır.
 
 - **Tarayıcıda Kurulumsuz Demo:** [Hugging Face Spaces Canlı Uygulaması](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha) (WebAssembly üzerinde doğrudan çalışan `1.69 MB` ONNX INT8 model, zincirleme komut ön-uçuş simülasyonu, 50 m coğrafi sınır radarı, pilot devralma kilidi ve kara kutu CSV dışa aktarımı).
+- **Kitle Kaynaklı Ses Toplama Platformu:** [Gönüllü Türkçe İHA Ses Katkı Sayfası](https://aisezhel.github.io/turkce-sesli-iha/ses_toplama.html) (mobil uyumlu 16 kHz WAV kayıt arayüzü, KVKK anonim onayı, karantina aktarımı ve 3 katmanlı otomatik veri kalitesi denetimi).
 
 ---
 
@@ -148,7 +149,8 @@ flowchart TB
 - **Zincirleme Çoklu Komut ve Ön-Uçuş Simülasyonu (`planlayici.py` + `gorev_zincir_test.py`):** **`5 / 5`** (`105.2 MB` RAM). 60 m coğrafi sınır aşımı (4. adım), 100 m irtifa tuzağı (2. adım) ve kapsam dışı komutlar kalkış öncesinde engellenmiştir.
 - **Sim-to-Real Güvenlik Doğrulaması (`ayarlar.json` + `sim2real_test.py`):** **`7 / 7`** Fail-Safe testi ve canlı SITL telemetrisi (`Batarya: %71 / 12.6V`, `GPS: Fix=6, 10 uydu`). Batarya `< %25` uyarısı, GPS 3D Fix (`>= 6` uydu) denetimi ve `--gercek-iha` profilinde sesli motor `arm` kilidi uygulanmıştır.
 - **Kara Kutu Günlüğü ve Grafik Raporlama (`ucus_kaydi.csv` -> `kara_kutu_ozet.py`):** Her komutun zaman damgası, mimari yolu, güven puanı (`ort. %98.9`), gecikmesi (`ort. 48.2 ms` / `medyan 27.6 ms`), onay ve güvenlik kararı kaydedilerek HTML ve PNG raporları üretilmektedir.
-- **Otomatik Birim Testleri ve Sürekli Entegrasyon (`test_sistem.py` + GitHub Actions CI):** Her commit sonrası PyTorch yüklenmeden **`19 / 19`** güvenlik ve çıkarım testi (`0.85 sn`) otomatik olarak doğrulanmaktadır.
+- **Otomatik Birim Testleri ve Sürekli Entegrasyon (`test_sistem.py` + GitHub Actions CI):** Her commit sonrası PyTorch yüklenmeden **`21 / 21`** güvenlik, çıkarım ve veri kalitesi testi (`< 1 sn`) otomatik olarak doğrulanmaktadır.
+- **Kitle Kaynaklı Ses Toplama ve 3 Katmanlı Anti-Troll Kalite Güvencesi (`ses_toplama.html` + `ses_denetle.py`):** Dışarıdan gönüllü konuşmacı kayıtları doğrudan eğitim kümesine eklenmeden karantinaya alınır; akustik fizik denetimi (süre, RMS, kırpılma), `whisper.cpp` içerik benzerlik kontrolü ve konuşmacı güven puanı (`> %30` red halinde toplu karantina) aşamalarından geçtikten sonra mevcut veri kümesine birleştirilir.
 
 ---
 
@@ -182,7 +184,8 @@ Depoda eğitilmiş model ağırlıkları (`komut_modeli.pt`, `komut_modeli_int8.
 - `ucus.py` — ArduPilot SITL / Pixhawk bağlantısı, `MAV_TYPE_GCS` süzgeçli kalp atışı, batarya/GPS telemetrisi ve kapalı döngü hedef bekleme
 - `komut.py` — Altı katmanlı güvenlik doğrulayıcısı (mesafe, irtifa, hız, 50 m geofence, pilot devralma, batarya, GPS ve gerçek İHA arm kilidi)
 - `sesli_ucus.py` — Hibrit (`Model C` hızlı yol/onay + tekli/zincirleme `A+B` + TTS + Kara Kutu + `--gercek-iha`) ana uçuş programı
-- `test_sistem.py` / `.github/workflows/ci.yml` — 19 testlik otomatik birim/güvenlik paketi ve GitHub Actions CI iş akışı
+- `test_sistem.py` / `.github/workflows/ci.yml` — 21 testlik otomatik birim, güvenlik ve veri kalitesi paketi ile GitHub Actions CI iş akışı
+- `ses_toplama.html` / `ses_denetle.py` — Mobil uyumlu kitle kaynaklı 16 kHz ses toplama arayüzü ve 3 katmanlı otomatik Anti-Troll kalite güvence hattı
 - `sim2real_test.py` / `gorev_testi.py` / `gorev_zincir_test.py` / `gorev_20_test.py` — Otomatik uçuş ve güvenlik doğrulama scriptleri
 - `veri_uret.py` / `model_komut.py` / `model_c_canli.py` / `onnx_cevir.py` / `kisitli_olcum.py` / `baseline_karsilastirma.py` / `esik_test.py` / `gurultu_testi.py` / `ses_test.py` / `ses_topla.py` — Veri üretimi, eğitim, nicemleme ve deney modülleri
 - `index.html` / `app.py` — Sunucusuz WebAssembly ONNX canlı web demosu

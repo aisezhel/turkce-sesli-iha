@@ -134,6 +134,16 @@ def git(b, ileri, sag, asagi):
         0, 0, 0, 0, 0, 0, 0, 0)
 
 
+def konuma_git(b, x, y, irtifa):
+    """Yerel NED koordinat sisteminde kesin (x, y, irtifa) ara noktasına uçar (engel kaçınma için)."""
+    b.mav.set_position_target_local_ned_send(
+        0, b.target_system, b.target_component,
+        mavutil.mavlink.MAV_FRAME_LOCAL_NED,
+        0b0000111111111000,
+        float(x), float(y), -abs(float(irtifa)),
+        0, 0, 0, 0, 0, 0, 0, 0)
+
+
 def in_(b):
     b.set_mode("LAND")
 
@@ -193,7 +203,7 @@ def yere_inene_kadar_bekle(b, sure=60, yazdir=True):
         h = yukseklik(b)
         if h is not None:
             if yazdir:
-                print("  iniyor, yükseklik:", round(h, 1))
+                print("  eve dönüyor/iniyor, yükseklik:", round(h, 1))
             if h < 0.25:
                 return True
         time.sleep(0.25)

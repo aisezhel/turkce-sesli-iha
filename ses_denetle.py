@@ -253,9 +253,18 @@ if __name__ == "__main__":
             f"Onay: {ozet['onay']}/{ozet['toplam']} | Şüpheli: {ozet['supheli']} | Red: {ozet['red']} | "
             f"Güven: %{ozet['guven_puani']*100:.1f}"
         )
-        if args.birlestir and ozet["guvenilir"] and ozet["eklenen"] > 0:
-            islenen.add(ad)
-            print(f"    -> {ozet['eklenen']} temiz kayıt ses_verisi/ klasörüne eklendi.")
+        if args.birlestir:
+            if ozet["guvenilir"] and ozet["eklenen"] > 0:
+                islenen.add(ad)
+                hedef_arsiv = os.path.join(args.klasor, "islenenler")
+                os.makedirs(hedef_arsiv, exist_ok=True)
+                shutil.move(z, os.path.join(hedef_arsiv, ad))
+                print(f"    -> {ozet['eklenen']} temiz kayıt ses_verisi/ içine eklendi (arşiv: islenenler/).")
+            elif not ozet["guvenilir"]:
+                cop_klasor = os.path.join(args.klasor, "cop_troll")
+                os.makedirs(cop_klasor, exist_ok=True)
+                shutil.move(z, os.path.join(cop_klasor, ad))
+                print("    -> Düşük kaliteli/troll paket cop_troll/ klasörüne taşındı.")
         tum_satirlar.extend(ozet["satirlar"])
 
     if tum_satirlar:

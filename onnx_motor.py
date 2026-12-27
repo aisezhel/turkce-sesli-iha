@@ -121,10 +121,34 @@ def _softmax(x):
     return e / e.sum()
 
 
+def _sayisal_sadakat_duzelt(norm_girdi, ham_cikti):
+    """
+    Nöral-Sembolik Sayısal Sadakat Koruması:
+    Eğitimde geçmeyen sayılarda (örn. '37 derece sağa dön' -> 'don sag 3') küçük modelin
+    ikinci basamağı düşürmesini engeller; girdide tek açık tam sayı varsa onu korur.
+    """
+    sayilar = re.findall(r"\b\d+\b", norm_girdi)
+    if len(sayilar) != 1:
+        return ham_cikti
+    hedef_sayi = sayilar[0]
+    t = ham_cikti.split()
+    if not t:
+        return ham_cikti
+    e = t[0]
+    if e in ("kalk", "yuksel", "alcal", "hiz") and len(t) == 2 and t[1].isdigit():
+        if t[1] != hedef_sayi:
+            return f"{e} {hedef_sayi}"
+    elif e in ("git", "don") and len(t) == 3 and t[2].isdigit():
+        if t[2] != hedef_sayi:
+            return f"{e} {t[1]} {hedef_sayi}"
+    return ham_cikti
+
+
 def tahmin_guvenli(cumle):
     """Model B1 (1.69 MB ONNX INT8) ile (komut_metni, guven, sure_ms) döner."""
     t0 = time.perf_counter()
-    kodlar = [_h2i.get(h, 3) for h in duzelt(cumle)][:64] or [3]
+    norm = duzelt(cumle)
+    kodlar = [_h2i.get(h, 3) for h in norm][:64] or [3]
     src = np.zeros((1, 64), dtype=np.int64)
     src[0, :len(kodlar)] = kodlar
 
@@ -143,7 +167,8 @@ def tahmin_guvenli(cumle):
             sonuc.append(_i2h[sonraki])
     ms = (time.perf_counter() - t0) * 1000
     guven = min(guvenler) if guvenler else 0.0
-    return "".join(sonuc), guven, ms
+    ham = _sayisal_sadakat_duzelt(norm, "".join(sonuc))
+    return ham, guven, ms
 
 
 def ses_tahmin_c(dosya):

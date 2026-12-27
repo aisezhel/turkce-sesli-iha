@@ -1,0 +1,698 @@
+import argparse
+import csv
+import datetime
+import json
+import math
+import os
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pymavlink import mavutil
+
+from ucus import ayar_yukle, baglan
+from komut import dogrula, hedef_xy_hesapla, MAX_YARICAP, ENGEL_PAYI, YASAKLI_BOLGELER
+from engel import kacinma_rotasi_hesapla
+from planlayici import zincir_coz, on_ucus_dogrula
+from sesli_ucus import kara_kutu_yaz, LOG_DOSYASI
+from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi
+
+
+class CanliIhaKopru:
+    """ArduPilot SITL/Pixhawk ile tek soket üzerinden iş parçacığı güvenli canlı telemetri ve komut köprüsü."""
+
+    def __init__(self, adres=None, baud=None, gercek_iha=False):
+        self.ayar = ayar_yukle()
+        self.adres = adres or self.ayar.get("baglanti", "tcp:127.0.0.1:5762")
+        self.baud = baud or self.ayar.get("baud", 57600)
+        self.gercek_iha = gercek_iha
+        self.otomatik_kacinma = self.ayar.get("otomatik_kacinma", True)
+        self.tts_aktif = self.ayar.get("sesli_geribildirim", True) and tts_hazir_mi()
+        self.engeller = self.ayar.get("yasakli_bolgeler", YASAKLI_BOLGELER)
+
+        self.b = baglan(adres=self.adres, baud=self.baud)
+        self.kilit = threading.Lock()
+        self.ucus_kilidi = threading.Lock()
+        self.durum = {
+            "x": 0.0, "y": 0.0, "alt": 0.0, "yaw": 0.0,
+            "mod": "STABILIZE", "armed": False,
+            "bat_yuzde": None, "bat_volt": None,
+            "gps_fix": 0, "gps_uydu": 0,
+            "mesgul": False, "son_durum": "Sistem hazır.",
+            "iz": [{"x": 0.0, "y": 0.0}],
+            "plan_iz": [],
+            "hayalet_iz": [],
+            "kayitlar": [],
+        }
+        self._calisiyor = True
+        self._okuyucu = threading.Thread(target=self._telemetri_dongusu, daemon=True)
+        self._okuyucu.start()
+
+    def _telemetri_dongusu(self):
+        while self._calisiyor:
+            try:
+                m = self.b.recv_match(blocking=True, timeout=0.15)
+                if m is None:
+                    continue
+                tip = m.get_type()
+                with self.kilit:
+                    if tip == "HEARTBEAT":
+                        if m.type != mavutil.mavlink.MAV_TYPE_GCS and m.get_srcSystem() == self.b.target_system:
+                            self.durum["mod"] = mavutil.mode_string_v10(m) or self.durum["mod"]
+                            self.durum["armed"] = bool(m.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED)
+                    elif tip == "GLOBAL_POSITION_INT":
+                        self.durum["alt"] = round(m.relative_alt / 1000.0, 2)
+                        self.durum["yaw"] = round(m.hdg / 100.0, 1)
+                    elif tip == "LOCAL_POSITION_NED":
+                        nx, ny = round(float(m.x), 2), round(float(m.y), 2)
+                        self.durum["x"] = nx
+                        self.durum["y"] = ny
+                        son = self.durum["iz"][-1]
+                        if math.hypot(nx - son["x"], ny - son["y"]) >= 0.4:
+                            self.durum["iz"].append({"x": nx, "y": ny})
+                            if len(self.durum["iz"]) > 350:
+                                self.durum["iz"] = self.durum["iz"][-350:]
+                    elif tip == "SYS_STATUS":
+                        if m.battery_remaining >= 0:
+                            self.durum["bat_yuzde"] = int(m.battery_remaining)
+                        if m.voltage_battery > 0:
+                            self.durum["bat_volt"] = round(m.voltage_battery / 1000.0, 2)
+                    elif tip == "GPS_RAW_INT":
+                        self.durum["gps_fix"] = int(m.fix_type)
+                        self.durum["gps_uydu"] = int(m.satellites_visible)
+            except Exception:
+                time.sleep(0.05)
+
+    def anlik_durum(self):
+        with self.kilit:
+            veri = dict(self.durum)
+            veri["iz"] = list(self.durum["iz"])
+            veri["plan_iz"] = list(self.durum["plan_iz"])
+            veri["hayalet_iz"] = list(self.durum["hayalet_iz"])
+            veri["kayitlar"] = list(self.durum["kayitlar"][-25:])
+            veri["engeller"] = self.engeller
+            veri["otomatik_kacinma"] = self.otomatik_kacinma
+            veri["tts_aktif"] = self.tts_aktif
+            veri["gercek_iha"] = self.gercek_iha
+            veri["baglanti"] = self.adres
+            veri["max_yaricap"] = MAX_YARICAP
+            veri["engel_payi"] = ENGEL_PAYI
+            return veri
+
+    def mod_degistir(self, yeni_mod):
+        if yeni_mod not in ("GUIDED", "LOITER", "RTL", "LAND"):
+            return False, "Geçersiz uçuş modu."
+        self.b.set_mode(yeni_mod)
+        with self.kilit:
+            self.durum["son_durum"] = f"Pilot modu değiştirildi: {yeni_mod}"
+            self.durum["hayalet_iz"] = []
+            self.durum["plan_iz"] = []
+        if yeni_mod in ("LOITER", "RTL", "LAND"):
+            threading.Thread(target=konus, args=(f"Pilot devraldı. Mod {yeni_mod}.", self.tts_aktif, 160, 0.05), daemon=True).start()
+        return True, f"Mod {yeni_mod} komutu gönderildi."
+
+    def _bekle_kosul(self, kosul_fn, sure=30.0, guided_sart=True):
+        t0 = time.time()
+        while time.time() - t0 < sure:
+            with self.kilit:
+                d = dict(self.durum)
+            if guided_sart and d["mod"] != "GUIDED":
+                return False
+            if kosul_fn(d):
+                return True
+            time.sleep(0.15)
+        return False
+
+    def _tek_adim_ucur(self, k):
+        with self.kilit:
+            d = dict(self.durum)
+        e = k["eylem"]
+        h = d["alt"]
+        xy = (d["x"], d["y"])
+        aci = d["yaw"]
+
+        if e == "kalk":
+            irtifa = float(k.get("irtifa", 5))
+            if self.gercek_iha:
+                if not d["armed"] or d["mod"] != "GUIDED":
+                    return False, "Gerçek İHA kilidi: Önce pilot kumandasından arm ve GUIDED gerekir."
+            else:
+                self.b.set_mode("GUIDED")
+                self._bekle_kosul(lambda s: s["mod"] == "GUIDED", sure=6.0, guided_sart=False)
+                t1 = time.time()
+                while time.time() - t1 < 10.0:
+                    self.b.arducopter_arm()
+                    if self._bekle_kosul(lambda s: s["armed"], sure=0.8, guided_sart=False):
+                        break
+            self.b.mav.command_long_send(
+                self.b.target_system, self.b.target_component,
+                mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, 0, 0, 0, 0, 0, 0, 0, irtifa)
+            ok = self._bekle_kosul(lambda s: s["alt"] >= irtifa * 0.90, sure=40.0)
+            return (True, "ONAYLANDI") if ok else (False, "Kalkış yarıda kesildi.")
+
+        if e == "in":
+            self.b.set_mode("LAND")
+            self._bekle_kosul(lambda s: s["alt"] < 0.25, sure=60.0, guided_sart=False)
+            return True, "ONAYLANDI"
+
+        if e == "eve_don":
+            if self.engeller and self.otomatik_kacinma and math.hypot(xy[0], xy[1]) > 1.5:
+                rota, bilgi = kacinma_rotasi_hesapla(xy, (0.0, 0.0), h, self.engeller, MAX_YARICAP, ENGEL_PAYI)
+                if rota and len(rota) > 1:
+                    with self.kilit:
+                        self.durum["plan_iz"] = [{"x": xy[0], "y": xy[1]}] + [{"x": p[0], "y": p[1]} for p in rota]
+                        self.durum["son_durum"] = f"Güvenli dönüş: {bilgi}"
+                    for wx, wy in rota:
+                        self.b.mav.set_position_target_local_ned_send(
+                            0, self.b.target_system, self.b.target_component,
+                            mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                            float(wx), float(wy), -abs(float(h)), 0, 0, 0, 0, 0, 0, 0, 0)
+                        if not self._bekle_kosul(lambda s, gx=wx, gy=wy: math.hypot(s["x"] - gx, s["y"] - gy) <= 1.0, sure=30.0):
+                            return False, "Güvenli dönüş kesildi."
+                    self.b.set_mode("LAND")
+                    self._bekle_kosul(lambda s: s["alt"] < 0.25, sure=60.0, guided_sart=False)
+                    return True, "ONAYLANDI"
+            self.b.set_mode("RTL")
+            self._bekle_kosul(lambda s: s["alt"] < 0.25, sure=90.0, guided_sart=False)
+            return True, "ONAYLANDI"
+
+        if e == "git":
+            m, yon = k["mesafe"], k["yon"]
+            hx, hy = hedef_xy_hesapla(xy, aci, yon, m)
+            rota, bilgi = kacinma_rotasi_hesapla(xy, (hx, hy), h, self.engeller, MAX_YARICAP, ENGEL_PAYI)
+            if rota and len(rota) > 1 and self.otomatik_kacinma:
+                with self.kilit:
+                    self.durum["plan_iz"] = [{"x": xy[0], "y": xy[1]}] + [{"x": p[0], "y": p[1]} for p in rota]
+                    self.durum["son_durum"] = f"Engelden kaçınma etkin: {bilgi}"
+                for wx, wy in rota:
+                    self.b.mav.set_position_target_local_ned_send(
+                        0, self.b.target_system, self.b.target_component,
+                        mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                        float(wx), float(wy), -abs(float(h)), 0, 0, 0, 0, 0, 0, 0, 0)
+                    if not self._bekle_kosul(lambda s, gx=wx, gy=wy: math.hypot(s["x"] - gx, s["y"] - gy) <= 0.9, sure=30.0):
+                        return False, "Kaçınma uçuşu kesildi."
+                return True, f"ONAYLANDI ({bilgi})"
+            ileri = m if yon == "ileri" else (-m if yon == "geri" else 0)
+            sag = m if yon == "sag" else (-m if yon == "sol" else 0)
+            self.b.mav.set_position_target_local_ned_send(
+                0, self.b.target_system, self.b.target_component,
+                mavutil.mavlink.MAV_FRAME_BODY_OFFSET_NED, 0b0000111111111000,
+                ileri, sag, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+            ok = self._bekle_kosul(lambda s: math.hypot(s["x"] - hx, s["y"] - hy) <= 0.8, sure=30.0)
+            return (True, "ONAYLANDI") if ok else (False, "Öteleme kesildi.")
+
+        if e in ("yuksel", "alcal"):
+            delta = -k["mesafe"] if e == "yuksel" else k["mesafe"]
+            hedef_h = h - delta
+            self.b.mav.set_position_target_local_ned_send(
+                0, self.b.target_system, self.b.target_component,
+                mavutil.mavlink.MAV_FRAME_BODY_OFFSET_NED, 0b0000111111111000,
+                0, 0, delta, 0, 0, 0, 0, 0, 0, 0, 0)
+            ok = self._bekle_kosul(lambda s: abs(s["alt"] - hedef_h) <= 0.5, sure=25.0)
+            return (True, "ONAYLANDI") if ok else (False, "İrtifa değişimi kesildi.")
+
+        if e == "don":
+            yon_kodu = 1 if k["yon"] == "sag" else -1
+            hedef_aci = (aci + yon_kodu * k["aci"]) % 360.0
+            self.b.mav.command_long_send(
+                self.b.target_system, self.b.target_component,
+                mavutil.mavlink.MAV_CMD_CONDITION_YAW, 0, k["aci"], 30, yon_kodu, 1, 0, 0, 0)
+            ok = self._bekle_kosul(lambda s: abs((s["yaw"] - hedef_aci + 180) % 360 - 180) <= 8.0, sure=15.0)
+            return (True, "ONAYLANDI") if ok else (False, "Dönüş kesildi.")
+
+        if e == "hiz":
+            self.b.mav.command_long_send(
+                self.b.target_system, self.b.target_component,
+                mavutil.mavlink.MAV_CMD_DO_CHANGE_SPEED, 0, 1, k["deger"], -1, 0, 0, 0, 0)
+            time.sleep(0.4)
+            return True, "ONAYLANDI"
+
+        if e == "bekle":
+            self.b.mav.set_position_target_local_ned_send(
+                0, self.b.target_system, self.b.target_component,
+                mavutil.mavlink.MAV_FRAME_BODY_OFFSET_NED, 0b0000111111111000,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+            time.sleep(1.0)
+            return True, "ONAYLANDI"
+
+        return False, "Desteklenmeyen komut."
+
+    def komut_gonder(self, metin):
+        if not self.ucus_kilidi.acquire(blocking=False):
+            return {"ok": False, "mesaj": "Önceki uçuş görevi hâlâ sürüyor."}
+
+        try:
+            adimlar, hata = zincir_coz(metin, guven_esigi=0.85)
+            yol = "ZINCIR_ONNX" if len(adimlar) > 1 else "A+B_ONNX"
+            toplam_ms = sum(a["ms"] for a in adimlar) if adimlar else 0.0
+
+            if hata:
+                son = adimlar[-1] if adimlar else {"ham": "-", "guven": 0.0}
+                self._kayit_ekle(yol, metin, son["ham"], son["guven"], toplam_ms, hata, False)
+                self.ucus_kilidi.release()
+                return {"ok": False, "mesaj": hata, "adimlar": adimlar}
+
+            with self.kilit:
+                d = dict(self.durum)
+                self.durum["hayalet_iz"] = []
+                self.durum["plan_iz"] = []
+
+            ok, hata_no, sebep = on_ucus_dogrula(
+                adimlar, d["alt"], mod=d["mod"], xy=(d["x"], d["y"]), aci_deg=d["yaw"],
+                batarya_yuzde=d["bat_yuzde"], gps_fix=d["gps_fix"], gps_uydu=d["gps_uydu"],
+                gercek_iha=self.gercek_iha, motor_acik=d["armed"],
+            )
+            # Katı mod seçiliyse (otomatik_kacinma=False) engel çarpışmasını ayrıca denetle
+            if ok and not self.otomatik_kacinma:
+                sim_x, sim_y, sim_h, sim_aci = d["x"], d["y"], d["alt"], d["yaw"]
+                sim_mod = d["mod"]
+                for a in adimlar:
+                    k_ok, k_sebep = dogrula(
+                        a["komut"], sim_h, mod=sim_mod, xy=(sim_x, sim_y), aci_deg=sim_aci,
+                        engeller=self.engeller, otomatik_kacinma=False,
+                    )
+                    if not k_ok:
+                        ok, hata_no, sebep = False, a["no"], k_sebep
+                        break
+                    e = a["komut"]["eylem"]
+                    if e == "kalk":
+                        sim_h = a["komut"].get("irtifa", 5); sim_mod = "GUIDED"
+                    elif e == "git":
+                        sim_x, sim_y = hedef_xy_hesapla((sim_x, sim_y), sim_aci, a["komut"]["yon"], a["komut"]["mesafe"])
+                    elif e == "don":
+                        sim_aci = (sim_aci + (a["komut"]["aci"] if a["komut"]["yon"] == "sag" else -a["komut"]["aci"])) % 360.0
+
+            if not ok:
+                msg = f"ÖN-UÇUŞ REDDİ (Adım {hata_no}): {sebep}"
+                # Hayalet rota çizimi için simüle noktaları hesapla
+                hx, hy, haci = d["x"], d["y"], d["yaw"]
+                hayalet = [{"x": hx, "y": hy}]
+                for a in adimlar[:hata_no]:
+                    if a["komut"]["eylem"] == "git":
+                        hx, hy = hedef_xy_hesapla((hx, hy), haci, a["komut"]["yon"], a["komut"]["mesafe"])
+                        hayalet.append({"x": round(hx, 2), "y": round(hy, 2)})
+                    elif a["komut"]["eylem"] == "don":
+                        haci = (haci + (a["komut"]["aci"] if a["komut"]["yon"] == "sag" else -a["komut"]["aci"])) % 360.0
+                with self.kilit:
+                    self.durum["hayalet_iz"] = hayalet if len(hayalet) > 1 else []
+                    self.durum["son_durum"] = msg
+                ozet_ham = " -> ".join(a["ham"] for a in adimlar)
+                self._kayit_ekle(yol, metin, ozet_ham, min(a["guven"] for a in adimlar), toplam_ms, msg, False)
+                threading.Thread(target=konus, args=(f"Güvenlik engeli. {sebep}", self.tts_aktif, 160, 0.05), daemon=True).start()
+                self.ucus_kilidi.release()
+                return {"ok": False, "mesaj": msg, "adimlar": adimlar}
+
+            # Güvenli -> Arka planda uçur ki kokpit radarı canlı aksın
+            def _ucur_is():
+                try:
+                    with self.kilit:
+                        self.durum["mesgul"] = True
+                        self.durum["son_durum"] = f"Uygulanıyor: {plani_okunusa_cevir(adimlar)}"
+                    konus(f"{plani_okunusa_cevir(adimlar)}. Uygulanıyor.", aktif=self.tts_aktif, yanki_bekle=0.05)
+                    tamam = True
+                    for a in adimlar:
+                        adim_ok, adim_sebep = self._tek_adim_ucur(a["komut"])
+                        self._kayit_ekle(yol, a["metin"], a["ham"], a["guven"], a["ms"], adim_sebep, adim_ok)
+                        if not adim_ok:
+                            tamam = False
+                            with self.kilit:
+                                self.durum["son_durum"] = f"Durduruldu (Adım {a['no']}): {adim_sebep}"
+                            break
+                    if tamam:
+                        with self.kilit:
+                            self.durum["son_durum"] = f"Görev tamamlandı ({len(adimlar)}/{len(adimlar)} adım)."
+                            self.durum["plan_iz"] = []
+                        konus("Görev tamamlandı.", aktif=self.tts_aktif, yanki_bekle=0.05)
+                finally:
+                    with self.kilit:
+                        self.durum["mesgul"] = False
+                    self.ucus_kilidi.release()
+
+            threading.Thread(target=_ucur_is, daemon=True).start()
+            return {"ok": True, "mesaj": f"Plan onaylandı ({len(adimlar)} adım uygulanıyor).", "adimlar": adimlar}
+        except Exception as e:
+            if self.ucus_kilidi.locked():
+                self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": str(e)}
+
+    def _kayit_ekle(self, yol, metin, ham, guven, ms, guvenlik, uygulandi):
+        kara_kutu_yaz(yol, metin, ham, guven, ms, "KOKPIT_ONAY", guvenlik, uygulandi)
+        with self.kilit:
+            self.durum["kayitlar"].append({
+                "zaman": datetime.datetime.now().strftime("%H:%M:%S"),
+                "yol": yol, "metin": metin, "ham": ham,
+                "guven": round(guven * 100, 1), "ms": round(ms, 1),
+                "guvenlik": guvenlik, "uygulandi": uygulandi,
+            })
+
+
+KOKPIT_HTML = """<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Türkçe Sesli İHA — Canlı Yer Kontrol Kokpiti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg:#0B0B0B; --card:#121212; --sub:#161616; --btn:#1E1E1E; --btn-h:#292929;
+    --border:#2A2A2A; --text:#FFFFFF; --muted:#9E9E9E; --ok:#22C55E; --warn:#F59E0B; --err:#EF4444;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; font-family:'Inter',system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(720px 580px at 0% 25%, rgba(109,93,252,0.11), transparent 65%),
+      radial-gradient(560px 440px at 100% 90%, rgba(56,189,248,0.06), transparent 65%),
+      var(--bg);
+    color:var(--text); padding:22px 16px; display:flex; justify-content:center; align-items:flex-start;
+  }
+  .shell {
+    width:100%; max-width:1200px; background:var(--card); border:1px solid var(--border);
+    border-radius:28px; padding:26px 28px; box-shadow:0 24px 70px rgba(0,0,0,0.65);
+  }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:18px; }
+  h1 { margin:0; font-size:1.35rem; font-weight:900; letter-spacing:-0.025em; }
+  .sub { color:var(--muted); font-size:0.82rem; margin-top:4px; }
+  .badge { padding:7px 15px; border-radius:9999px; font-size:0.72rem; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; background:var(--btn); border:1px solid #2E2E2E; color:var(--muted); }
+  .badge.ok { background:#0E1F14; border-color:#1F4E32; color:#86EFAC; }
+  .strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:10px; margin-bottom:18px; }
+  .metric { background:var(--sub); border:1px solid #242424; border-radius:18px; padding:12px 14px; text-align:center; }
+  .metric .k { font-size:0.66rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; }
+  .metric .v { font-size:1.08rem; font-weight:800; color:#FFFFFF; margin-top:4px; }
+  .grid { display:grid; grid-template-columns:1.08fr 1fr; gap:18px; }
+  @media (max-width:920px) { .grid { grid-template-columns:1fr; } }
+  .panel { background:var(--sub); border:1px solid #242424; border-radius:22px; padding:20px; }
+  .phead { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .ptitle { font-size:0.78rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:#FFFFFF; }
+  .row { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  input { flex:1; min-width:180px; background:var(--btn); border:1px solid #2E2E2E; color:#FFFFFF; padding:11px 18px; border-radius:9999px; font-family:inherit; font-size:0.9rem; outline:none; }
+  input:focus { border-color:#555555; background:#242424; }
+  button {
+    border:1px solid #2E2E2E; border-radius:9999px; padding:9px 15px; font-family:inherit;
+    font-weight:700; font-size:0.73rem; letter-spacing:0.05em; text-transform:uppercase;
+    cursor:pointer; background:var(--btn); color:#FFFFFF; transition:background 0.15s, border-color 0.15s;
+  }
+  button:hover { background:var(--btn-h); border-color:#444444; }
+  .btn-w { background:#FFFFFF; color:#0B0B0B; border-color:#FFFFFF; }
+  .btn-w:hover { background:#E6E6E6; border-color:#E6E6E6; }
+  .btn-sm { padding:6px 12px; font-size:0.69rem; }
+  .btn-active { background:#FFFFFF; color:#0B0B0B; border-color:#FFFFFF; }
+  .btn-active:hover { background:#E6E6E6; }
+  .btn-amber { border-color:#5C4015; color:#FDE68A; }
+  .btn-amber:hover { background:#2A200D; border-color:#F59E0B; }
+  .btn-red { border-color:#5C1D1D; color:#FCA5A5; }
+  .btn-red:hover { background:#291010; border-color:#EF4444; }
+  .btn-mic.rec { background:var(--err); border-color:var(--err); color:#FFFFFF; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+  .chip {
+    background:var(--btn); border:1px solid #2E2E2E; color:#D4D4D4; padding:6px 12px; border-radius:9999px;
+    font-size:0.71rem; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; cursor:pointer;
+  }
+  .chip:hover { background:var(--btn-h); border-color:#4A4A4A; color:#FFFFFF; }
+  .divider { display:flex; align-items:center; gap:10px; margin:14px 0; color:#6B6B6B; font-size:0.67rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; }
+  .divider::before, .divider::after { content:""; flex:1; height:1px; background:var(--border); }
+  .status { padding:11px 16px; border-radius:16px; background:#101010; border:1px solid #2A2A2A; font-size:0.83rem; font-weight:600; color:#D4D4D4; margin-bottom:12px; }
+  .status.ok { background:#0E1F14; border-color:#1F4E32; color:#86EFAC; }
+  .status.err { background:#1F0E0E; border-color:#5C1D1D; color:#FCA5A5; }
+  canvas { width:100%; height:360px; background:#0B0B0D; border:1px solid #262626; border-radius:18px; display:block; }
+  table { width:100%; border-collapse:collapse; font-size:0.76rem; }
+  th, td { padding:7px 8px; border-bottom:1px solid #242424; text-align:left; }
+  th { color:var(--muted); font-size:0.68rem; text-transform:uppercase; letter-spacing:0.05em; }
+  code { background:#1E1E1E; padding:2px 7px; border-radius:9999px; color:#E5E5E5; font-size:0.74rem; }
+  a.pill-link { color:#FFFFFF; text-decoration:none; background:var(--btn); border:1px solid #2E2E2E; padding:5px 12px; border-radius:9999px; font-size:0.69rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; }
+  a.pill-link:hover { background:var(--btn-h); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <h1>Türkçe Sesli İHA — Canlı Yer Kontrol Kokpiti</h1>
+      <div class="sub" id="connInfo">ArduPilot bağlantısı bekleniyor...</div>
+    </div>
+    <span class="badge" id="armState">DISARMED</span>
+  </header>
+
+  <div class="strip">
+    <div class="metric"><div class="k">Uçuş Modu</div><div class="v" id="mMod">-</div></div>
+    <div class="metric"><div class="k">İrtifa</div><div class="v" id="mAlt">0.0 m</div></div>
+    <div class="metric"><div class="k">Merkez Uzaklık</div><div class="v" id="mDist">0.0 m</div></div>
+    <div class="metric"><div class="k">Yön (Yaw)</div><div class="v" id="mYaw">0°</div></div>
+    <div class="metric"><div class="k">Batarya</div><div class="v" id="mBat">-</div></div>
+    <div class="metric"><div class="k">GPS Kilidi</div><div class="v" id="mGps">-</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="phead">
+        <span class="ptitle">Komut ve Güvenlik Merkezi</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-sm btn-active" id="btnKacin" onclick="toggleAyar('kacinma')">Kaçınma: Açık</button>
+          <button class="btn-sm btn-active" id="btnTts" onclick="toggleAyar('tts')">Ses: Açık</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <input id="cmd" placeholder="Tekli veya zincirleme Türkçe komut yazın..." onkeydown="if(event.key==='Enter') gonder()" />
+        <button id="micBtn" class="btn-mic" onclick="toggleMic()">Mikrofon</button>
+        <button class="btn-w" onclick="gonder()">Gönder</button>
+      </div>
+
+      <div class="chips">
+        <span class="chip" onclick="hizli('kalk on metre')">Kalk 10 m</span>
+        <span class="chip" onclick="hizli('beş metre ileri git')">5 m İleri</span>
+        <span class="chip" onclick="hizli('yirmi metre ileri git')">Kule Kaçınma (20 m)</span>
+        <span class="chip" onclick="hizli('doksan derece sağa dön')">90° Sağa</span>
+        <span class="chip" onclick="hizli('üç metre yüksel')">3 m Yüksel</span>
+        <span class="chip" onclick="hizli('üç metre alçal')">3 m Alçal</span>
+        <span class="chip" onclick="hizli('hızı beş yap')">Hızı 5 Yap</span>
+        <span class="chip" onclick="hizli('bekle')">Bekle</span>
+        <span class="chip" onclick="hizli('yere in')">Yere İn</span>
+        <span class="chip" onclick="hizli('eve dön')">Eve Dön</span>
+      </div>
+
+      <div class="divider">Pilot Devralma</div>
+      <div class="row">
+        <button class="btn-sm" onclick="modSec('GUIDED')">GUIDED (AI)</button>
+        <button class="btn-sm btn-amber" onclick="modSec('LOITER')">LOITER (Dur)</button>
+        <button class="btn-sm btn-red" onclick="modSec('RTL')">RTL (Eve Dön)</button>
+        <button class="btn-sm btn-red" onclick="modSec('LAND')">LAND (İn)</button>
+      </div>
+
+      <div id="statusBox" class="status">ArduPilot telemetrisi aktif.</div>
+
+      <div class="divider">Canlı Kara Kutu</div>
+      <div class="phead" style="margin-bottom:8px;">
+        <span class="sub" style="margin:0;">Son komut denetim kayıtları</span>
+        <a href="/api/csv" class="pill-link">CSV İndir</a>
+      </div>
+      <div style="max-height:195px;overflow-y:auto;">
+        <table>
+          <thead><tr><th>Saat</th><th>Komut</th><th>Model</th><th>Güven</th><th>ms</th><th>Durum</th></tr></thead>
+          <tbody id="bbBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="phead">
+        <span class="ptitle">Canlı Radar · 50 m Geofence</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="sub" id="busyTag" style="margin:0;">Hazır</span>
+          <button class="btn-sm" onclick="iziTemizle()">İzi Temizle</button>
+        </div>
+      </div>
+      <canvas id="radar" width="560" height="360"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+let sonVeri = null, recog = null;
+
+async function yenile() {
+  try { const r = await fetch("/api/telemetri"); sonVeri = await r.json(); ciz(sonVeri); } catch (e) {}
+}
+
+function ciz(d) {
+  document.getElementById("connInfo").textContent =
+    `${d.baglanti} · ${d.gercek_iha ? "GERÇEK İHA (Sesli Arm Kilitli)" : "SİMÜLASYON (SITL)"} · Saf ONNX (PyTorch Yok)`;
+  document.getElementById("mMod").textContent = d.mod;
+  document.getElementById("mAlt").textContent = d.alt.toFixed(1) + " m";
+  document.getElementById("mDist").textContent = Math.hypot(d.x, d.y).toFixed(1) + " m";
+  document.getElementById("mYaw").textContent = Math.round(d.yaw) + "°";
+  document.getElementById("mBat").textContent = d.bat_yuzde !== null ? `%${d.bat_yuzde} (${d.bat_volt}V)` : "-";
+  document.getElementById("mGps").textContent = `Fix ${d.gps_fix} · ${d.gps_uydu} uydu`;
+
+  const arm = document.getElementById("armState");
+  arm.textContent = d.armed ? "ARMED" : "DISARMED";
+  arm.classList.toggle("ok", d.armed);
+  document.getElementById("busyTag").textContent = d.mesgul ? "Uçuş Sürüyor..." : "Hazır";
+
+  const bk = document.getElementById("btnKacin");
+  bk.textContent = d.otomatik_kacinma ? "Kaçınma: Açık" : "Kaçınma: Katı Red";
+  bk.classList.toggle("btn-active", d.otomatik_kacinma);
+  const bt = document.getElementById("btnTts");
+  bt.textContent = d.tts_aktif ? "Ses: Açık" : "Ses: Kapalı";
+  bt.classList.toggle("btn-active", d.tts_aktif);
+
+  document.getElementById("bbBody").innerHTML = d.kayitlar.slice().reverse().map(k =>
+    `<tr><td>${k.zaman}</td><td>${k.metin}</td><td><code>${k.ham}</code></td><td>%${k.guven}</td><td>${k.ms}</td><td style="color:${k.uygulandi?'#86EFAC':'#FCA5A5'};font-weight:700;">${k.uygulandi?'UYGULANDI':'RED'}</td></tr>`
+  ).join("");
+
+  const c = document.getElementById("radar"), ctx = c.getContext("2d");
+  const W = c.width, H = c.height, cx = W/2, cy = H/2, scale = 2.6;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = "#222222"; ctx.lineWidth = 1;
+  [20, 40].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r*scale, 0, Math.PI*2); ctx.stroke(); });
+  ctx.strokeStyle = "#EF4444"; ctx.setLineDash([6,4]); ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(cx, cy, d.max_yaricap*scale, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#737373"; ctx.font = "10px Inter, sans-serif"; ctx.fillText("KUZEY (N)", cx - 24, 16);
+
+  for (const e of (d.engeller || [])) {
+    const ex = cx + e.y*scale, ey = cy - e.x*scale;
+    ctx.fillStyle = "rgba(239,68,68,0.20)"; ctx.strokeStyle = "#EF4444"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(ex, ey, e.yaricap*scale, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "rgba(239,68,68,0.35)"; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.arc(ex, ey, (e.yaricap + d.engel_payi)*scale, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#FCA5A5"; ctx.font = "9px monospace"; ctx.fillText(e.ad, ex + e.yaricap*scale + 4, ey + 3);
+  }
+  if (d.plan_iz && d.plan_iz.length > 1) {
+    ctx.strokeStyle = "#A3A3A3"; ctx.lineWidth = 1.8; ctx.setLineDash([5,4]); ctx.beginPath();
+    d.plan_iz.forEach((p, i) => { const px=cx+p.y*scale, py=cy-p.x*scale; if(!i) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (d.hayalet_iz && d.hayalet_iz.length > 1) {
+    ctx.strokeStyle = "#EF4444"; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.beginPath();
+    d.hayalet_iz.forEach((p, i) => { const px=cx+p.y*scale, py=cy-p.x*scale; if(!i) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (d.iz && d.iz.length > 1) {
+    ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.8; ctx.beginPath();
+    d.iz.forEach((p, i) => { const px=cx+p.y*scale, py=cy-p.x*scale; if(!i) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#6B6B6B"; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill();
+  const dx = cx + d.y*scale, dy = cy - d.x*scale;
+  ctx.save(); ctx.translate(dx, dy); ctx.rotate(d.yaw * Math.PI / 180);
+  ctx.fillStyle = d.alt > 0.5 ? "#22C55E" : "#9E9E9E";
+  ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(8,9); ctx.lineTo(0,5); ctx.lineTo(-8,9); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+async function gonder() {
+  const metin = document.getElementById("cmd").value.trim();
+  if (!metin) return;
+  const r = await fetch("/api/komut", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({metin}) });
+  const j = await r.json();
+  const sb = document.getElementById("statusBox");
+  sb.textContent = j.mesaj; sb.className = "status " + (j.ok ? "ok" : "err");
+}
+function hizli(t) { document.getElementById("cmd").value = t; gonder(); }
+async function modSec(mod) {
+  const r = await fetch("/api/mod", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({mod}) });
+  const j = await r.json();
+  const sb = document.getElementById("statusBox");
+  sb.textContent = j.mesaj; sb.className = "status " + (j.ok ? "ok" : "err");
+}
+async function toggleAyar(alan) { await fetch("/api/ayar", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({alan}) }); yenile(); }
+async function iziTemizle() { await fetch("/api/temizle", { method:"POST" }); yenile(); }
+
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert("Tarayıcı ses tanıma desteklemiyor."); return; }
+  const btn = document.getElementById("micBtn");
+  if (recog) { recog.stop(); recog = null; btn.classList.remove("rec"); btn.textContent = "Mikrofon"; return; }
+  recog = new SR(); recog.lang = "tr-TR";
+  btn.classList.add("rec"); btn.textContent = "Dinleniyor...";
+  recog.onresult = (e) => { document.getElementById("cmd").value = e.results[0][0].transcript; gonder(); };
+  recog.onend = () => { recog = null; btn.classList.remove("rec"); btn.textContent = "Mikrofon"; };
+  recog.start();
+}
+setInterval(yenile, 250);
+yenile();
+</script>
+</body>
+</html>
+"""
+
+
+def sunucu_baslat(kopru, port=8080):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def _json(self, obj, kod=200):
+            veri = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(kod)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(veri)))
+            self.end_headers()
+            self.wfile.write(veri)
+
+        def do_GET(self):
+            if self.path == "/" or self.path.startswith("/?"):
+                sayfa = KOKPIT_HTML.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(sayfa)))
+                self.end_headers()
+                self.wfile.write(sayfa)
+            elif self.path == "/api/telemetri":
+                self._json(kopru.anlik_durum())
+            elif self.path == "/api/csv":
+                if os.path.exists(LOG_DOSYASI):
+                    veri = open(LOG_DOSYASI, "rb").read()
+                else:
+                    veri = b"zaman,yol,duyulan_metin,model_cikti,guven,gecikme_ms,onay,guvenlik,uygulandi\n"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="ucus_kaydi.csv"')
+                self.end_headers()
+                self.wfile.write(veri)
+            else:
+                self.send_error(404)
+
+        def do_POST(self):
+            boyut = int(self.headers.get("Content-Length", 0))
+            govde = json.loads(self.rfile.read(boyut).decode("utf-8") or "{}")
+            if self.path == "/api/komut":
+                self._json(kopru.komut_gonder(govde.get("metin", "")))
+            elif self.path == "/api/mod":
+                ok, mesaj = kopru.mod_degistir(govde.get("mod", ""))
+                self._json({"ok": ok, "mesaj": mesaj})
+            elif self.path == "/api/ayar":
+                alan = govde.get("alan")
+                if alan == "kacinma":
+                    kopru.otomatik_kacinma = not kopru.otomatik_kacinma
+                elif alan == "tts":
+                    kopru.tts_aktif = not kopru.tts_aktif
+                self._json({"ok": True})
+            elif self.path == "/api/temizle":
+                with kopru.kilit:
+                    kopru.durum["iz"] = [{"x": kopru.durum["x"], "y": kopru.durum["y"]}]
+                    kopru.durum["plan_iz"] = []
+                    kopru.durum["hayalet_iz"] = []
+                self._json({"ok": True})
+            else:
+                self.send_error(404)
+
+    srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    print(f"Canlı Türkçe İHA Yer Kontrol Kokpiti hazır: http://localhost:{port}")
+    print("Kapatmak için Ctrl+C tuşlarına basın.")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nKokpit sunucusu kapatıldı.")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description="Canlı Türkçe İHA Yer Kontrol Kokpiti (ArduPilot MAVLink)")
+    p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--baglanti", default=None)
+    p.add_argument("--gercek-iha", action="store_true")
+    args = p.parse_args()
+    kopru = CanliIhaKopru(adres=args.baglanti, gercek_iha=args.gercek_iha)
+    sunucu_baslat(kopru, port=args.port)

@@ -12,6 +12,7 @@ from sesli_yanit import komutu_okunusa_cevir, plani_okunusa_cevir
 from kara_kutu_ozet import kayitlari_oku, html_rapor_olustur
 from gurultu_filtre import pervane_gurultusu_ekle, pervane_filtrele
 from ses_denetle import ses_fizik_kontrol, kayit_karari, konusmaci_guvenilir_mi, paket_denetle
+from engel import rota_carpismasi, kacinma_rotasi_hesapla
 
 
 class TestTurkceNormalizer(unittest.TestCase):
@@ -45,6 +46,8 @@ class TestOnnxModelB1VeMel(unittest.TestCase):
             ("hızı 6 yap", "hiz 6"),
             ("Hızı, beş yap.", "hiz 5"),
             ("Hızı ona çıkar.", "hiz 10"),
+            ("37 derece sağa dönün", "don sag 37"),
+            ("17 metre ileri git", "git ileri 17"),
             ("güvenli bi şekilde yere otur", "in"),
             ("eve dön", "eve_don"),
             ("yüz metre yüksel", "yuksel 100"),
@@ -228,6 +231,37 @@ class TestAntiTrollSesDenetimi(unittest.TestCase):
             self.assertFalse(ozet["guvenilir"])
             self.assertEqual(ozet["eklenen"], 0)
             self.assertFalse(os.path.exists(hedef))
+
+
+class TestYasakliBolgeVeKacinma(unittest.TestCase):
+    ENGEL = [{"ad": "Kuzey Kulesi", "x": 11.0, "y": 0.0, "yaricap": 3.0, "max_irtifa": 25.0}]
+
+    def test_kati_carpisma_ve_ustten_gecis(self):
+        # 10 m irtifada kuleye carpar -> kati modda red
+        ok, sebep = dogrula({"eylem": "git", "yon": "ileri", "mesafe": 20}, 10.0, xy=(0.0, 0.0), aci_deg=0.0, engeller=self.ENGEL, otomatik_kacinma=False)
+        self.assertFalse(ok)
+        self.assertIn("Kuzey Kulesi", sebep)
+
+        # 28 m irtifada 25 m kulenin ustunden guvenle gecer -> izin
+        ok_ust, _ = dogrula({"eylem": "git", "yon": "ileri", "mesafe": 20}, 28.0, xy=(0.0, 0.0), aci_deg=0.0, engeller=self.ENGEL, otomatik_kacinma=False)
+        self.assertTrue(ok_ust)
+
+    def test_otomatik_kacinma_rotasi_ve_ic_hedef_reddi(self):
+        # Hedef kulenin icindeyse kacinma acik olsa da reddedilir
+        ok_ic, _ = dogrula({"eylem": "git", "yon": "ileri", "mesafe": 11}, 10.0, xy=(0.0, 0.0), aci_deg=0.0, engeller=self.ENGEL, otomatik_kacinma=True)
+        self.assertFalse(ok_ic)
+
+        # Hedef kulenin arkasindaysa (20, 0) guvenli yan gecis rotasi uretilir
+        rota, bilgi = kacinma_rotasi_hesapla((0.0, 0.0), (20.0, 0.0), 10.0, self.ENGEL)
+        self.assertIsNotNone(rota)
+        self.assertGreater(len(rota), 1)
+        self.assertEqual(rota[-1], (20.0, 0.0))
+        self.assertIn("KACINMA", bilgi)
+        # Uretilen tum segmentler engelden temiz olmalidir
+        noktalar = [(0.0, 0.0)] + rota
+        for i in range(len(noktalar) - 1):
+            carpti, _, _ = rota_carpismasi(noktalar[i], noktalar[i + 1], 10.0, self.ENGEL, pay=1.5)
+            self.assertFalse(carpti)
 
 
 if __name__ == "__main__":

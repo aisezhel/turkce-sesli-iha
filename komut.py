@@ -1,6 +1,7 @@
 import math
 import time
 from ucus import *
+from engel import rota_carpismasi, kacinma_rotasi_hesapla
 
 _AYAR = ayar_yukle()
 _GUV = _AYAR.get("guvenlik", {})
@@ -16,6 +17,9 @@ MIN_BATARYA = _GUV.get("min_batarya_yuzde", 25)
 KRITIK_BATARYA = _GUV.get("kritik_batarya_yuzde", 15)
 MIN_GPS_UYDU = _GUV.get("min_gps_uydu", 6)
 MIN_GPS_FIX = _GUV.get("min_gps_fix", 3)
+ENGEL_PAYI = _GUV.get("engel_guvenlik_payi_m", 1.5)
+YASAKLI_BOLGELER = _AYAR.get("yasakli_bolgeler", [])
+OTOMATIK_KACINMA = _AYAR.get("otomatik_kacinma", True)
 
 IZINLI_EYLEMLER = ["kalk", "in", "git", "yuksel", "alcal", "bekle", "eve_don", "don", "hiz"]
 IZINLI_YONLER = ["ileri", "geri", "sag", "sol"]
@@ -42,6 +46,8 @@ def dogrula(
     gps_uydu=None,
     gercek_iha=False,
     motor_acik=None,
+    engeller=None,
+    otomatik_kacinma=None,
 ):
     """Komut güvenliyse (True, ''), değilse (False, 'sebep') döner."""
     eylem = komut.get("eylem")
@@ -91,6 +97,18 @@ def dogrula(
         yeni_x, yeni_y = hedef_xy_hesapla(xy, aci_deg, yon, m)
         if math.hypot(yeni_x, yeni_y) > MAX_YARICAP:
             return False, f"Coğrafi sınır ({MAX_YARICAP} m) aşılır (hedef: {math.hypot(yeni_x, yeni_y):.1f} m)"
+
+        # 6) 3D Yasaklı Bölge (No-Fly Zone) & Çarpışma Önleme Kontrolü
+        aktif_engeller = YASAKLI_BOLGELER if engeller is None else engeller
+        kacinma = OTOMATIK_KACINMA if otomatik_kacinma is None else otomatik_kacinma
+        if aktif_engeller:
+            carpti, engel, mes = rota_carpismasi(xy, (yeni_x, yeni_y), yukseklik, aktif_engeller, pay=ENGEL_PAYI)
+            if carpti:
+                if not kacinma:
+                    return False, f"Yasaklı bölge çarpışma riski: {engel['ad']} (en yakın mesafe: {mes:.1f} m)"
+                rota, bilgi = kacinma_rotasi_hesapla(xy, (yeni_x, yeni_y), yukseklik, aktif_engeller, MAX_YARICAP, ENGEL_PAYI)
+                if rota is None:
+                    return False, bilgi
 
     if eylem in ("yuksel", "alcal"):
         mesafe = komut.get("mesafe", 0)
@@ -155,15 +173,24 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False):
         m = komut["mesafe"]
         yon = komut["yon"]
         hx, hy = hedef_xy_hesapla(xy, aci, yon, m)
-        if yon == "ileri":
-            git(b, m, 0, 0)
-        elif yon == "geri":
-            git(b, -m, 0, 0)
-        elif yon == "sag":
-            git(b, 0, m, 0)
-        elif yon == "sol":
-            git(b, 0, -m, 0)
-        hedef_konum_bekle(b, hx, hy)
+        rota, bilgi = kacinma_rotasi_hesapla(xy, (hx, hy), h, YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI)
+        if rota and len(rota) > 1:
+            if yazdir:
+                print(f"  [ENGELDEN KACINMA] {bilgi} -> Ara noktalar: {rota}")
+            for wx, wy in rota:
+                konuma_git(b, wx, wy, h)
+                if not hedef_konum_bekle(b, wx, wy, tolerans=0.9):
+                    return (False, "Kaçınma rotası yarıda kesildi") if detay_don else False
+        else:
+            if yon == "ileri":
+                git(b, m, 0, 0)
+            elif yon == "geri":
+                git(b, -m, 0, 0)
+            elif yon == "sag":
+                git(b, 0, m, 0)
+            elif yon == "sol":
+                git(b, 0, -m, 0)
+            hedef_konum_bekle(b, hx, hy)
     elif eylem == "yuksel":
         git(b, 0, 0, -komut["mesafe"])
         hedef_irtifa_bekle(b, h + komut["mesafe"])
@@ -174,6 +201,21 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False):
         git(b, 0, 0, 0)
         time.sleep(1.5)
     elif eylem == "eve_don":
+        # Dönüş yolunda yasaklı kule varsa önce kule etrafından (0,0)'a güvenle dön, sonra in!
+        if YASAKLI_BOLGELER and OTOMATIK_KACINMA and math.hypot(xy[0], xy[1]) > 1.5:
+            donus_rota, bilgi = kacinma_rotasi_hesapla(xy, (0.0, 0.0), h, YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI)
+            if donus_rota and len(donus_rota) > 1:
+                if yazdir:
+                    print(f"  [GUVENLI DONUS] {bilgi} -> Ara noktalar: {donus_rota}")
+                for wx, wy in donus_rota:
+                    konuma_git(b, wx, wy, h)
+                    if not hedef_konum_bekle(b, wx, wy, tolerans=1.0):
+                        break
+                in_(b)
+                yere_inene_kadar_bekle(b, 90, yazdir=yazdir)
+                if yazdir:
+                    print("Tamamlandı:", komut)
+                return (True, "ONAYLANDI") if detay_don else True
         b.set_mode("RTL")
         yere_inene_kadar_bekle(b, 120, yazdir=yazdir)
     elif eylem == "don":

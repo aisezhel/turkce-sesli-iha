@@ -4,7 +4,7 @@ from onnx_motor import tahmin_guvenli, ayristir
 from ucus import yukseklik, mevcut_mod, konum, yon_acisi
 
 _AYIRICI = re.compile(
-    r"\s*(?:,|;|\bve\s+sonra\b|\bve\s+ardından\b|\bdaha\s+sonra\b|\bondan\s+sonra\b|\bardından\b|\bsonrasında\b|\bsonra\b|\bve\b)\s*"
+    r"\s*(?:;|\bve\s+sonra\b|\bve\s+ardından\b|\bdaha\s+sonra\b|\bondan\s+sonra\b|\bardından\b|\bsonrasında\b|\bsonra\b|\bve\b)\s*"
 )
 
 

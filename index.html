@@ -184,8 +184,9 @@
 const MAX_MESAFE = 20, MAX_IRTIFA = 30, MIN_IRTIFA = 2, MIN_HIZ = 1, MAX_HIZ = 10, MAX_YARICAP = 50, GUVEN_ESIGI = 0.85;
 const BIR = {bir:1, iki:2, üç:3, dört:4, beş:5, altı:6, yedi:7, sekiz:8, dokuz:9};
 const ON = {on:10, yirmi:20, otuz:30, kırk:40, elli:50, altmış:60, yetmiş:70, seksen:80, doksan:90};
+const EKLI_SAYI = {bire:1, ikiye:2, üçe:3, dörde:4, beşe:5, altıya:6, yediye:7, sekize:8, dokuza:9, ona:10};
 const BIRIM = new Set(["metre","metreye","metrelik","m","derece","saniye","saniyede","kadar","buçuk"]);
-const ZINCIR_AYIRICI = /(?:^|\s+)(?:ve\s+sonra|ve\s+ardından|daha\s+sonra|ondan\s+sonra|ardından|sonrasında|sonra|ve)(?=\s+|$)|[,;]/g;
+const ZINCIR_AYIRICI = /(?:^|\s+)(?:ve\s+sonra|ve\s+ardından|daha\s+sonra|ondan\s+sonra|ardından|sonrasında|sonra|ve)(?=\s+|$)|;/g;
 
 let session = null, sozluk = [], h2i = {}, i2h = {};
 let drone = { x: 0, y: 0, alt: 0, yaw: 0, speed: 5, mode: "GUIDED", path: [{x:0, y:0}] };
@@ -201,12 +202,16 @@ function cumleyiBol(metin) {
 // --- Türkçe Sayı Normalizer ---
 function duzelt(metin) {
   let m = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase();
-  m = m.replace(/[^\p{L}\p{N}\s.]/gu, " ");
+  m = m.replace(/(?<!\d)\.(?!\d)|[^\p{L}\p{N}\s.]/gu, " ");
   const kelimeler = m.trim().split(/\s+/).filter(Boolean);
+  const hizBaglami = kelimeler.some(k => k.startsWith("hız"));
   const cikti = [];
   let i = 0;
   while (i < kelimeler.length) {
     const k = kelimeler[i];
+    if (hizBaglami && k in EKLI_SAYI) {
+      cikti.push(String(EKLI_SAYI[k])); i++; continue;
+    }
     if (k === "bir" && (i + 1 >= kelimeler.length || !BIRIM.has(kelimeler[i + 1]))) {
       cikti.push(k); i++; continue;
     }
@@ -227,7 +232,11 @@ function duzelt(metin) {
       cikti.push(k); i++;
     }
   }
-  return cikti.join(" ").trim();
+  let sonuc = cikti.join(" ").trim();
+  if (hizBaglami) {
+    sonuc = sonuc.replace(/(hızı|hızını|hız)\s+(\d+)\s+(çıkar|çıkart|düşür|indir|ayarla|getir)/g, "$1 $2 yap");
+  }
+  return sonuc;
 }
 
 function softmax(arr) {

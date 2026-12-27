@@ -23,6 +23,8 @@ class TestTurkceNormalizer(unittest.TestCase):
         self.assertEqual(duzelt("yüz metre yüksel"), "100 metre yüksel")
         self.assertEqual(duzelt("iki buçuk metre yüksel"), "2 metre yüksel")
         self.assertEqual(duzelt("doksan derece sağa dön"), "90 derece sağa dön")
+        self.assertEqual(duzelt("Hızı ona çıkar."), "hızı 10 yap")
+        self.assertEqual(duzelt("Hızı, beş yap."), "hızı 5 yap")
 
     def test_bir_kelimesi_koruma(self):
         self.assertEqual(duzelt("güvenli bir şekilde in"), "güvenli bir şekilde in")
@@ -40,6 +42,8 @@ class TestOnnxModelB1VeMel(unittest.TestCase):
             ("beş metre ileri git", "git ileri 5"),
             ("doksan derece sağa dön", "don sag 90"),
             ("hızı 6 yap", "hiz 6"),
+            ("Hızı, beş yap.", "hiz 5"),
+            ("Hızı ona çıkar.", "hiz 10"),
             ("güvenli bi şekilde yere otur", "in"),
             ("eve dön", "eve_don"),
             ("yüz metre yüksel", "yuksel 100"),
@@ -104,6 +108,7 @@ class TestGuvenlikDogrulayici(unittest.TestCase):
 class TestZincirPlanlayici(unittest.TestCase):
     def test_cumle_bolucu_eve_kelimesini_bozmaz(self):
         self.assertEqual(cumleyi_bol("eve dön"), ["eve dön"])
+        self.assertEqual(cumleyi_bol("Hızı, beş yap."), ["hızı, beş yap"])
         self.assertEqual(
             cumleyi_bol("kalk on metre ve beş metre ileri git sonra eve dön"),
             ["kalk on metre", "beş metre ileri git", "eve dön"],

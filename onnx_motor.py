@@ -7,6 +7,10 @@ import onnxruntime as ort
 
 _BIR = {"bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
 _ON = {"on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50, "altmış": 60, "yetmiş": 70, "seksen": 80, "doksan": 90}
+_EKLI_SAYI = {
+    "bire": 1, "ikiye": 2, "üçe": 3, "dörde": 4, "beşe": 5,
+    "altıya": 6, "yediye": 7, "sekize": 8, "dokuza": 9, "ona": 10,
+}
 _BIRIM = {"metre", "metreye", "metrelik", "m", "derece", "saniye", "saniyede", "kadar", "buçuk"}
 
 # --- ONNX 8-bit Modellerini Yükle (PyTorch ve Transformers YOK — Saf NumPy + ONNX!) ---
@@ -73,11 +77,14 @@ def whisper_mel_numpy(ses):
 def duzelt(metin):
     """Türkçe küçük harf + noktalama temizliği + Türkçe Sayı Normalizer."""
     m = metin.replace("İ", "i").replace("I", "ı").lower()
-    m = re.sub(r"[^\w\s.]", " ", m)
+    m = re.sub(r"(?<!\d)\.(?!\d)|[^\w\s.]", " ", m)
     kelimeler = m.split()
+    hiz_baglami = any(k.startswith("hız") for k in kelimeler)
     cikti, i = [], 0
     while i < len(kelimeler):
         k = kelimeler[i]
+        if hiz_baglami and k in _EKLI_SAYI:
+            cikti.append(str(_EKLI_SAYI[k])); i += 1; continue
         if k == "bir" and (i + 1 >= len(kelimeler) or kelimeler[i + 1] not in _BIRIM):
             cikti.append(k); i += 1; continue
         if k in _BIR or k in _ON or k == "yüz":
@@ -99,7 +106,14 @@ def duzelt(metin):
             i = j
         else:
             cikti.append(k); i += 1
-    return " ".join(cikti).strip()
+    sonuc = " ".join(cikti).strip()
+    if hiz_baglami:
+        sonuc = re.sub(
+            r"\b(hızı|hızını|hız)\s+(\d+)(?:\s+(?:a|e|ya|ye))?\s+(çıkar|çıkart|düşür|indir|ayarla|getir)\b",
+            r"\1 \2 yap",
+            sonuc,
+        )
+    return sonuc
 
 
 def _softmax(x):

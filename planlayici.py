@@ -1,7 +1,26 @@
 import re
 from komut import dogrula, calistir, hedef_xy_hesapla
-from onnx_motor import tahmin_guvenli, ayristir
+from onnx_motor import tahmin_guvenli, ayristir, duzelt
 from ucus import yukseklik, mevcut_mod, konum, yon_acisi
+
+UYANMA_KELIMELERI = ("komut", "asistan", "drone", "dron", "iha", "pilot")
+UYANMA_ON_EKLERI = ("hey", "ey", "alo", "lütfen", "lutfen")
+
+
+def uyanma_kelimesi_coz(metin, kelimeler=UYANMA_KELIMELERI):
+    """
+    Eller serbest (wake-word) modunda cümlenin başında uyanma kelimesi olup olmadığını denetler.
+    Döner: (uyandi_mi, kalan_komut_metni)
+    """
+    norm = duzelt(metin)
+    parcalar = norm.split()
+    if not parcalar:
+        return False, ""
+    if parcalar[0] in kelimeler:
+        return True, " ".join(parcalar[1:]).strip()
+    if len(parcalar) >= 2 and parcalar[0] in UYANMA_ON_EKLERI and parcalar[1] in kelimeler:
+        return True, " ".join(parcalar[2:]).strip()
+    return False, ""
 
 _AYIRICI = re.compile(
     r"\s*(?:;|\bve\s+sonra\b|\bve\s+ardından\b|\bdaha\s+sonra\b|\bondan\s+sonra\b|\bardından\b|\bsonrasında\b|\bsonra\b|\bve\b)\s*"
@@ -157,9 +176,9 @@ if __name__ == "__main__":
             ok, hno, sebep = on_ucus_dogrula(adimlar, baslangic_h=0.0, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0)
             sonuc = ok
             detay = sebep if ok else f"Ön-Uçuş Adım {hno}: {sebep}"
-        durum = "✅" if sonuc == beklenen else "❌"
+        durum = "[GECTI]" if sonuc == beklenen else "[KALDI]"
         if sonuc == beklenen:
             gecen += 1
         print(f"{durum} '{cumle}'")
         print(f"   Plan ({len(adimlar)} adım): {[a['ham'] for a in adimlar]} | Sonuç: {detay}\n")
-    print(f"Sonuç: {gecen}/{len(testler)} test geçti!")
+    print(f"Sonuç: {gecen}/{len(testler)} test geçti.")

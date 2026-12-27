@@ -7,12 +7,13 @@ import numpy as np
 
 from onnx_motor import duzelt, tahmin_guvenli, ayristir, whisper_mel_numpy
 from komut import dogrula, hedef_xy_hesapla
-from planlayici import cumleyi_bol, zincir_coz, on_ucus_dogrula
+from planlayici import cumleyi_bol, zincir_coz, on_ucus_dogrula, uyanma_kelimesi_coz
 from sesli_yanit import komutu_okunusa_cevir, plani_okunusa_cevir
 from kara_kutu_ozet import kayitlari_oku, html_rapor_olustur
 from gurultu_filtre import pervane_gurultusu_ekle, pervane_filtrele
 from ses_denetle import ses_fizik_kontrol, kayit_karari, konusmaci_guvenilir_mi, paket_denetle
 from engel import rota_carpismasi, kacinma_rotasi_hesapla
+from drive_senkron import senkron_calistir
 
 
 class TestTurkceNormalizer(unittest.TestCase):
@@ -262,6 +263,84 @@ class TestYasakliBolgeVeKacinma(unittest.TestCase):
         for i in range(len(noktalar) - 1):
             carpti, _, _ = rota_carpismasi(noktalar[i], noktalar[i + 1], 10.0, self.ENGEL, pay=1.5)
             self.assertFalse(carpti)
+
+
+class TestEllerSerbestUyanma(unittest.TestCase):
+    def test_tek_nefeste_ve_iki_asamali_uyanma(self):
+        self.assertEqual(uyanma_kelimesi_coz("Komut, on metre kalk."), (True, "10 metre kalk"))
+        self.assertEqual(uyanma_kelimesi_coz("Hey asistan, beş metre ileri git."), (True, "5 metre ileri git"))
+        self.assertEqual(uyanma_kelimesi_coz("İHA, eve dön."), (True, "eve dön"))
+        self.assertEqual(uyanma_kelimesi_coz("Asistan."), (True, ""))
+        self.assertEqual(uyanma_kelimesi_coz("Hey drone"), (True, ""))
+
+    def test_arka_plan_sohbeti_uyandirmaz(self):
+        self.assertEqual(uyanma_kelimesi_coz("Bugün hava çok güzel."), (False, ""))
+        self.assertEqual(uyanma_kelimesi_coz("Hocaya komut sistemini anlattım."), (False, ""))
+        self.assertEqual(uyanma_kelimesi_coz(""), (False, ""))
+
+
+class TestDriveSenkronizasyonu(unittest.TestCase):
+    def _zip_bayt_uret(self, wav_hedef_listesi):
+        import io, wave, zipfile
+        buf = io.BytesIO()
+        sr = 16000
+        t = np.arange(int(sr * 1.2), dtype=np.float32) / sr
+        ses = (0.25 * np.sin(2 * np.pi * 440.0 * t) * 32767.0).astype(np.int16).tobytes()
+        with zipfile.ZipFile(buf, "w") as z:
+            tsv_satir = []
+            for ad, cumle in wav_hedef_listesi:
+                wb = io.BytesIO()
+                with wave.open(wb, "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(ses)
+                z.writestr(ad, wb.getvalue())
+                tsv_satir.append(f"{ad}\t{cumle}")
+            z.writestr("etiketler.tsv", "\n".join(tsv_satir) + "\n")
+        return buf.getvalue()
+
+    def test_otomatik_drive_indir_filtrele_birlestir_ve_sil(self):
+        temiz_zip = self._zip_bayt_uret([("k1.wav", "kalk on metre"), ("k2.wav", "beş metre ileri git")])
+        troll_zip = self._zip_bayt_uret([("k1.wav", "kalk on metre"), ("k2.wav", "yere in")])
+
+        class SahteDriveKopru:
+            def __init__(self):
+                self.dosyalar = {"id_temiz": ("ali_2026.zip", temiz_zip), "id_troll": ("troll_2026.zip", troll_zip)}
+                self.silinenler = []
+
+            def listele(self):
+                return [{"id": k, "ad": v[0]} for k, v in self.dosyalar.items()]
+
+            def indir(self, dosya_id):
+                return self.dosyalar[dosya_id]
+
+            def sil(self, dosya_id):
+                self.silinenler.append(dosya_id)
+                return True
+
+        sahte_transkrip = {"k1.wav": "kalk on metre", "k2.wav": "beş metre ileri git"}
+        with tempfile.TemporaryDirectory() as tmp:
+            kar = os.path.join(tmp, "karantina")
+            hedef = os.path.join(tmp, "ses_verisi")
+            kopru = SahteDriveKopru()
+
+            # İlk paket temiz, ikinci paket troll çevirisi döndürsün
+            cagri = {"n": 0}
+            def sahte_cevirici(wav_yol):
+                cagri["n"] += 1
+                if cagri["n"] <= 2:
+                    return sahte_transkrip[os.path.basename(wav_yol)]
+                return "tamamen alakasız rastgele konuşma"
+
+            rapor = senkron_calistir(kopru, karantina_klasor=kar, hedef_klasor=hedef, birlestir=True, drive_sil=True, cevirici=sahte_cevirici, yazdir=False)
+            self.assertEqual(rapor["indirilen"], 2)
+            self.assertEqual(rapor["guvenilir_paket"], 1)
+            self.assertEqual(rapor["troll_paket"], 1)
+            self.assertEqual(rapor["eklenen_wav"], 2)
+            self.assertEqual(rapor["drive_silinen"], 2)
+            self.assertEqual(set(kopru.silinenler), {"id_temiz", "id_troll"})
+            self.assertTrue(os.path.exists(os.path.join(kar, "islenenler", "ali_2026.zip")))
+            self.assertTrue(os.path.exists(os.path.join(kar, "cop_troll", "troll_2026.zip")))
+            self.assertTrue(os.path.exists(os.path.join(hedef, "kayit_0001.wav")))
+            self.assertTrue(os.path.exists(os.path.join(hedef, "kayit_0002.wav")))
 
 
 if __name__ == "__main__":

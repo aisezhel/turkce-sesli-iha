@@ -1,10 +1,32 @@
+import json
 import math
+import os
 import time
 from pymavlink import mavutil
 
 
-def baglan():
-    b = mavutil.mavlink_connection("tcp:127.0.0.1:5762")
+def ayar_yukle(dosya="ayarlar.json"):
+    if os.path.exists(dosya):
+        with open(dosya, encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "profil": "simulasyon",
+        "baglanti": "tcp:127.0.0.1:5762",
+        "baud": 57600,
+        "gercek_iha": False,
+    }
+
+
+def baglan(adres=None, baud=None):
+    """Simülatöre (tcp/udp) veya gerçek Pixhawk uçuş kartına (/dev/ttyACM0 vb.) bağlanır."""
+    ayar = ayar_yukle()
+    hedef = adres or ayar.get("baglanti", "tcp:127.0.0.1:5762")
+    hiz = baud or ayar.get("baud", 57600)
+    if hedef.startswith(("tcp:", "udp:", "udpin:", "udpout:")):
+        b = mavutil.mavlink_connection(hedef)
+    else:
+        b = mavutil.mavlink_connection(hedef, baud=hiz)
+
     while True:
         m = b.wait_heartbeat(timeout=5)
         if m is not None and m.type != mavutil.mavlink.MAV_TYPE_GCS:
@@ -17,8 +39,8 @@ def baglan():
     return b
 
 
-def son_mesaj(b, tip):
-    m = b.recv_match(type=tip, blocking=True, timeout=3)
+def son_mesaj(b, tip, timeout=3):
+    m = b.recv_match(type=tip, blocking=True, timeout=timeout)
     if m is None:
         return None
     while True:
@@ -55,23 +77,52 @@ def motor_acik_mi(b):
     return bool(m.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED)
 
 
-def kalk(b, irtifa):
-    t0 = time.time()
-    while time.time() - t0 < 8:
-        b.set_mode("GUIDED")
-        if mevcut_mod(b) == "GUIDED":
-            break
-        time.sleep(0.3)
-    t1 = time.time()
-    while time.time() - t1 < 12:
-        b.arducopter_arm()
-        time.sleep(0.4)
-        if motor_acik_mi(b):
-            break
+def batarya(b):
+    """Drone batarya yüzdesi ve voltajını (SYS_STATUS) okur."""
+    m = son_mesaj(b, "SYS_STATUS", timeout=1.5)
+    if m is None:
+        return None
+    yuzde = m.battery_remaining if m.battery_remaining >= 0 else None
+    volt = round(m.voltage_battery / 1000.0, 2) if m.voltage_battery > 0 else None
+    return {"yuzde": yuzde, "volt": volt}
+
+
+def gps_durumu(b):
+    """GPS kilit tipini (3 = 3D Fix) ve görülen uydu sayısını (GPS_RAW_INT) okur."""
+    m = son_mesaj(b, "GPS_RAW_INT", timeout=1.5)
+    if m is None:
+        return None
+    return {"fix": int(m.fix_type), "uydu": int(m.satellites_visible)}
+
+
+def kalk(b, irtifa, gercek_iha=False):
+    if gercek_iha:
+        # Gerçek İHA güvenlik kuralı: sesli komutla motor arm KESİNLİKLE YASAKTIR!
+        if not motor_acik_mi(b):
+            print("  🛑 GERÇEK İHA KİLİDİ: Sesle motor arm yasaktır — önce kumandadan/GCS'den arm edin!")
+            return False
+        if mevcut_mod(b) != "GUIDED":
+            print("  🛑 GERÇEK İHA KİLİDİ: Önce pilot tarafından GUIDED moda alınmalıdır!")
+            return False
+    else:
+        t0 = time.time()
+        while time.time() - t0 < 8:
+            b.set_mode("GUIDED")
+            if mevcut_mod(b) == "GUIDED":
+                break
+            time.sleep(0.3)
+        t1 = time.time()
+        while time.time() - t1 < 12:
+            b.arducopter_arm()
+            time.sleep(0.4)
+            if motor_acik_mi(b):
+                break
+
     b.mav.command_long_send(
         b.target_system, b.target_component,
         mavutil.mavlink.MAV_CMD_NAV_TAKEOFF,
         0, 0, 0, 0, 0, 0, 0, irtifa)
+    return True
 
 
 def git(b, ileri, sag, asagi):

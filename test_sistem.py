@@ -1,0 +1,176 @@
+import csv
+import os
+import sys
+import tempfile
+import unittest
+import numpy as np
+
+from onnx_motor import duzelt, tahmin_guvenli, ayristir, whisper_mel_numpy
+from komut import dogrula, hedef_xy_hesapla
+from planlayici import cumleyi_bol, zincir_coz, on_ucus_dogrula
+from sesli_yanit import komutu_okunusa_cevir, plani_okunusa_cevir
+from kara_kutu_ozet import kayitlari_oku, html_rapor_olustur
+from gurultu_filtre import pervane_gurultusu_ekle, pervane_filtrele
+
+
+class TestTurkceNormalizer(unittest.TestCase):
+    def test_turkce_buyuk_kucuk_harf(self):
+        self.assertEqual(duzelt("İLERİ GİT"), "ileri git")
+        self.assertEqual(duzelt("IŞIK"), "ışık")
+
+    def test_turkce_sayilar(self):
+        self.assertEqual(duzelt("yirmi üç metre ileri git"), "23 metre ileri git")
+        self.assertEqual(duzelt("yüz metre yüksel"), "100 metre yüksel")
+        self.assertEqual(duzelt("iki buçuk metre yüksel"), "2 metre yüksel")
+        self.assertEqual(duzelt("doksan derece sağa dön"), "90 derece sağa dön")
+
+    def test_bir_kelimesi_koruma(self):
+        self.assertEqual(duzelt("güvenli bir şekilde in"), "güvenli bir şekilde in")
+        self.assertEqual(duzelt("bir metre ileri git"), "1 metre ileri git")
+
+
+class TestOnnxModelB1VeMel(unittest.TestCase):
+    def test_pytorch_ve_transformers_yok(self):
+        self.assertNotIn("torch", sys.modules)
+        self.assertNotIn("transformers", sys.modules)
+
+    def test_temel_komutlar_onnx(self):
+        ornekler = [
+            ("on metre kalk", "kalk 10"),
+            ("beş metre ileri git", "git ileri 5"),
+            ("doksan derece sağa dön", "don sag 90"),
+            ("hızı 6 yap", "hiz 6"),
+            ("güvenli bi şekilde yere otur", "in"),
+            ("eve dön", "eve_don"),
+            ("yüz metre yüksel", "yuksel 100"),
+            ("bana kahve getir", "reddet"),
+        ]
+        for cumle, beklenen in ornekler:
+            ham, guven, ms = tahmin_guvenli(cumle)
+            self.assertEqual(ham, beklenen, f"'{cumle}' için beklenen '{beklenen}', gelen '{ham}'")
+            self.assertGreaterEqual(guven, 0.85)
+            self.assertGreater(ms, 0.0)
+
+    def test_ayristirici(self):
+        self.assertEqual(ayristir("kalk 10"), ({"eylem": "kalk", "irtifa": 10}, None))
+        self.assertEqual(ayristir("kalk"), ({"eylem": "kalk"}, "irtifa"))
+        self.assertEqual(ayristir("git sol 4"), ({"eylem": "git", "yon": "sol", "mesafe": 4}, None))
+        self.assertEqual(ayristir("reddet"), (None, None))
+
+    def test_saf_numpy_whisper_mel(self):
+        ses = np.zeros(16000, dtype=np.float32)
+        mel = whisper_mel_numpy(ses)
+        self.assertEqual(mel.shape, (1, 80, 3000))
+        self.assertEqual(mel.dtype, np.float32)
+        self.assertTrue(np.isfinite(mel).all())
+
+
+class TestGuvenlikDogrulayici(unittest.TestCase):
+    def test_yerde_ve_havada_kurallari(self):
+        self.assertFalse(dogrula({"eylem": "git", "yon": "ileri", "mesafe": 5}, 0.0)[0])
+        self.assertFalse(dogrula({"eylem": "kalk", "irtifa": 10}, 10.0)[0])
+        self.assertTrue(dogrula({"eylem": "kalk", "irtifa": 10}, 0.0)[0])
+
+    def test_mesafe_irtifa_hiz_sinirlari(self):
+        self.assertFalse(dogrula({"eylem": "git", "yon": "ileri", "mesafe": 25}, 10.0)[0])
+        self.assertFalse(dogrula({"eylem": "yuksel", "mesafe": 25}, 10.0)[0])
+        self.assertFalse(dogrula({"eylem": "yuksel", "mesafe": 15}, 20.0)[0])
+        self.assertFalse(dogrula({"eylem": "alcal", "mesafe": 9}, 10.0)[0])
+        self.assertFalse(dogrula({"eylem": "hiz", "deger": 15}, 10.0)[0])
+
+    def test_geofence_50m(self):
+        self.assertTrue(dogrula({"eylem": "git", "yon": "ileri", "mesafe": 10}, 10.0, xy=(35.0, 0.0), aci_deg=0.0)[0])
+        self.assertFalse(dogrula({"eylem": "git", "yon": "ileri", "mesafe": 15}, 10.0, xy=(40.0, 0.0), aci_deg=0.0)[0])
+        nx, ny = hedef_xy_hesapla((0.0, 0.0), 90.0, "ileri", 10.0)
+        self.assertAlmostEqual(nx, 0.0, places=3)
+        self.assertAlmostEqual(ny, 10.0, places=3)
+
+    def test_pilot_devralma_kilidi(self):
+        ok, sebep = dogrula({"eylem": "git", "yon": "ileri", "mesafe": 5}, 10.0, mod="LOITER")
+        self.assertFalse(ok)
+        self.assertIn("Pilot", sebep)
+
+    def test_sim2real_batarya_gps_ve_gercek_iha_kilidi(self):
+        self.assertFalse(dogrula({"eylem": "kalk", "irtifa": 10}, 0.0, batarya_yuzde=18)[0])
+        self.assertFalse(dogrula({"eylem": "git", "yon": "ileri", "mesafe": 5}, 10.0, batarya_yuzde=18)[0])
+        self.assertTrue(dogrula({"eylem": "eve_don"}, 10.0, batarya_yuzde=18)[0])
+        self.assertTrue(dogrula({"eylem": "in"}, 10.0, batarya_yuzde=18)[0])
+        self.assertFalse(dogrula({"eylem": "kalk", "irtifa": 10}, 0.0, gps_fix=2, gps_uydu=8)[0])
+        self.assertFalse(dogrula({"eylem": "kalk", "irtifa": 10}, 0.0, gps_fix=3, gps_uydu=4)[0])
+        self.assertFalse(dogrula({"eylem": "kalk", "irtifa": 10}, 0.0, gercek_iha=True, motor_acik=False)[0])
+        self.assertTrue(dogrula({"eylem": "kalk", "irtifa": 10}, 0.0, gercek_iha=True, motor_acik=True)[0])
+
+
+class TestZincirPlanlayici(unittest.TestCase):
+    def test_cumle_bolucu_eve_kelimesini_bozmaz(self):
+        self.assertEqual(cumleyi_bol("eve dön"), ["eve dön"])
+        self.assertEqual(
+            cumleyi_bol("kalk on metre ve beş metre ileri git sonra eve dön"),
+            ["kalk on metre", "beş metre ileri git", "eve dön"],
+        )
+
+    def test_gecerli_zincir_stabilize_moddan_kalkar(self):
+        adimlar, hata = zincir_coz("kalk on metre ve beş metre ileri git sonra doksan derece sağa dön ve eve dön")
+        self.assertIsNone(hata)
+        ok, hata_no, _ = on_ucus_dogrula(adimlar, baslangic_h=0.0, mod="STABILIZE")
+        self.assertTrue(ok)
+        self.assertIsNone(hata_no)
+
+    def test_geofence_ihlali_kalkmadan_yakalanir(self):
+        adimlar, hata = zincir_coz("on metre kalk sonra yirmi metre ileri git sonra yirmi metre ileri git sonra yirmi metre ileri git")
+        self.assertIsNone(hata)
+        ok, hata_no, sebep = on_ucus_dogrula(adimlar, baslangic_h=0.0, mod="STABILIZE")
+        self.assertFalse(ok)
+        self.assertEqual(hata_no, 4)
+        self.assertIn("Coğrafi sınır", sebep)
+
+    def test_tuzak_zincirleri_engellenir(self):
+        adimlar, hata = zincir_coz("on metre kalk ve bana kahve getir")
+        self.assertIsNotNone(hata)
+
+        adimlar2, hata2 = zincir_coz("on metre kalk sonra yere in ve beş metre ileri git")
+        self.assertIsNone(hata2)
+        ok, hata_no, _ = on_ucus_dogrula(adimlar2, baslangic_h=0.0, mod="STABILIZE")
+        self.assertFalse(ok)
+        self.assertEqual(hata_no, 3)
+
+
+class TestKaraKutuVeSesliAnons(unittest.TestCase):
+    def test_kokpit_anonslari(self):
+        self.assertEqual(komutu_okunusa_cevir({"eylem": "kalk", "irtifa": 10}), "10 metre kalkış")
+        self.assertEqual(komutu_okunusa_cevir({"eylem": "git", "yon": "sag", "mesafe": 5}), "5 metre sağa hareket")
+        plan = plani_okunusa_cevir([{"komut": {"eylem": "kalk", "irtifa": 8}}, {"komut": {"eylem": "eve_don"}}])
+        self.assertIn("2 adımlı", plan)
+
+    def test_kara_kutu_html_rapor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_yol = os.path.join(tmp, "test_kaydi.csv")
+            html_yol = os.path.join(tmp, "test_rapor.html")
+            with open(csv_yol, "w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["zaman", "yol", "duyulan_metin", "model_cikti", "guven", "gecikme_ms", "onay", "guvenlik", "uygulandi"])
+                w.writerow(["2026-12-27 14:00:00", "A+B_ONNX", "on metre kalk", "kalk 10", "0.990", "20.5", "onay(%95)", "ONAYLANDI", "True"])
+            satirlar = kayitlari_oku(csv_yol)
+            self.assertEqual(len(satirlar), 1)
+            ozet = {"toplam": 1, "uygulandi": 1, "red": 0, "iptal": 0, "ort_ms": 20.5, "ort_guven": 0.99, "yollar": {"A+B_ONNX": 1}}
+            html_rapor_olustur(satirlar, ozet, cikti=html_yol)
+            self.assertTrue(os.path.exists(html_yol))
+            self.assertGreater(os.path.getsize(html_yol), 500)
+
+    def test_pervane_gurultu_filtresi(self):
+        sr = 16000
+        t = np.arange(sr * 2, dtype=np.float32) / sr
+        sinyal = 0.25 * np.sin(2 * np.pi * 650.0 * t)
+        gurultulu = pervane_gurultusu_ekle(sinyal, snr_db=5.0, sr=sr)
+        temiz = pervane_filtrele(gurultulu, sr=sr)
+        self.assertEqual(temiz.shape, gurultulu.shape)
+        self.assertTrue(np.isfinite(temiz).all())
+        f = np.fft.rfftfreq(len(gurultulu), 1.0 / sr)
+        motor_band = (f >= 100) & (f <= 380)
+        once = float(np.mean(np.abs(np.fft.rfft(gurultulu))[motor_band] ** 2))
+        sonra = float(np.mean(np.abs(np.fft.rfft(temiz))[motor_band] ** 2))
+        self.assertLess(sonra, once * 0.25)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

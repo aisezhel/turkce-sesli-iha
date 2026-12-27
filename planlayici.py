@@ -49,12 +49,22 @@ def zincir_coz(metin, guven_esigi=0.85):
     return adimlar, None
 
 
-def on_ucus_dogrula(adimlar, baslangic_h, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
+def on_ucus_dogrula(
+    adimlar,
+    baslangic_h,
+    mod="GUIDED",
+    xy=(0.0, 0.0),
+    aci_deg=0.0,
+    batarya_yuzde=None,
+    gps_fix=None,
+    gps_uydu=None,
+    gercek_iha=False,
+    motor_acik=None,
+):
     """
     Ön-Uçuş Durum Simülasyonu (Atomic Pre-Flight Check):
-    Drone yerinden kıpırdamadan tüm zincirin irtifa, yön ve 50 m Geofence
-    sınırlarını adım adım simüle eder. Herhangi bir adım güvensizse
-    tüm zincir uçuşa başlamadan reddedilir.
+    Drone yerinden kıpırdamadan tüm zincirin irtifa, yön, batarya, GPS,
+    gerçek İHA kilidi ve 50 m Geofence sınırlarını adım adım simüle eder.
     """
     sim_h = baslangic_h
     sim_mod = mod
@@ -63,7 +73,11 @@ def on_ucus_dogrula(adimlar, baslangic_h, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0
 
     for adim in adimlar:
         k = adim["komut"]
-        ok, sebep = dogrula(k, sim_h, mod=sim_mod, xy=sim_xy, aci_deg=sim_aci)
+        ok, sebep = dogrula(
+            k, sim_h, mod=sim_mod, xy=sim_xy, aci_deg=sim_aci,
+            batarya_yuzde=batarya_yuzde, gps_fix=gps_fix, gps_uydu=gps_uydu,
+            gercek_iha=gercek_iha, motor_acik=motor_acik,
+        )
         if not ok:
             return False, adim["no"], sebep
 

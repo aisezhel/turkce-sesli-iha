@@ -1,0 +1,19 @@
+{
+  "profil": "simulasyon",
+  "baglanti": "tcp:127.0.0.1:5762",
+  "baud": 57600,
+  "gercek_iha": false,
+  "sesli_geribildirim": true,
+  "guvenlik": {
+    "max_mesafe_m": 20,
+    "max_irtifa_m": 30,
+    "min_irtifa_m": 2,
+    "min_hiz_ms": 1,
+    "max_hiz_ms": 10,
+    "max_yaricap_m": 50,
+    "min_batarya_yuzde": 25,
+    "kritik_batarya_yuzde": 15,
+    "min_gps_uydu": 6,
+    "min_gps_fix": 3
+  }
+}

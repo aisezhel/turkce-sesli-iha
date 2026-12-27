@@ -2,16 +2,24 @@ import math
 import time
 from ucus import *
 
-# Güvenlik sınırları
-MAX_MESAFE = 20      # tek seferde en fazla 20 metre
-MAX_IRTIFA = 30      # en fazla 30 metre yükseklik
-MIN_IRTIFA = 2       # kalkışta ve alçalırken en az 2 metre
-MIN_HIZ = 1          # en az 1 m/s
-MAX_HIZ = 10         # en fazla 10 m/s
-MAX_YARICAP = 50     # coğrafi sınır: başlangıç noktasından en fazla 50 m
+_AYAR = ayar_yukle()
+_GUV = _AYAR.get("guvenlik", {})
+
+# Güvenlik sınırları (ayarlar.json varsa oradan okunur)
+MAX_MESAFE = _GUV.get("max_mesafe_m", 20)
+MAX_IRTIFA = _GUV.get("max_irtifa_m", 30)
+MIN_IRTIFA = _GUV.get("min_irtifa_m", 2)
+MIN_HIZ = _GUV.get("min_hiz_ms", 1)
+MAX_HIZ = _GUV.get("max_hiz_ms", 10)
+MAX_YARICAP = _GUV.get("max_yaricap_m", 50)
+MIN_BATARYA = _GUV.get("min_batarya_yuzde", 25)
+KRITIK_BATARYA = _GUV.get("kritik_batarya_yuzde", 15)
+MIN_GPS_UYDU = _GUV.get("min_gps_uydu", 6)
+MIN_GPS_FIX = _GUV.get("min_gps_fix", 3)
 
 IZINLI_EYLEMLER = ["kalk", "in", "git", "yuksel", "alcal", "bekle", "eve_don", "don", "hiz"]
 IZINLI_YONLER = ["ileri", "geri", "sag", "sol"]
+ACIL_GUVENLI = {"in", "eve_don", "bekle"}
 
 
 def hedef_xy_hesapla(xy, aci_deg, yon, m):
@@ -23,7 +31,18 @@ def hedef_xy_hesapla(xy, aci_deg, yon, m):
     return yeni_x, yeni_y
 
 
-def dogrula(komut, yukseklik, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
+def dogrula(
+    komut,
+    yukseklik,
+    mod="GUIDED",
+    xy=(0.0, 0.0),
+    aci_deg=0.0,
+    batarya_yuzde=None,
+    gps_fix=None,
+    gps_uydu=None,
+    gercek_iha=False,
+    motor_acik=None,
+):
     """Komut güvenliyse (True, ''), değilse (False, 'sebep') döner."""
     eylem = komut.get("eylem")
 
@@ -33,6 +52,21 @@ def dogrula(komut, yukseklik, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
     # 1) Pilot devralma kilidi
     if yukseklik >= 1 and mod and mod != "GUIDED":
         return False, f"Pilot kontrolü devraldı (Mod: {mod}). Devam için GUIDED moda alın."
+
+    # 2) Batarya Fail-Safe (< %25 ise yalnızca in / eve_don / bekle serbest!)
+    if batarya_yuzde is not None and 0 <= batarya_yuzde < MIN_BATARYA and eylem not in ACIL_GUVENLI:
+        return False, f"Düşük batarya (%{batarya_yuzde} < %{MIN_BATARYA}) — yalnızca 'in', 'eve_don' veya 'bekle' serbest!"
+
+    # 3) GPS 3D Fix & uydu Fail-Safe (kalkış ve yatay ötelemede en az 3D Fix + 6 uydu)
+    if eylem in ("kalk", "git"):
+        if gps_fix is not None and gps_fix < MIN_GPS_FIX:
+            return False, f"Yetersiz GPS kilidi (Fix: {gps_fix}, en az 3D Fix gerekir)"
+        if gps_uydu is not None and gps_uydu < MIN_GPS_UYDU:
+            return False, f"Yetersiz GPS uydusu ({gps_uydu} < {MIN_GPS_UYDU} uydu)"
+
+    # 4) Gerçek İHA sesle arm kilidi
+    if gercek_iha and eylem == "kalk" and motor_acik is False:
+        return False, "Gerçek İHA kilidi: Sesle motor arm yasaktır — önce kumandadan/GCS'den arm edin."
 
     havada_gerekli = ["git", "yuksel", "alcal", "bekle", "eve_don", "in", "don", "hiz"]
     if eylem in havada_gerekli and yukseklik < 1:
@@ -53,7 +87,7 @@ def dogrula(komut, yukseklik, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
         if not (0 < m <= MAX_MESAFE):
             return False, f"Mesafe sınır dışı (1-{MAX_MESAFE} m)"
 
-        # 2) Coğrafi sınır (50 m Geofence)
+        # 5) Coğrafi sınır (50 m Geofence)
         yeni_x, yeni_y = hedef_xy_hesapla(xy, aci_deg, yon, m)
         if math.hypot(yeni_x, yeni_y) > MAX_YARICAP:
             return False, f"Coğrafi sınır ({MAX_YARICAP} m) aşılır (hedef: {math.hypot(yeni_x, yeni_y):.1f} m)"
@@ -80,15 +114,29 @@ def dogrula(komut, yukseklik, mod="GUIDED", xy=(0.0, 0.0), aci_deg=0.0):
     return True, ""
 
 
-def calistir(b, komut, detay_don=False, yazdir=True):
+def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False):
     h = yukseklik(b)
     if h is None:
         h = 0
     mod = mevcut_mod(b) or "GUIDED"
     xy = konum(b) or (0.0, 0.0)
     aci = yon_acisi(b)
+    bat = batarya(b)
+    gps = gps_durumu(b)
+    bat_yuzde = bat["yuzde"] if bat else None
+    gps_fix = gps["fix"] if gps else None
+    gps_uydu = gps["uydu"] if gps else None
+    armed = motor_acik_mi(b) if gercek_iha else None
 
-    ok, sebep = dogrula(komut, h, mod=mod, xy=xy, aci_deg=aci)
+    if bat_yuzde is not None and 0 <= bat_yuzde < KRITIK_BATARYA and h >= 1 and komut.get("eylem") not in ("in", "eve_don"):
+        if yazdir:
+            print(f"  ⚠️ KRİTİK BATARYA (%{bat_yuzde})! Acil 'eve dön' veya 'in' önerilir!")
+
+    ok, sebep = dogrula(
+        komut, h, mod=mod, xy=xy, aci_deg=aci,
+        batarya_yuzde=bat_yuzde, gps_fix=gps_fix, gps_uydu=gps_uydu,
+        gercek_iha=gercek_iha, motor_acik=armed,
+    )
     if not ok:
         if yazdir:
             print("REDDEDİLDİ:", sebep)
@@ -97,7 +145,8 @@ def calistir(b, komut, detay_don=False, yazdir=True):
     eylem = komut["eylem"]
     if eylem == "kalk":
         irtifa = komut.get("irtifa", 5)
-        kalk(b, irtifa)
+        if not kalk(b, irtifa, gercek_iha=gercek_iha):
+            return (False, "Gerçek İHA kalkış kilidi") if detay_don else False
         irtifa_bekle(b, irtifa)
     elif eylem == "in":
         in_(b)

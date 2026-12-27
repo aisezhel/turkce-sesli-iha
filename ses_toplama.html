@@ -13,13 +13,35 @@
     * { box-sizing: border-box; }
     body {
       margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg); color: var(--text); padding: 16px;
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(700px 380px at 90% 10%, rgba(99, 102, 241, 0.12), transparent 60%),
+        #070c18;
+      color: var(--text); padding: 18px 16px 28px;
       display: flex; justify-content: center; min-height: 100vh;
     }
-    .wrap { width: 100%; max-width: 580px; }
+    .wrap { width: 100%; max-width: 600px; }
     .card {
-      background: var(--panel); border: 1px solid var(--border);
+      background: rgba(17, 24, 39, 0.92); border: 1px solid #1f2a3d;
       border-radius: 16px; padding: 20px; margin-bottom: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(8px);
+    }
+    .guide-box {
+      background: #0b1324; border: 1px solid #1e3a5f; border-radius: 12px;
+      padding: 14px 16px; margin: 14px 0 6px;
+    }
+    .guide-title {
+      font-size: 0.86rem; font-weight: 700; color: #7dd3fc; margin-bottom: 8px;
+      letter-spacing: 0.02em;
+    }
+    .guide-list {
+      margin: 0; padding-left: 18px; color: #cbd5e1; font-size: 0.83rem; line-height: 1.55;
+    }
+    .guide-list li { margin-bottom: 5px; }
+    .guide-list li:last-child { margin-bottom: 0; }
+    .hint-small {
+      text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 8px;
     }
     h1 { font-size: 1.25rem; margin: 0 0 6px; color: #f8fafc; }
     h2 { font-size: 1rem; margin: 0 0 10px; color: #f8fafc; }
@@ -85,7 +107,17 @@
 
   <!-- ADIM 1: GİRİŞ & KVKK ONAYI -->
   <div id="stepIntro" class="card">
-    <h2>Katılımcı Bilgileri (Anonim)</h2>
+    <h2>Katılımcı Bilgileri ve Kullanım Rehberi</h2>
+
+    <div class="guide-box">
+      <div class="guide-title">Nasıl Kullanılır? (3 Kısa Adım)</div>
+      <ol class="guide-list">
+        <li><b>Başlat ve Durdur:</b> Kırmızı <b>"Kaydı Başlat"</b> düğmesine 1 kez basın, ekrandaki cümleyi doğal sesinizle okuyun ve bitince <b>"Kaydı Durdur"</b> düğmesine tekrar basın (5.5 saniyede otomatik de durur).</li>
+        <li><b>Yanlış Okursanız:</b> Kayıt bitince otomatik sonraki cümleye geçilir. Hata yaparsanız <b>"Önceki"</b> düğmesine dönüp <b>"Dinle"</b> ile kontrol edebilir veya <b>"Tekrar Kaydet"</b> ile üzerine yeni kayıt alabilirsiniz.</li>
+        <li><b>Ortam ve Gönderim:</b> Mümkünse sakin bir ortamda mikrofonu kapatmadan konuşun. 40 cümleyi (veya en az 10 cümleyi) bitirince <b>"Kayıtları Tamamla ve Gönder"</b> düğmesine basmanız yeterlidir.</li>
+      </ol>
+    </div>
+
     <label for="speakerId">Takma Ad / Konuşmacı Kodu (Gerçek ad gerekmez)</label>
     <input id="speakerId" type="text" placeholder="Örnek: konusmaci_03 veya ali_k" />
 
@@ -136,6 +168,7 @@
       <button id="prevBtn" class="btn-sec" onclick="goStep(-1)">Önceki</button>
       <button id="nextBtn" class="btn-sec" onclick="goStep(1)">Sonraki</button>
     </div>
+    <div class="hint-small">Yanlış okuduysanız "Önceki" ile geri dönüp tekrar kaydedebilirsiniz.</div>
 
     <div id="recStatus" class="status">
       "Kaydı Başlat" düğmesine basın, cümleyi doğal sesinizle okuyun ve bitince "Durdur" düğmesine basın.
@@ -281,9 +314,11 @@ function renderPrompt() {
     : (doneCount >= MIN_GONDERIM ? `Kayıtları Tamamla ve Gönder (${doneCount} kayıt)` : `Kayıtları Tamamla ve Gönder (En az ${MIN_GONDERIM} kayıt)`);
 
   if (wavStore[idx]) {
+    if (!recording) document.getElementById("recBtn").textContent = "Tekrar Kaydet (Üzerine Yaz)";
     showStatus("recStatus", `Bu komut kaydedildi (${wavStore[idx].duration.toFixed(1)} sn). İsterseniz dinleyebilir veya tekrar kaydedebilirsiniz.`, "ok");
   } else {
-    showStatus("recStatus", `"Kaydı Başlat" düğmesine basın ve cümleyi doğal sesinizle okuyun.`, "");
+    if (!recording) document.getElementById("recBtn").textContent = "Kaydı Başlat";
+    showStatus("recStatus", `"Kaydı Başlat" düğmesine 1 kez basın, cümleyi okuyun ve bitince tekrar basıp durdurun.`, "");
   }
 }
 

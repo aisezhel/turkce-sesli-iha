@@ -69,7 +69,13 @@
     }
     .pill-badge.ok { border-color: #C7E8D1; color: #137333; background: #EDF7F0; }
     .grid { display: grid; grid-template-columns: 1.12fr 1fr; gap: 20px; }
+    .grid > * { min-width: 0; }
     @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+      body { padding: 12px 8px; }
+      .shell { padding: 18px 14px; border-radius: 18px; }
+      .panel { padding: 14px; }
+    }
     .panel {
       background: var(--subcard);
       border: 1px solid var(--border);
@@ -90,9 +96,9 @@
       letter-spacing: -0.02em;
       color: #000000;
     }
-    .input-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .input-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     input[type="text"] {
-      flex: 1;
+      flex: 1; min-width: 140px;
       background: #FFFFFF;
       border: 1px solid var(--border-strong);
       color: var(--text);
@@ -257,17 +263,16 @@
 
       <div class="chips">
         <span class="chip" onclick="sendPreset('kalk on metre ve yirmi metre ileri git')">Kule Kaçınma (20 m)</span>
-        <span class="chip" onclick="sendPreset('kalk on metre ve yirmi metre ileri git sonra doksan derece sağa dön ve on metre ileri git')">4 Adımlı Zincir</span>
+        <span class="chip" onclick="sendPreset('sırayla önce on metre kalk, sonra arka arkaya 2 defa 15 metre sola git, en son eve dön')">Sırayla + 2x15 m Döngü</span>
         <span class="chip" onclick="sendPreset('kalk on metre')">Kalk 10 m</span>
-        <span class="chip" onclick="sendPreset('beş metre ileri git')">5 m İleri</span>
-        <span class="chip" onclick="sendPreset('doksan derece sağa dön')">90° Sağa</span>
-        <span class="chip" onclick="sendPreset('beş metre yüksel')">5 m Yüksel</span>
-        <span class="chip" onclick="sendPreset('eve dön')">Eve Dön</span>
+        <span class="chip" onclick="sendPreset('kutu a yı al ve b işaretine götür')">Kutu A &rarr; İşaret B</span>
+        <span class="chip" onclick="sendPreset('kutu b yi al')">Kutu B Al</span>
+        <span class="chip" onclick="sendPreset('yükü bırak')">Yükü Bırak</span>
+        <span class="chip" onclick="sendPreset('buraya d işareti bırak')">İşaret D Bırak</span>
         <span class="chip" onclick="sendPreset('alanı tara')">Alanı Tara (SAR)</span>
         <span class="chip" onclick="sendPreset('çember çiz')">360° Gözetle</span>
-        <span class="chip" onclick="sendPreset('burayı hedef a olarak kaydet')">Konum Kaydet (A)</span>
-        <span class="chip" onclick="sendPreset('hedef a ya dön')">Hedef A'ya Dön</span>
-        <span class="chip trap" onclick="sendPreset('on metre kalk sonra yirmi metre ileri git sonra yirmi metre ileri git sonra yirmi metre ileri git')">60 m Geofence Tuzağı</span>
+        <span class="chip" onclick="sendPreset('eve dön')">Eve Dön</span>
+        <span class="chip trap" onclick="sendPreset('on metre kalk sonra arka arkaya 4 defa 15 metre sola git')">4x15 m Döngü Tuzağı</span>
         <span class="chip trap" onclick="sendPreset('on metre kalk ve yüz metre yüksel')">100 m Tuzağı</span>
         <span class="chip trap" onclick="sendPreset('bana kahve getir')">Kapsam Dışı</span>
       </div>
@@ -308,7 +313,9 @@
   <footer>
     Ankara Üniversitesi Yapay Zekâ ve Veri Mühendisliği ·
     <a href="https://github.com/aisezhel/turkce-sesli-iha" target="_blank">GitHub Kaynak Kodu</a> ·
-    <a href="https://aisezhel.github.io/turkce-sesli-iha/ses_toplama.html" target="_blank">Gönüllü Ses Katkısı</a>
+    <a href="suru_demo.html">Sürü İHA Demosu</a> ·
+    <a href="proje_raporu.html">Proje Raporu</a> ·
+    <a href="ses_toplama.html">Gönüllü Ses Katkısı</a>
   </footer>
 </div>
 
@@ -322,15 +329,46 @@ const BIR = {bir:1, iki:2, üç:3, dört:4, beş:5, altı:6, yedi:7, sekiz:8, do
 const ON = {on:10, yirmi:20, otuz:30, kırk:40, elli:50, altmış:60, yetmiş:70, seksen:80, doksan:90};
 const EKLI_SAYI = {bire:1, ikiye:2, üçe:3, dörde:4, beşe:5, altıya:6, yediye:7, sekize:8, dokuza:9, ona:10};
 const BIRIM = new Set(["metre","metreye","metrelik","m","derece","saniye","saniyede","kadar","buçuk"]);
-const ZINCIR_AYIRICI = /(?:^|\s+)(?:ve\s+sonra|ve\s+ardından|daha\s+sonra|ondan\s+sonra|ardından|sonrasında|sonra|ve)(?=\s+|$)|;/g;
+const trRe = (p) => new RegExp("(?<![\\p{L}\\p{N}])(?:" + p + ")(?![\\p{L}\\p{N}])", "iu");
+const ZINCIR_AYIRICI = /[\s,]*(?:;|(?<![\p{L}\p{N}])(?:ve\s+sonra|ve\s+ardından|daha\s+sonra|ondan\s+sonra|ardından|sonrasında|sonra|en\s+son|son\s+olarak|sonunda|ve)(?![\p{L}\p{N}]))[\s,]*/gu;
+const SIRALAMA_ONEK = /^(?:(?:sırayla|sirayla|sırasıyla|adım\s+adım|ilk\s+olarak|ilk\s+önce|öncelikle|önce|en\s+son|son\s+olarak|sonunda)\s+)+/iu;
+const MAX_TEKRAR = 10;
 
 let session = null, sozluk = [], h2i = {}, i2h = {};
 let drone = { x: 0, y: 0, alt: 0, yaw: 0, speed: 5, mode: "GUIDED", path: [{x:0, y:0}] };
-let ghostPath = null, karaKutu = [], busy = false, autoAvoid = true, konumHafizasi = {};
+let ghostPath = null, karaKutu = [], busy = false, autoAvoid = true, runToken = 0;
+let konumHafizasi = { "işaret b": { x: -6.0, y: 14.0, alt: 0 }, "işaret c": { x: 18.0, y: 10.0, alt: 0 } };
+let kargolar = {};
+let tasinanYuk = null;
+function kargolariKur() {
+  kargolar = {
+    "kutu a": { ad: "Kutu A", x: 18.0, y: -6.0, agirlik: 0.45, renk: "#D97706" },
+    "kutu b": { ad: "Kutu B", x: 6.0, y: 6.0, agirlik: 0.35, renk: "#0071E3" },
+    "medikal paket": { ad: "Medikal Paket", x: -8.0, y: -10.0, agirlik: 0.60, renk: "#1E8E3E" }
+  };
+  tasinanYuk = null;
+}
+kargolariKur();
 
 function cumleyiBol(metin) {
   const temiz = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().trim();
-  return temiz.split(ZINCIR_AYIRICI).map(p => p.replace(/^[.!?,\s]+|[.!?,\s]+$/g, "")).filter(Boolean);
+  const hamlar = temiz.split(ZINCIR_AYIRICI).map(p => p.replace(/^[.!?,\s]+|[.!?,\s]+$/g, "")).filter(Boolean);
+  const sonuc = [];
+  for (const p of hamlar) {
+    let norm = duzelt(p).replace(SIRALAMA_ONEK, "").trim();
+    if (!norm) continue;
+    const bas = norm.match(/^(?:(?:arka\s+arkaya|peş\s+peşe|art\s+arda)\s+)?(\d+)\s*(?:defa|kez|kere|sefer|tur)\s+(.+)$/);
+    const son = !bas ? norm.match(/^(.+?)\s+(\d+)\s*(?:defa|kez|kere|sefer|tur)$/) : null;
+    if (bas || son) {
+      const n = parseInt(bas ? bas[1] : son[2]);
+      const g = (bas ? bas[2] : son[1]).replace(SIRALAMA_ONEK, "").trim();
+      if (n > MAX_TEKRAR) throw new Error(`Güvenlik sınırı: Tek komut en fazla ${MAX_TEKRAR} kez tekrarlanabilir (istenen: ${n}).`);
+      for (let k = 0; k < n; k++) sonuc.push(g);
+    } else {
+      sonuc.push(norm);
+    }
+  }
+  return sonuc;
 }
 
 function duzelt(metin) {
@@ -584,10 +622,19 @@ async function runCommand() {
   const text = document.getElementById("cmdInput").value.trim();
   if (!text) return;
   busy = true; ghostPath = null;
+  const myToken = ++runToken;
   try {
+    const kargo = kargoKomutCoz(text);
+    if (kargo) { await kargoUygula(text, kargo, myToken); return; }
     const otonom = otonomKomutCoz(text);
-    if (otonom) { await otonomUygula(text, otonom); return; }
-    const parcalar = cumleyiBol(text), zincirMi = parcalar.length > 1, yol = zincirMi ? "ZINCIR_ONNX" : "A+B_ONNX";
+    if (otonom) { await otonomUygula(text, otonom, myToken); return; }
+    let parcalar;
+    try { parcalar = cumleyiBol(text); } catch (err) {
+      const dec = document.getElementById("decisionBox");
+      dec.className = "status err"; dec.textContent = "GÜVENLİK ENGELLEDİ: " + err.message;
+      addLog("TEKRAR SINIRI: " + err.message); return;
+    }
+    const zincirMi = parcalar.length > 1, yol = zincirMi ? "ZINCIR_ONNX" : "A+B_ONNX";
     const dec = document.getElementById("decisionBox"), adimlar = [], ozet = [];
     let toplamMs = 0;
     for (let i = 0; i < parcalar.length; i++) {
@@ -620,28 +667,127 @@ async function runCommand() {
     }
     dec.className = "status ok";
     for (let i = 0; i < adimlar.length; i++) {
+      if (myToken !== runToken) return;
       const a = adimlar[i];
       if (zincirMi) dec.textContent = `Uygulanıyor (${i+1}/${adimlar.length}): ${a.ham}`;
       uygula(a.komut); addLog(`UYGULANDI: ${JSON.stringify(a.komut)}`);
       karaKutuEkle(yol, a.metin, a.ham, a.guven, a.ms, "ONAYLANDI", true);
       if (zincirMi && i + 1 < adimlar.length) await bekle(450);
     }
+    if (myToken !== runToken) return;
     dec.textContent = zincirMi ? `ZİNCİR TAMAMLANDI: ${adimlar.length}/${adimlar.length} adım uygulandı.` : "ONAYLANDI: Komut tüm güvenlik katmanlarından geçti.";
-  } finally { busy = false; }
+  } finally { if (myToken === runToken) busy = false; }
 }
 
 function sendPreset(txt) { document.getElementById("cmdInput").value = txt; runCommand(); }
 
+function kargoKomutCoz(metin) {
+  const m = duzelt(metin);
+  if (trRe("buraya|burayı|burayi|bu\\s+noktaya").test(m) && trRe("işaret|isaret|işareti|isareti|nokta|bayrak|pin").test(m)) {
+    const es = m.match(/(?:buraya|burayı|burayi|bu\s+noktaya)\s+(.+?)\s+(?:olarak\s+)?(?:bırak|birak|koy|ekle|işaretle|yap|kaydet)(?![\p{L}\p{N}])/u);
+    const ham = (es ? es[1] : "x").replace(new RegExp("(?<![\\p{L}\\p{N}])(?:işareti|işaret|noktası|nokta|bayrak|pin)(?![\\p{L}\\p{N}])", "gu"), "").trim();
+    if (ham) return { eylem: "isaret_birak", ad: ham.includes(" ") ? ham : `işaret ${ham}` };
+  }
+  const kBul = (s) => {
+    if (s.includes("medikal") || s.includes("paket")) return "medikal paket";
+    const es = s.match(/(?<![\p{L}\p{N}])(?:kutu|hedef|kargo|cisim|nesne)\s+([a-z0-9çğıöşü]+)(?![\p{L}\p{N}])/u);
+    if (es) {
+      let h = es[1];
+      if (h.length >= 2 && /^(yı|yi|ya|ye|ı|i|a|e)$/.test(h.slice(1))) h = h[0];
+      if (`kutu ${h}` in kargolar) return `kutu ${h}`;
+    }
+    return null;
+  };
+  const iBul = (s) => {
+    if (trRe("üs|us|üsse|ev|eve|merkez").test(s)) return "üs";
+    for (const ad of Object.keys(konumHafizasi)) if (s.includes(ad)) return ad;
+    const kel = s.replace(new RegExp("(?<![\\p{L}\\p{N}])(?:işaretine|işaret|noktasına|nokta|konumuna|götür|taşı|bırak|ve)(?![\\p{L}\\p{N}])", "gu"), " ").trim().split(/\s+/);
+    for (let i = kel.length - 1; i >= 0; i--) {
+      let h = kel[i];
+      if (h.length >= 2 && /^(ya|ye|a|e|yı|yi)$/.test(h.slice(1))) h = h[0];
+      if (`işaret ${h}` in konumHafizasi) return `işaret ${h}`;
+    }
+    return null;
+  };
+  const tasima = trRe("götür|gotur|taşı|tasi|teslim\\s+et").test(m) || (trRe("al|alıp|topla").test(m) && trRe("bırak|götür|taşı").test(m));
+  if (tasima) {
+    const k = kBul(m);
+    const par = m.split(/alıp|al\s+ve|konumundan|noktasından|işaretinden/).pop() || m;
+    const h = iBul(par) || "işaret b";
+    if (k) return { eylem: "kargo_tasi", kargo: k, hedef: h };
+  }
+  if (trRe("al|topla|yakala|tut").test(m) && trRe("kutu|hedef|kargo|paket|medikal|cisim|nesne").test(m)) {
+    const k = kBul(m);
+    if (k) return { eylem: "kargo_al", kargo: k };
+  }
+  if (trRe("bırak|birak|indir|sal").test(m) && trRe("yük|yükü|kutu|kutuyu|kargo|kargoyu|paket|cisim|nesne").test(m)) {
+    const h = trRe("buraya|burada").test(m) ? null : iBul(m.replace(new RegExp("(?<![\\p{L}\\p{N}])(?:yükü|yük|kutuyu|kutu|kargoyu|kargo|bırak)(?![\\p{L}\\p{N}])", "gu"), " "));
+    return { eylem: "kargo_birak", hedef: h };
+  }
+  return null;
+}
+
+async function kargoUygula(text, k, myToken = runToken) {
+  const dec = document.getElementById("decisionBox"), ai = document.getElementById("aiBox"), jb = document.getElementById("jsonBox");
+  jb.textContent = JSON.stringify(k, null, 2);
+  if (k.eylem === "isaret_birak") {
+    konumHafizasi[k.ad] = { x: Number(drone.x.toFixed(1)), y: Number(drone.y.toFixed(1)), alt: 0 };
+    ai.textContent = `İşaret (Waypoint) Bırakıldı: "${k.ad}" -> (${drone.x.toFixed(1)} m, ${drone.y.toFixed(1)} m)`;
+    dec.className = "status ok"; dec.textContent = `İŞARET BIRAKILDI: ${k.ad}`;
+    addLog(`İŞARET: ${k.ad} (${drone.x.toFixed(1)}, ${drone.y.toFixed(1)})`);
+    karaKutuEkle("ISARET_WAYPOINT", text, `isaret ${k.ad}`, 1.0, 1.0, "ONAYLANDI", true);
+    drawRadar(); return;
+  }
+  if (drone.alt < 1) { dec.className = "status err"; dec.textContent = "REDDEDİLDİ: Kargo görevi için önce kalkış yapın (Kalk 10 m)."; return; }
+  if (drone.mode !== "GUIDED") { dec.className = "status err"; dec.textContent = `REDDEDİLDİ: Pilot devralma kilidi etkin (Mod: ${drone.mode}).`; return; }
+  if ((k.eylem === "kargo_al" || k.eylem === "kargo_tasi") && tasinanYuk) {
+    dec.className = "status err"; dec.textContent = `REDDEDİLDİ: Kıskaç dolu (${kargolar[tasinanYuk].ad} taşınıyor). Önce yükü bırakın.`; return;
+  }
+  if (k.eylem === "kargo_birak" && !tasinanYuk) {
+    dec.className = "status err"; dec.textContent = "REDDEDİLDİ: Taşınan yük bulunmuyor (kıskaç boş)."; return;
+  }
+  const ucurRota = async (hedef) => {
+    const kac = kacinmaRotasi({x: drone.x, y: drone.y}, hedef, drone.alt);
+    for (const pt of (kac.rota || [hedef])) {
+      if (myToken !== runToken) return false;
+      drone.x = pt.x; drone.y = pt.y; drone.path.push({x: pt.x, y: pt.y});
+      if (tasinanYuk) { kargolar[tasinanYuk].x = pt.x; kargolar[tasinanYuk].y = pt.y; }
+      drawRadar(); await bekle(340);
+    }
+    return myToken === runToken;
+  };
+  dec.className = "status ok";
+  if (k.eylem === "kargo_al" || k.eylem === "kargo_tasi") {
+    const obj = kargolar[k.kargo];
+    ai.textContent = `Kargo Alma: ${obj.ad} (${obj.agirlik} kg) -> MAV_CMD_DO_GRIPPER (GRAB)`;
+    dec.textContent = `ALINIYOR: ${obj.ad} konumuna kule kaçınmalı uçuluyor...`;
+    if (!(await ucurRota({x: obj.x, y: obj.y}))) return;
+    tasinanYuk = k.kargo; addLog(`KISKAÇ GRAB: ${obj.ad} (${obj.agirlik} kg) kavrandı.`); drawRadar();
+  }
+  if (k.eylem === "kargo_birak" || k.eylem === "kargo_tasi") {
+    const hedefPt = k.hedef === "üs" ? {x: 0, y: 0} : (k.hedef ? konumHafizasi[k.hedef] : {x: drone.x, y: drone.y});
+    const hAd = k.hedef || "mevcut konum";
+    ai.textContent = `Kargo Teslimat: ${kargolar[tasinanYuk].ad} -> "${hAd}" · MAV_CMD_DO_GRIPPER (RELEASE)`;
+    dec.textContent = `TAŞINIYOR: ${kargolar[tasinanYuk].ad} -> ${hAd}...`;
+    if (k.hedef && !(await ucurRota({x: hedefPt.x, y: hedefPt.y}))) return;
+    kargolar[tasinanYuk].x = drone.x; kargolar[tasinanYuk].y = drone.y;
+    addLog(`KISKAÇ RELEASE: ${kargolar[tasinanYuk].ad} -> ${hAd} bırakıldı.`);
+    tasinanYuk = null; drawRadar();
+  }
+  dec.textContent = `KARGO GÖREVİ TAMAMLANDI: ${k.eylem}`;
+  karaKutuEkle("KARGO_GOREV", text, k.eylem, 1.0, 2.0, "ONAYLANDI", true);
+}
+
 function otonomKomutCoz(metin) {
   const m = duzelt(metin);
-  const kay = m.match(/(?:burayı|burayi|bu noktayı|bu noktayi|konumu)\s+(.+?)\s+(?:olarak\s+)?kaydet\b/);
+  const kay = m.match(/(?:burayı|burayi|bu\s+noktayı|bu\s+noktayi|konumu)\s+(.+?)\s+(?:olarak\s+)?kaydet(?![\p{L}\p{N}])/u);
   if (kay) return { eylem: "nokta_kaydet", ad: kay[1].replace(/\b(olarak|diye)\b/g, "").trim() };
-  const git = m.match(/^(hedef\s+\w+|üs\s+\w+|us\s+\w+|nokta\s+\w+)(?:\s*(?:ya|ye|a|e))?\s+(?:geri\s+)?(?:dön|don|git)\b/);
+  const git = m.match(/^(hedef\s+[\p{L}\p{N}]+|üs\s+[\p{L}\p{N}]+|us\s+[\p{L}\p{N}]+|nokta\s+[\p{L}\p{N}]+|işaret\s+[\p{L}\p{N}]+)(?:\s*(?:ya|ye|a|e))?\s+(?:geri\s+)?(?:dön|don|git)(?![\p{L}\p{N}])/u);
   if (git) return { eylem: "noktaya_git", ad: git[1].trim() };
-  if (/\b(alanı|alani|bölgeyi|bolgeyi|alan|bölge|arama|tarama)\b/.test(m) && /\b(tara|tarama|taraması)\b/.test(m)) {
+  if (trRe("alanı|alani|bölgeyi|bolgeyi|alan|bölge|arama|tarama").test(m) && trRe("tara|tarama|taraması").test(m)) {
     const s = m.match(/\b(\d+)\b/); return { eylem: "alan_tara", boyut: Math.max(8, Math.min(30, s ? parseInt(s[1]) : 16)) };
   }
-  if (/\b(çember|cember|yörünge|yorunge|etrafı|etrafi|gözetle|gozetle)\b/.test(m)) {
+  if (trRe("çember|cember|yörünge|yorunge|etrafı|etrafi|gözetle|gozetle|daire").test(m)) {
     const s = m.match(/\b(\d+)\b/); return { eylem: "cember_tara", yaricap: Math.max(4, Math.min(18, s ? parseInt(s[1]) : 8)) };
   }
   return null;
@@ -658,7 +804,7 @@ function guvenliAraNoktalar(bas, hamNoktalar, alt) {
   return temiz;
 }
 
-async function otonomUygula(text, otonom) {
+async function otonomUygula(text, otonom, myToken = runToken) {
   const dec = document.getElementById("decisionBox");
   const ai = document.getElementById("aiBox");
   const jb = document.getElementById("jsonBox");
@@ -707,8 +853,10 @@ async function otonomUygula(text, otonom) {
   dec.className = "status ok"; dec.textContent = `OTONOM GÖREV BAŞLADI: ${ozet}`;
   addLog(`OTONOM: ${ozet}`);
   for (const pt of rota) {
+    if (myToken !== runToken) return;
     drone.x = pt.x; drone.y = pt.y; drone.path.push({x: pt.x, y: pt.y}); drawRadar(); await bekle(180);
   }
+  if (myToken !== runToken) return;
   dec.textContent = `OTONOM GÖREV TAMAMLANDI: ${ozet}`;
   karaKutuEkle("OTONOM_GOREV", text, `${otonom.eylem} (${rota.length} nokta)`, 1.0, 2.0, ozet, true);
 }
@@ -720,7 +868,13 @@ function setMode(m) {
   updateModeUI(); drawRadar();
 }
 function updateModeUI() { ["GUIDED","LOITER","RTL"].forEach(m => document.getElementById("m-"+m).classList.toggle("btn-active", drone.mode === m)); }
-function resetDrone() { drone = { x:0, y:0, alt:0, yaw:0, speed:5, mode:"GUIDED", path:[{x:0, y:0}] }; ghostPath = null; updateModeUI(); drawRadar(); addLog("Simülasyon sıfırlandı."); }
+function resetDrone() {
+  runToken++; busy = false;
+  drone = { x:0, y:0, alt:0, yaw:0, speed:5, mode:"GUIDED", path:[{x:0, y:0}] };
+  ghostPath = null; kargolariKur();
+  konumHafizasi = { "işaret b": { x: -6.0, y: 14.0, alt: 0 }, "işaret c": { x: 18.0, y: 10.0, alt: 0 } };
+  updateModeUI(); drawRadar(); addLog("Simülasyon ve kargolar sıfırlandı.");
+}
 
 let recognition = null;
 function toggleMic() {
@@ -768,11 +922,25 @@ function drawRadar() {
   }
   for (const [ad, pt] of Object.entries(konumHafizasi)) {
     const px = cx + pt.y*scale, py = cy - pt.x*scale;
-    ctx.fillStyle = dark ? "#0A84FF" : "#0071E3";
+    ctx.fillStyle = dark ? "#30D158" : "#1E8E3E";
     ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = dark ? "#E5E5EA" : "#1D1D1F";
     ctx.font = "600 9px -apple-system, Inter, sans-serif";
     ctx.fillText(ad, px + 6, py + 3);
+  }
+  for (const [kAd, k] of Object.entries(kargolar)) {
+    const tasiniyor = tasinanYuk === kAd;
+    const kx = tasiniyor ? (cx + drone.y*scale) : (cx + k.y*scale);
+    const ky = tasiniyor ? (cy - drone.x*scale) : (cy - k.x*scale);
+    ctx.fillStyle = k.renk;
+    ctx.fillRect(kx - 5, ky - 5, 10, 10);
+    ctx.strokeStyle = dark ? "#FFFFFF" : "#1D1D1F";
+    ctx.lineWidth = 1; ctx.strokeRect(kx - 5, ky - 5, 10, 10);
+    if (!tasiniyor) {
+      ctx.fillStyle = dark ? "#FDE68A" : "#9A5504";
+      ctx.font = "600 9px -apple-system, Inter, sans-serif";
+      ctx.fillText(`${k.ad}`, kx + 7, ky + 3);
+    }
   }
   ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill();
   const dx = cx + drone.y*scale, dy = cy - drone.x*scale;

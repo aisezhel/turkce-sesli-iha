@@ -5,6 +5,25 @@ from ucus import yukseklik, mevcut_mod, konum, yon_acisi
 
 UYANMA_KELIMELERI = ("komut", "asistan", "drone", "dron", "iha", "pilot")
 UYANMA_ON_EKLERI = ("hey", "ey", "alo", "lütfen", "lutfen")
+MAX_TEKRAR = 10
+
+# Virgül tek başına ayırıcı değildir (Whisper'ın "Hızı, beş yap." duraksama virgülünü bozmamak için).
+# Bağlaç öncesi/sonrası virgüller (örn. "10 metre kalk, sonra 5 metre ileri git") otomatik temizlenir.
+_AYIRICI = re.compile(
+    r"[\s,]*(?:;|\bve\s+sonra\b|\bve\s+ardından\b|\bdaha\s+sonra\b|\bondan\s+sonra\b|\bardından\b|\bsonrasında\b|\bsonra\b|\ben\s+son\b|\bson\s+olarak\b|\bsonunda\b|\bve\b)[\s,]*"
+)
+
+_SIRALAMA_ONEK = re.compile(
+    r"^(?:(?:sırayla|sirayla|sırasıyla|sirasiyla|adım\s+adım|adim\s+adim|ilk\s+olarak|ilk\s+önce|ilk\s+once|öncelikle|oncelikle|önce|once|en\s+son|son\s+olarak|sonunda|başlangıçta|baslangicta)\s+)+",
+    re.IGNORECASE,
+)
+
+_TEKRAR_BAS = re.compile(
+    r"^(?:(?:arka\s+arkaya|peş\s+peşe|pes\s+pese|art\s+arda|üst\s+üste|ust\s+uste)\s+)?(\d+)\s*(?:defa|kez|kere|sefer|tur)\s+(.+)$"
+)
+_TEKRAR_SON = re.compile(
+    r"^(.+?)\s+(?:(?:arka\s+arkaya|peş\s+peşe|pes\s+pese|art\s+arda)\s+)?(\d+)\s*(?:defa|kez|kere|sefer|tur)$"
+)
 
 
 def uyanma_kelimesi_coz(metin, kelimeler=UYANMA_KELIMELERI):
@@ -22,48 +41,113 @@ def uyanma_kelimesi_coz(metin, kelimeler=UYANMA_KELIMELERI):
         return True, " ".join(parcalar[2:]).strip()
     return False, ""
 
-_AYIRICI = re.compile(
-    r"\s*(?:;|\bve\s+sonra\b|\bve\s+ardından\b|\bdaha\s+sonra\b|\bondan\s+sonra\b|\bardından\b|\bsonrasında\b|\bsonra\b|\bve\b)\s*"
-)
+
+def tekrar_coz(parca):
+    """
+    Tek bir alt komuttaki sıralama öneklerini ('sırayla', 'önce', 'en son') temizler ve
+    tekrar/döngü ifadelerini ('arka arkaya 2 defa 15 metre sola git', '3 kez 90 derece sağa dön')
+    (tekrar_sayisi, temiz_komut, hata_mesaji) biçiminde çözer.
+    Tekrar içermeyen düz komutlarda orijinal Türkçe yazım korunur.
+    """
+    ham = parca.replace("İ", "i").replace("I", "ı").lower().strip(" ,.!?")
+    ham = _SIRALAMA_ONEK.sub("", ham).strip(" ,.!?")
+    if not ham:
+        return 0, "", None
+
+    # Tekrar sayısını yakalamak için sayı normalizasyonu uygula
+    norm = duzelt(ham)
+    norm = _SIRALAMA_ONEK.sub("", norm).strip(" ,.!?")
+
+    es_bas = _TEKRAR_BAS.match(norm)
+    es_son = _TEKRAR_SON.match(norm) if not es_bas else None
+    if not es_bas and not es_son:
+        return 1, ham, None
+
+    if es_bas:
+        sayi, govde = int(es_bas.group(1)), es_bas.group(2).strip()
+    else:
+        govde, sayi = es_son.group(1).strip(), int(es_son.group(2))
+
+    govde = _SIRALAMA_ONEK.sub("", govde).strip(" ,.!?")
+    if sayi < 1:
+        return 0, govde, f"Geçersiz tekrar sayısı ({sayi})"
+    if sayi > MAX_TEKRAR:
+        return 0, govde, f"Güvenlik sınırı: Tek komut en fazla {MAX_TEKRAR} kez tekrarlanabilir (istenen: {sayi})"
+    return sayi, govde, None
 
 
 def cumleyi_bol(metin):
-    """Türkçe zincirleme cümleyi sıralı alt komutlara böler."""
+    """
+    Türkçe zincirleme cümleyi sıralı alt komutlara böler; giriş/bitiş sıralama kalıplarını
+    ('sırayla', 'önce', 'en son') temizler ve tekrar ifadelerini ('2 defa ...') açık adımlara genişletir.
+    """
     temiz = metin.replace("İ", "i").replace("I", "ı").lower().strip()
-    parcalar = [p.strip(" .!?") for p in _AYIRICI.split(temiz)]
-    return [p for p in parcalar if p]
+    ham_parcalar = [p.strip(" ,.!?") for p in _AYIRICI.split(temiz)]
+    sonuc = []
+    for p in ham_parcalar:
+        if not p:
+            continue
+        tekrar, govde, hata = tekrar_coz(p)
+        if hata or tekrar == 0:
+            sonuc.append(p)
+        else:
+            for _ in range(tekrar):
+                sonuc.append(govde)
+    return sonuc
 
 
 def zincir_coz(metin, guven_esigi=0.85):
     """
-    Cümledeki 1 veya daha fazla komutu Model B1 (ONNX 8-bit) ile çözer.
+    Cümledeki 1 veya daha fazla komutu (sıralama önekleri ve tekrar/döngü açılımları dâhil)
+    Model B1 (ONNX 8-bit) ile çözer.
     Döner: (adimlar, hata_sebebi)
-      adimlar: [{"metin", "ham", "guven", "ms", "komut", "eksik"}, ...]
     """
-    parcalar = cumleyi_bol(metin)
-    if not parcalar:
+    temiz = metin.replace("İ", "i").replace("I", "ı").lower().strip()
+    ham_parcalar = [p.strip(" ,.!?") for p in _AYIRICI.split(temiz) if p.strip(" ,.!?")]
+    if not ham_parcalar:
+        return [], "Boş komut"
+
+    acik_parcalar = []
+    for p in ham_parcalar:
+        tekrar, govde, hata = tekrar_coz(p)
+        if hata:
+            return [], hata
+        if not govde:
+            continue
+        for idx in range(1, tekrar + 1):
+            etiket = f"{govde} [{idx}/{tekrar}]" if tekrar > 1 else govde
+            acik_parcalar.append((govde, etiket))
+
+    if not acik_parcalar:
         return [], "Boş komut"
 
     adimlar = []
-    for i, parca in enumerate(parcalar, 1):
-        ham, guven, ms = tahmin_guvenli(parca)
-        komut, eksik = ayristir(ham)
+    onbellek = {}
+    for i, (govde, etiket) in enumerate(acik_parcalar, 1):
+        if govde in onbellek:
+            ham, guven, ms = onbellek[govde]
+            komut, eksik = ayristir(ham)
+        else:
+            ham, guven, ms = tahmin_guvenli(govde)
+            onbellek[govde] = (ham, guven, ms)
+            komut, eksik = ayristir(ham)
+
         kayit = {
             "no": i,
-            "metin": parca,
+            "metin": etiket,
             "ham": ham,
             "guven": guven,
             "ms": ms,
-            "komut": komut,
+            "komut": dict(komut) if komut is not None else None,
             "eksik": eksik,
         }
         adimlar.append(kayit)
         if guven < guven_esigi:
-            return adimlar, f"Adım {i} düşük güven ('{parca}' -> '{ham}', %{guven*100:.1f})"
+            return adimlar, f"Adım {i} düşük güven ('{govde}' -> '{ham}', %{guven*100:.1f})"
         if komut is None:
-            return adimlar, f"Adım {i} kapsam dışı/reddedildi ('{parca}' -> '{ham}')"
-        if len(parcalar) > 1 and eksik:
-            return adimlar, f"Adım {i} eksik sayısal parametre ('{parca}' -> {eksik} belirtilmeli)"
+            return adimlar, f"Adım {i} kapsam dışı/reddedildi ('{govde}' -> '{ham}')"
+        if len(acik_parcalar) > 1 and eksik:
+            return adimlar, f"Adım {i} eksik sayısal parametre ('{govde}' -> {eksik} belirtilmeli)"
 
     return adimlar, None
 
@@ -82,7 +166,7 @@ def on_ucus_dogrula(
 ):
     """
     Ön-Uçuş Durum Simülasyonu (Atomic Pre-Flight Check):
-    Drone yerinden kıpırdamadan tüm zincirin irtifa, yön, batarya, GPS,
+    Drone yerinden kıpırdamadan tüm zincirin (tekrarlı döngüler dâhil) irtifa, yön, batarya, GPS,
     gerçek İHA kilidi ve 50 m Geofence sınırlarını adım adım simüle eder.
     """
     sim_h = baslangic_h
@@ -160,13 +244,15 @@ def zincir_calistir(b, adimlar, yazdir=True):
 
 if __name__ == "__main__":
     testler = [
-        ("kalk on metre ve beş metre ileri git sonra doksan derece sağa dön ve eve dön", True),
-        ("on metre kalk sonra yirmi metre ileri git sonra yirmi metre ileri git sonra yirmi metre ileri git", False),
+        ("sırayla önce on metre kalk, sonra arka arkaya 2 defa 15 metre sola git, en son eve dön", True),
+        ("on metre kalk sonra arka arkaya 4 defa 15 metre sola git", False),
+        ("on metre kalk sonra 3 kez doksan derece sağa dön ve eve dön", True),
         ("on metre kalk ve yüz metre yüksel", False),
         ("on metre kalk ve bana kahve getir", False),
         ("on metre kalk sonra yere in ve beş metre ileri git", False),
+        ("on metre kalk sonra 25 defa beş metre ileri git", False),
     ]
-    print("=== ZİNCİRLEME KOMUT & ÖN-UÇUŞ SİMÜLASYON TESTİ (ÇEVRİMDIŞI) ===\n")
+    print("=== ZİNCİRLEME, SIRALAMA VE TEKRAR/DÖNGÜ ÖN-UÇUŞ TESTİ (v5.1) ===\n")
     gecen = 0
     for cumle, beklenen in testler:
         adimlar, hata = zincir_coz(cumle)

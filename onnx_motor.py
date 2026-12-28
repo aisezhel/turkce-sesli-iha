@@ -171,18 +171,26 @@ def tahmin_guvenli(cumle):
     return ham, guven, ms
 
 
+def ses_tahmin_c_dizi(ses):
+    """Bellekteki 16 kHz float32 ses dizisinden doğrudan Model C ONNX INT8 tahmini (sıfır disk I/O)."""
+    t0 = time.perf_counter()
+    x = whisper_mel_numpy(np.asarray(ses, dtype=np.float32))
+    logits = _oturum_c.run(None, {"input_features": x})[0][0]
+    olasilik = _softmax(logits)
+    idx = int(np.argmax(olasilik))
+    ms = (time.perf_counter() - t0) * 1000
+    return SINIFLAR_C[idx], float(olasilik[idx]), ms
+
+
 def ses_tahmin_c(dosya):
     """Model C v2 (9.67 MB ONNX INT8) ile doğrudan .wav'dan (sinif, guven, sure_ms) döner."""
     t0 = time.perf_counter()
     with wave.open(dosya, "rb") as w:
         ham = w.readframes(w.getnframes())
     ses = np.frombuffer(ham, dtype=np.int16).astype(np.float32) / 32768.0
-    x = whisper_mel_numpy(ses)
-    logits = _oturum_c.run(None, {"input_features": x})[0][0]
-    olasilik = _softmax(logits)
-    idx = int(np.argmax(olasilik))
+    sinif, guven, _ = ses_tahmin_c_dizi(ses)
     ms = (time.perf_counter() - t0) * 1000
-    return SINIFLAR_C[idx], float(olasilik[idx]), ms
+    return sinif, guven, ms
 
 
 def ayristir(cikti):

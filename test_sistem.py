@@ -7,7 +7,7 @@ import numpy as np
 
 from onnx_motor import duzelt, tahmin_guvenli, ayristir, whisper_mel_numpy
 from komut import dogrula, hedef_xy_hesapla
-from planlayici import cumleyi_bol, zincir_coz, on_ucus_dogrula, uyanma_kelimesi_coz
+from planlayici import cumleyi_bol, tekrar_coz, zincir_coz, on_ucus_dogrula, uyanma_kelimesi_coz
 from sesli_yanit import komutu_okunusa_cevir, plani_okunusa_cevir
 from kara_kutu_ozet import kayitlari_oku, html_rapor_olustur
 from gurultu_filtre import pervane_gurultusu_ekle, pervane_filtrele, uyarlamali_filtrele
@@ -25,6 +25,8 @@ from stres_testi import ariza_matrisi_dogrula
 from ses_kimlik import ses_izi_cikar, kosinus_benzerlik, pilot_profil_olustur, pilot_dogrula_ses
 from enerji_butce import gerekli_donus_pili, dinamik_enerji_kontrol
 from suru_kontrol import suru_komut_ayristir, formasyon_hedefleri, suru_carpisma_denetle, suru_guvenli_rotalar
+from kargo_gorev import kargo_komut_coz, kargo_gorev_planla, kargo_durum_guncelle, VARSAYILAN_KARGOLAR
+from acil_kesici import AcilSesKesici
 
 
 class TestTurkceNormalizer(unittest.TestCase):
@@ -486,6 +488,102 @@ class TestSuruIhaKontrol(unittest.TestCase):
         self.assertTrue(guvenli)
         self.assertGreaterEqual(min_d, 3.5)
         self.assertIn("KACINMA", rotalar["alfa"]["bilgi"])
+
+
+class TestSiralamaVeDonguPlanlayici(unittest.TestCase):
+    def test_siralama_ve_tekrar_acilimi_guvenli(self):
+        # Sola 2 x 15 m = 30 m (kule dışı temiz koridor) -> ON-UCUS OK
+        adimlar, hata = zincir_coz(
+            "sırayla önce on metre kalk, sonra arka arkaya 2 defa 15 metre sola git, en son eve dön"
+        )
+        self.assertIsNone(hata)
+        self.assertEqual([a["ham"] for a in adimlar], ["kalk 10", "git sol 15", "git sol 15", "eve_don"])
+        ok, _, _ = on_ucus_dogrula(adimlar, baslangic_h=0.0, mod="STABILIZE")
+        self.assertTrue(ok)
+
+    def test_tekrar_geofence_kule_ve_max_tekrar_kilidi(self):
+        # 4 x 15 m sola = 60 m -> 50 m Geofence ihlali 5. adımda kalkmadan yakalanır
+        adimlar, hata = zincir_coz("on metre kalk sonra arka arkaya 4 defa 15 metre sola git")
+        self.assertIsNone(hata)
+        ok, hata_no, sebep = on_ucus_dogrula(adimlar, baslangic_h=0.0, mod="STABILIZE")
+        self.assertFalse(ok)
+        self.assertEqual(hata_no, 5)
+        self.assertIn("Coğrafi sınır", sebep)
+
+        # İleri 15 m -> (15, 0) tam Kuzey Kulesi emniyet çemberi içinde (11 + 4.5 = 15.5 m) -> Adım 2'de RED
+        adimlar_kule, hata_k = zincir_coz("on metre kalk sonra 15 metre ileri git")
+        self.assertIsNone(hata_k)
+        ok_k, hno_k, sebep_k = on_ucus_dogrula(adimlar_kule, baslangic_h=0.0, mod="STABILIZE")
+        self.assertFalse(ok_k)
+        self.assertEqual(hno_k, 2)
+        self.assertIn("yasaklı bölge", sebep_k.lower())
+
+        # 25 defa -> MAX_TEKRAR (10) güvenlik reddi
+        _, tekrar_hata = zincir_coz("on metre kalk sonra 25 defa 5 metre sola git")
+        self.assertIsNotNone(tekrar_hata)
+        self.assertIn("Güvenlik sınırı", tekrar_hata)
+
+
+class TestIsaretVeKargoPickAndPlace(unittest.TestCase):
+    ENGEL = [
+        {"ad": "Kuzey Kulesi", "x": 11.0, "y": 0.0, "yaricap": 3.0, "max_irtifa": 25.0},
+        {"ad": "Doğu Yasaklı Bölge", "x": 0.0, "y": 12.0, "yaricap": 3.0, "max_irtifa": 25.0},
+    ]
+
+    def test_isaret_ve_kargo_komut_ayristirma(self):
+        import copy
+        d = copy.deepcopy(VARSAYILAN_KARGOLAR)
+        self.assertEqual(kargo_komut_coz("buraya d işareti bırak", durum=d, hafiza_dosya=None), {"eylem": "isaret_birak", "ad": "işaret d"})
+        self.assertEqual(kargo_komut_coz("kutu a'yı al ve b işaretine götür", durum=d, hafiza_dosya=None), {"eylem": "kargo_tasi", "kargo": "kutu a", "hedef": "işaret b"})
+        self.assertEqual(kargo_komut_coz("hedef a'yı a konumundan b konumuna götür", durum=d, hafiza_dosya=None), {"eylem": "kargo_tasi", "kargo": "kutu a", "hedef": "işaret b"})
+        self.assertEqual(kargo_komut_coz("medikal paketi al", durum=d, hafiza_dosya=None), {"eylem": "kargo_al", "kargo": "medikal paket"})
+        self.assertEqual(kargo_komut_coz("yükü bırak", durum=d, hafiza_dosya=None), {"eylem": "kargo_birak", "hedef": None})
+
+    def test_kargo_kacinma_kiskac_kilidi_ve_yuklu_enerji(self):
+        import copy
+        d = copy.deepcopy(VARSAYILAN_KARGOLAR)
+        # 1) Dolu batarya ile Kutu A -> İşaret B planı geçer
+        ok, plan, _ = kargo_gorev_planla(
+            {"eylem": "kargo_tasi", "kargo": "kutu a", "hedef": "işaret b"},
+            (0.0, 0.0), 10.0, batarya_yuzde=85, engeller=self.ENGEL, durum=d, hafiza_dosya=None,
+        )
+        self.assertTrue(ok)
+        self.assertGreaterEqual(len(plan["rota_al"]), 1)
+        self.assertGreaterEqual(len(plan["rota_birak"]), 1)
+
+        # 2) Kıskaç boşken bırakma -> RED
+        ok_bos, _, sebep_bos = kargo_gorev_planla(
+            {"eylem": "kargo_birak", "hedef": None}, (0.0, 0.0), 10.0, engeller=self.ENGEL, durum=d, hafiza_dosya=None,
+        )
+        self.assertFalse(ok_bos)
+        self.assertIn("kıskaç boş", sebep_bos.lower())
+
+        # 3) Düşük pil (%28) + yüklü taşıma -> Enerji bütçesi RED
+        ok_pil, _, sebep_pil = kargo_gorev_planla(
+            {"eylem": "kargo_tasi", "kargo": "kutu a", "hedef": "işaret b"},
+            (0.0, 0.0), 10.0, batarya_yuzde=28, engeller=self.ENGEL, durum=d, hafiza_dosya=None,
+        )
+        self.assertFalse(ok_pil)
+        self.assertIn("enerji bütçesi", sebep_pil.lower())
+
+        # 4) Kıskaç doluyken 2. kargo alma -> RED
+        kargo_durum_guncelle(d, "al", kargo_ad="kutu a", dosya=None)
+        ok_dolu, _, sebep_dolu = kargo_gorev_planla(
+            {"eylem": "kargo_al", "kargo": "kutu b"}, (0.0, 0.0), 10.0, batarya_yuzde=85, engeller=self.ENGEL, durum=d, hafiza_dosya=None,
+        )
+        self.assertFalse(ok_dolu)
+        self.assertIn("kıskaç dolu", sebep_dolu.lower())
+
+
+class TestHavadaAcilSesKesme(unittest.TestCase):
+    def test_barge_in_tetikleme_ve_sinif_korumasi(self):
+        kesici = AcilSesKesici(aktif=False)
+        self.assertFalse(kesici.kesme_olayi.is_set())
+        self.assertFalse(kesici.simule_tetikle("ileri_git"))
+        self.assertFalse(kesici.kesme_olayi.is_set())
+        self.assertTrue(kesici.simule_tetikle("eve_don", guven=0.97))
+        self.assertTrue(kesici.kesme_olayi.is_set())
+        self.assertEqual(kesici.tetiklenen_komut, "eve_don")
 
 
 if __name__ == "__main__":

@@ -389,7 +389,7 @@ function applyTheme(t) {{
   document.documentElement.setAttribute("data-theme", t);
   const b = document.getElementById("themeBtn");
   if (b) b.textContent = t === "dark" ? "Açık Tema" : "Koyu Tema";
-  draw3D();
+  setSpeed(playSpeed);
 }}
 function toggleTheme() {{
   const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";

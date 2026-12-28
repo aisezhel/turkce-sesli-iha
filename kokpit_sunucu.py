@@ -9,7 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pymavlink import mavutil
 
-from ucus import ayar_yukle, baglan
+from ucus import ayar_yukle, baglan, kiskac_komutu
 from komut import dogrula, hedef_xy_hesapla, MAX_YARICAP, ENGEL_PAYI, YASAKLI_BOLGELER
 from engel import kacinma_rotasi_hesapla
 from otonom_gorev import (
@@ -19,6 +19,15 @@ from otonom_gorev import (
     hafiza_yukle,
     hafiza_kaydet_nokta,
     hafizadan_rota_hesapla,
+)
+from kargo_gorev import (
+    kargo_komut_coz,
+    kargo_gorev_planla,
+    kargo_durumu_yukle,
+    kargo_durum_guncelle,
+    kargo_sifirla,
+    tum_isaretleri_getir,
+    ALCALMA_IRTIFASI,
 )
 from planlayici import zincir_coz, on_ucus_dogrula
 from sesli_ucus import kara_kutu_yaz, LOG_DOSYASI
@@ -40,7 +49,10 @@ class CanliIhaKopru:
 
         self.b = baglan(adres=self.adres, baud=self.baud)
         if self.pil_sinirsiz:
-            self.b.mav.param_set_send(self.b.target_system, self.b.target_component, b"BATT_MONITOR", 0.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+            # Reboot gerektirmeyen SITL uzun sunum pil ayarı (BATT_MONITOR=0 yerine kapasite artırma + failsafe kapatma)
+            self.b.mav.param_set_send(self.b.target_system, self.b.target_component, b"BATT_CAPACITY", 999999.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+            self.b.mav.param_set_send(self.b.target_system, self.b.target_component, b"BATT_FS_LOW_ACT", 0.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+            self.b.mav.param_set_send(self.b.target_system, self.b.target_component, b"BATT_FS_CRT_ACT", 0.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
         self.kilit = threading.Lock()
         self.ucus_kilidi = threading.Lock()
         self.durum = {
@@ -101,7 +113,10 @@ class CanliIhaKopru:
             veri["hayalet_iz"] = list(self.durum["hayalet_iz"])
             veri["kayitlar"] = list(self.durum["kayitlar"][-25:])
             veri["engeller"] = self.engeller
-            veri["hafiza"] = hafiza_yukle()
+            veri["hafiza"] = tum_isaretleri_getir()
+            kd = kargo_durumu_yukle()
+            veri["kargolar"] = kd.get("kargolar", {})
+            veri["tasinan_yuk"] = kd.get("tasinan_yuk")
             veri["otomatik_kacinma"] = self.otomatik_kacinma
             veri["tts_aktif"] = self.tts_aktif
             veri["gercek_iha"] = self.gercek_iha
@@ -150,11 +165,15 @@ class CanliIhaKopru:
             else:
                 self.b.set_mode("GUIDED")
                 self._bekle_kosul(lambda s: s["mod"] == "GUIDED", sure=6.0, guided_sart=False)
+                armed_ok = False
                 t1 = time.time()
-                while time.time() - t1 < 10.0:
+                while time.time() - t1 < 15.0:
                     self.b.arducopter_arm()
                     if self._bekle_kosul(lambda s: s["armed"], sure=0.8, guided_sart=False):
+                        armed_ok = True
                         break
+                if not armed_ok:
+                    return False, "Motor arm edilemedi (EKF/GPS hazırlığı sürüyor olabilir, birkaç saniye sonra tekrar deneyin)."
             self.b.mav.command_long_send(
                 self.b.target_system, self.b.target_component,
                 mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, 0, 0, 0, 0, 0, 0, 0, irtifa)
@@ -253,6 +272,10 @@ class CanliIhaKopru:
             return {"ok": False, "mesaj": "Önceki uçuş görevi hâlâ sürüyor."}
 
         try:
+            kargo_k = kargo_komut_coz(metin)
+            if kargo_k is not None:
+                return self._kargo_gorev_baslat(metin, kargo_k)
+
             otonom = otonom_komut_coz(metin)
             if otonom is not None:
                 return self._otonom_gorev_baslat(metin, otonom)
@@ -440,6 +463,129 @@ class CanliIhaKopru:
         threading.Thread(target=_otonom_ucur, daemon=True).start()
         return {"ok": True, "mesaj": f"{ozet} başlatıldı."}
 
+    def _kargo_gorev_baslat(self, metin, kargo_komut):
+        t0 = time.perf_counter()
+        with self.kilit:
+            d = dict(self.durum)
+            self.durum["hayalet_iz"] = []
+            self.durum["plan_iz"] = []
+
+        durum_k = kargo_durumu_yukle()
+        if kargo_komut["eylem"] == "isaret_birak":
+            anahtar, kayit = hafiza_kaydet_nokta(kargo_komut["ad"], d["x"], d["y"], d["alt"])
+            ms = (time.perf_counter() - t0) * 1000.0
+            msg = f"İşaret bırakıldı: '{anahtar}' ({kayit['x']} m, {kayit['y']} m)."
+            with self.kilit:
+                self.durum["son_durum"] = msg
+            self._kayit_ekle("ISARET_WAYPOINT", metin, f"isaret {anahtar}", 1.0, ms, "ONAYLANDI", True)
+            threading.Thread(target=konus, args=(f"Konuma {anahtar} işareti bırakıldı.", self.tts_aktif, 160, 0.05), daemon=True).start()
+            self.ucus_kilidi.release()
+            return {"ok": True, "mesaj": msg}
+
+        if d["alt"] < 1.0 or d["mod"] != "GUIDED":
+            msg = "Kargo görevi için önce kalkış yapın." if d["alt"] < 1.0 else f"Pilot devralma kilidi etkin (Mod: {d['mod']})."
+            self._kayit_ekle("KARGO_GOREV", metin, kargo_komut["eylem"], 1.0, 1.0, msg, False)
+            self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": msg}
+
+        bat_k = None if self.pil_sinirsiz else d["bat_yuzde"]
+        ok, plan, ozet = kargo_gorev_planla(
+            kargo_komut, (d["x"], d["y"]), d["alt"], batarya_yuzde=bat_k,
+            engeller=self.engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI, durum=durum_k,
+        )
+        ms = (time.perf_counter() - t0) * 1000.0
+        if not ok:
+            with self.kilit:
+                self.durum["son_durum"] = ozet
+            self._kayit_ekle("KARGO_GOREV", metin, kargo_komut["eylem"], 1.0, ms, ozet, False)
+            threading.Thread(target=konus, args=(f"Kargo görevi reddedildi. {ozet}", self.tts_aktif, 160, 0.05), daemon=True).start()
+            self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": ozet}
+
+        plan_noktalar = [{"x": d["x"], "y": d["y"]}]
+        for p in plan.get("rota_al", []):
+            plan_noktalar.append({"x": p[0], "y": p[1]})
+        for p in plan.get("rota_birak", []):
+            plan_noktalar.append({"x": p[0], "y": p[1]})
+        with self.kilit:
+            self.durum["plan_iz"] = plan_noktalar
+            self.durum["son_durum"] = f"Kargo görevi başlatıldı: {ozet}"
+
+        def _kargo_ucur():
+            try:
+                with self.kilit:
+                    self.durum["mesgul"] = True
+                konus(f"Kargo görevi başlıyor. {ozet}", aktif=self.tts_aktif, yanki_bekle=0.05)
+                tamam = True
+                hedef_h = abs(float(d["alt"]))
+                if plan["eylem"] in ("kargo_al", "kargo_tasi"):
+                    for wx, wy in plan["rota_al"]:
+                        self.b.mav.set_position_target_local_ned_send(
+                            0, self.b.target_system, self.b.target_component,
+                            mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                            float(wx), float(wy), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                        if not self._bekle_kosul(lambda s, gx=wx, gy=wy: math.hypot(s["x"] - gx, s["y"] - gy) <= 1.1, sure=25.0):
+                            tamam = False
+                            break
+                    if tamam:
+                        kx, ky = plan["kargo_bilgi"]["x"], plan["kargo_bilgi"]["y"]
+                        with self.kilit:
+                            self.durum["son_durum"] = f"Kıskaç: {plan['kargo_bilgi']['ad']} alınıyor (MAV_CMD_DO_GRIPPER GRAB)..."
+                        self.b.mav.set_position_target_local_ned_send(
+                            0, self.b.target_system, self.b.target_component,
+                            mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                            float(kx), float(ky), -ALCALMA_IRTIFASI, 0, 0, 0, 0, 0, 0, 0, 0)
+                        self._bekle_kosul(lambda s: abs(s["alt"] - ALCALMA_IRTIFASI) <= 0.6, sure=15.0)
+                        kiskac_komutu(self.b, tut=True)
+                        time.sleep(0.6)
+                        kargo_durum_guncelle(durum_k, "al", kargo_ad=plan["kargo"])
+                        self.b.mav.set_position_target_local_ned_send(
+                            0, self.b.target_system, self.b.target_component,
+                            mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                            float(kx), float(ky), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                        self._bekle_kosul(lambda s: abs(s["alt"] - hedef_h) <= 0.6, sure=15.0)
+
+                if tamam and plan["eylem"] in ("kargo_birak", "kargo_tasi"):
+                    for wx, wy in plan["rota_birak"]:
+                        self.b.mav.set_position_target_local_ned_send(
+                            0, self.b.target_system, self.b.target_component,
+                            mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                            float(wx), float(wy), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                        if not self._bekle_kosul(lambda s, gx=wx, gy=wy: math.hypot(s["x"] - gx, s["y"] - gy) <= 1.1, sure=25.0):
+                            tamam = False
+                            break
+                    if tamam:
+                        hx, hy = plan["hedef_xy"]
+                        with self.kilit:
+                            self.durum["son_durum"] = f"Kıskaç: '{plan['hedef_ad']}' noktasına bırakılıyor (RELEASE)..."
+                        self.b.mav.set_position_target_local_ned_send(
+                            0, self.b.target_system, self.b.target_component,
+                            mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                            float(hx), float(hy), -ALCALMA_IRTIFASI, 0, 0, 0, 0, 0, 0, 0, 0)
+                        self._bekle_kosul(lambda s: abs(s["alt"] - ALCALMA_IRTIFASI) <= 0.6, sure=15.0)
+                        kiskac_komutu(self.b, tut=False)
+                        time.sleep(0.6)
+                        kargo_durum_guncelle(durum_k, "birak", yeni_xy=(hx, hy))
+                        self.b.mav.set_position_target_local_ned_send(
+                            0, self.b.target_system, self.b.target_component,
+                            mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                            float(hx), float(hy), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                        self._bekle_kosul(lambda s: abs(s["alt"] - hedef_h) <= 0.6, sure=15.0)
+
+                self._kayit_ekle("KARGO_GOREV", metin, plan["eylem"], 1.0, ms, ozet if tamam else "YARIDA_KESILDI", tamam)
+                if tamam:
+                    with self.kilit:
+                        self.durum["son_durum"] = f"Kargo görevi tamamlandı: {ozet}"
+                        self.durum["plan_iz"] = []
+                    konus("Kargo görevi tamamlandı.", aktif=self.tts_aktif, yanki_bekle=0.05)
+            finally:
+                with self.kilit:
+                    self.durum["mesgul"] = False
+                self.ucus_kilidi.release()
+
+        threading.Thread(target=_kargo_ucur, daemon=True).start()
+        return {"ok": True, "mesaj": f"{ozet} başlatıldı."}
+
     def _kayit_ekle(self, yol, metin, ham, guven, ms, guvenlik, uygulandi):
         kara_kutu_yaz(yol, metin, ham, guven, ms, "KOKPIT_ONAY", guvenlik, uygulandi)
         with self.kilit:
@@ -566,6 +712,7 @@ KOKPIT_HTML = """<!DOCTYPE html>
     <div class="metric"><div class="k">Yön (Yaw)</div><div class="v" id="mYaw">0°</div></div>
     <div class="metric"><div class="k">Batarya</div><div class="v" id="mBat">-</div></div>
     <div class="metric"><div class="k">GPS Kilidi</div><div class="v" id="mGps">-</div></div>
+    <div class="metric"><div class="k">Kıskaç / Yük</div><div class="v" id="mYuk">Boş</div></div>
   </div>
 
   <div class="grid">
@@ -599,6 +746,11 @@ KOKPIT_HTML = """<!DOCTYPE html>
         <span class="chip" onclick="hizli('çember çiz')">360° Gözetle</span>
         <span class="chip" onclick="hizli('burayı hedef a olarak kaydet')">Konum Kaydet (A)</span>
         <span class="chip" onclick="hizli('hedef a ya dön')">Hedef A'ya Dön</span>
+        <span class="chip" onclick="hizli('arka arkaya 2 defa 15 metre sola git')">2x15 m Tekrar</span>
+        <span class="chip" onclick="hizli('kutu a yı al ve b işaretine götür')">Kutu A &rarr; İşaret B</span>
+        <span class="chip" onclick="hizli('kutu b yi al')">Kutu B Al</span>
+        <span class="chip" onclick="hizli('yükü bırak')">Yükü Bırak</span>
+        <span class="chip" onclick="hizli('buraya d işareti bırak')">İşaret D Bırak</span>
       </div>
 
       <div class="divider">Pilot Devralma</div>
@@ -629,6 +781,7 @@ KOKPIT_HTML = """<!DOCTYPE html>
         <span class="ptitle">Canlı Radar · 50 m Geofence</span>
         <div style="display:flex;gap:8px;align-items:center;">
           <span class="sub" id="busyTag" style="margin:0;">Hazır</span>
+          <button class="btn-sm" onclick="kargoSifirla()">Kargoları Sıfırla</button>
           <button class="btn-sm" onclick="iziTemizle()">İzi Temizle</button>
         </div>
       </div>
@@ -653,6 +806,9 @@ function ciz(d) {
   document.getElementById("mYaw").textContent = Math.round(d.yaw) + "°";
   document.getElementById("mBat").textContent = d.bat_yuzde !== null ? `%${d.bat_yuzde} (${d.bat_volt}V)` : "-";
   document.getElementById("mGps").textContent = `Fix ${d.gps_fix} · ${d.gps_uydu} uydu`;
+  const yukEl = document.getElementById("mYuk");
+  if (yukEl) yukEl.textContent = d.tasinan_yuk && d.kargolar && d.kargolar[d.tasinan_yuk]
+    ? `${d.kargolar[d.tasinan_yuk].ad} (${d.kargolar[d.tasinan_yuk].agirlik_kg} kg)` : "Boş";
 
   const arm = document.getElementById("armState");
   arm.textContent = d.armed ? "ARMED" : "DISARMED";
@@ -707,11 +863,28 @@ function ciz(d) {
   if (d.hafiza) {
     for (const [ad, pt] of Object.entries(d.hafiza)) {
       const px = cx + pt.y*scale, py = cy - pt.x*scale;
-      ctx.fillStyle = dark ? "#0A84FF" : "#0071E3";
+      ctx.fillStyle = dark ? "#30D158" : "#1E8E3E";
       ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI*2); ctx.fill();
       ctx.fillStyle = dark ? "#E5E5EA" : "#1D1D1F";
       ctx.font = "600 9px -apple-system, Inter, sans-serif";
       ctx.fillText(ad, px + 6, py + 3);
+    }
+  }
+  if (d.kargolar) {
+    for (const [kAd, k] of Object.entries(d.kargolar)) {
+      const tasiniyor = d.tasinan_yuk === kAd;
+      const kx = tasiniyor ? (cx + d.y*scale) : (cx + k.y*scale);
+      const ky = tasiniyor ? (cy - d.x*scale) : (cy - k.x*scale);
+      ctx.fillStyle = k.renk || "#D97706";
+      ctx.fillRect(kx - 5, ky - 5, 10, 10);
+      ctx.strokeStyle = dark ? "#FFFFFF" : "#1D1D1F";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(kx - 5, ky - 5, 10, 10);
+      if (!tasiniyor) {
+        ctx.fillStyle = dark ? "#FDE68A" : "#9A5504";
+        ctx.font = "600 9px -apple-system, Inter, sans-serif";
+        ctx.fillText(`${k.ad} (${k.agirlik_kg}kg)`, kx + 7, ky + 3);
+      }
     }
   }
   ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill();
@@ -739,6 +912,7 @@ async function modSec(mod) {
 }
 async function toggleAyar(alan) { await fetch("/api/ayar", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({alan}) }); yenile(); }
 async function iziTemizle() { await fetch("/api/temizle", { method:"POST" }); yenile(); }
+async function kargoSifirla() { await fetch("/api/kargo_sifirla", { method:"POST" }); yenile(); }
 
 function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -827,6 +1001,9 @@ def sunucu_baslat(kopru, port=8080):
                     kopru.durum["iz"] = [{"x": kopru.durum["x"], "y": kopru.durum["y"]}]
                     kopru.durum["plan_iz"] = []
                     kopru.durum["hayalet_iz"] = []
+                self._json({"ok": True})
+            elif self.path == "/api/kargo_sifirla":
+                kargo_sifirla()
                 self._json({"ok": True})
             else:
                 self.send_error(404)

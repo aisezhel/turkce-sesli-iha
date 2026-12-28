@@ -13,6 +13,11 @@ from onnx_motor import duzelt
 from engel import kacinma_rotasi_hesapla, nokta_engel_icinde_mi
 
 CAGRI_KODLARI = ("alfa", "bravo", "charlie")
+CAGRI_VARYANT = {
+    "alfa": r"\b(alfa|alpha|alpa|birinci)\b",
+    "bravo": r"\b(bravo|brava|pravo|ikinci)\b",
+    "charlie": r"\b(charlie|charli|çarli|carli|şarli|sarli|üçüncü|ucuncu)\b",
+}
 MIN_IHA_AYIRMA_M = 3.5
 
 
@@ -34,9 +39,9 @@ def suru_komut_ayristir(metin):
         kalan = re.sub(r"\b(tüm sürü|tum suru|bütün sürü|butun suru|sürü|suru|hepsi|tümü|tumu)\b", "", m).strip()
     else:
         for kod in CAGRI_KODLARI:
-            if re.search(rf"\b{kod}\b", m):
+            if re.search(CAGRI_VARYANT[kod], m):
                 hedefler.append(kod)
-                kalan = re.sub(rf"\b{kod}\b", "", kalan).strip()
+                kalan = re.sub(CAGRI_VARYANT[kod], "", kalan).strip()
         if not hedefler:
             hedefler = list(CAGRI_KODLARI)
 

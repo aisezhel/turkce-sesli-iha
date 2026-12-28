@@ -18,35 +18,45 @@
       font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",sans-serif;
       -webkit-font-smoothing:antialiased; padding:26px 16px; display:flex; justify-content:center; align-items:flex-start;
     }
-    .shell { width:100%; max-width:1120px; background:var(--card); border:1px solid var(--border); border-radius:24px; padding:30px 32px; box-shadow:0 4px 28px rgba(0,0,0,0.04); }
+    .shell { width:100%; max-width:1140px; background:var(--card); border:1px solid var(--border); border-radius:24px; padding:30px 32px; box-shadow:0 4px 28px rgba(0,0,0,0.04); }
     header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:18px; margin-bottom:20px; }
     h1 { margin:0; font-size:1.6rem; font-weight:700; letter-spacing:-0.03em; color:#000000; }
     .sub { color:var(--muted); font-size:0.88rem; margin-top:4px; }
-    .grid { display:grid; grid-template-columns:1.02fr 1.15fr; gap:20px; }
+    .grid { display:grid; grid-template-columns:1.05fr 1.15fr; gap:20px; }
+    .grid > * { min-width:0; }
     @media (max-width:880px) { .grid { grid-template-columns:1fr; } }
+    @media (max-width:600px) { body { padding:12px 8px; } .shell { padding:18px 14px; border-radius:18px; } .panel { padding:14px; } }
     .panel { background:var(--sub); border:1px solid var(--border); border-radius:20px; padding:20px; }
     .ptitle { font-size:0.95rem; font-weight:700; letter-spacing:-0.02em; color:#000000; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; }
     .row { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
     input { flex:1; min-width:180px; background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:10px 16px; border-radius:9999px; font-family:inherit; font-size:0.9rem; outline:none; }
     input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,113,227,0.12); }
-    button { border:1px solid var(--border-s); border-radius:9999px; padding:9px 15px; font-family:inherit; font-weight:600; font-size:0.82rem; cursor:pointer; background:#FFFFFF; color:var(--text); }
+    button { border:1px solid var(--border-s); border-radius:9999px; padding:9px 15px; font-family:inherit; font-weight:600; font-size:0.82rem; cursor:pointer; background:#FFFFFF; color:var(--text); transition:background 0.15s; }
     button:hover { background:var(--btn-h); }
     .btn-p { background:#1D1D1F; color:#FFFFFF; border-color:#1D1D1F; }
     .btn-p:hover { background:#000000; }
+    .btn-mic.rec { background:#D93025; border-color:#D93025; color:#FFFFFF; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
-    .chip { background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:6px 12px; border-radius:9999px; font-size:0.79rem; font-weight:500; cursor:pointer; }
+    .chip { background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:6px 12px; border-radius:9999px; font-size:0.78rem; font-weight:500; cursor:pointer; }
     .chip:hover { background:var(--btn-h); }
+    .chip.sel { background:#1D1D1F; color:#FFFFFF; border-color:#1D1D1F; }
     .status { padding:11px 14px; border-radius:14px; background:#FFFFFF; border:1px solid var(--border); font-size:0.84rem; font-weight:600; margin-bottom:12px; }
+    .status.ok { background:#EDF7F0; border-color:#C7E8D1; color:#137333; }
+    .status.err { background:#FDF2F2; border-color:#F5C2C0; color:#C5221F; }
     .uav-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
-    .uav { background:#FFFFFF; border:1px solid var(--border); border-radius:14px; padding:10px; font-size:0.78rem; }
-    .uav b { display:block; font-size:0.86rem; margin-bottom:4px; }
-    canvas { width:100%; height:380px; background:#FFFFFF; border:1px solid var(--border); border-radius:16px; display:block; }
+    .uav { background:#FFFFFF; border:1px solid var(--border); border-radius:14px; padding:10px 11px; font-size:0.77rem; line-height:1.45; cursor:pointer; }
+    .uav.active { border-color:var(--accent); box-shadow:0 0 0 2px rgba(0,113,227,0.14); }
+    .uav b { display:block; font-size:0.86rem; margin-bottom:3px; }
+    canvas { width:100%; height:390px; background:#FFFFFF; border:1px solid var(--border); border-radius:16px; display:block; }
+    .sel-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; font-size:0.76rem; color:var(--muted); }
     footer { margin-top:20px; padding-top:14px; border-top:1px solid var(--border); text-align:center; color:var(--muted); font-size:0.79rem; }
     footer a { color:var(--accent); text-decoration:none; font-weight:500; }
     html[data-theme="dark"] { --bg:#000000; --card:#161618; --sub:#1C1C1E; --btn:#242426; --btn-h:#2E2E30; --border:#2C2C2E; --border-s:#3A3A3C; --text:#F5F5F7; --muted:#8E8E93; --accent:#0A84FF; }
     html[data-theme="dark"] h1, html[data-theme="dark"] .ptitle { color:#FFFFFF; }
     html[data-theme="dark"] input, html[data-theme="dark"] button, html[data-theme="dark"] .chip, html[data-theme="dark"] .status, html[data-theme="dark"] .uav { background:#242426; color:#F5F5F7; border-color:#3A3A3C; }
-    html[data-theme="dark"] .btn-p { background:#FFFFFF; color:#000000; border-color:#FFFFFF; }
+    html[data-theme="dark"] .btn-p, html[data-theme="dark"] .chip.sel { background:#FFFFFF; color:#000000; border-color:#FFFFFF; }
+    html[data-theme="dark"] .status.ok { background:#0E2216; border-color:#1F4E32; color:#86EFAC; }
+    html[data-theme="dark"] .status.err { background:#261010; border-color:#5C1D1D; color:#FCA5A5; }
     html[data-theme="dark"] canvas { background:#0A0A0C; border-color:#2C2C2E; }
   </style>
 </head>
@@ -55,7 +65,7 @@
   <header>
     <div>
       <h1>Türkçe Sesli Çoklu İHA Sürü Kontrolü</h1>
-      <div class="sub">Çağrı kodlu 3 İHA (Alfa · Bravo · Charlie), V/Üçgen/Çizgi formasyonları, 3.5 m İHA-arası ayırma ve 3B kule kaçınma</div>
+      <div class="sub">Çağrı kodlu 3 İHA (Alfa · Bravo · Charlie), yönlü uçuş, V/Üçgen/Çizgi formasyonları, 3.5 m İHA-arası ayırma ve 3B kule kaçınma</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;">
       <button onclick="sifirla()">Sürüyü Sıfırla</button>
@@ -66,29 +76,40 @@
   <div class="grid">
     <div class="panel">
       <div class="ptitle"><span>Sürü Komut Merkezi</span></div>
+      <div class="sel-bar">
+        <span>Varsayılan Hedef:</span>
+        <span class="chip sel" id="tgt-hepsi" onclick="hedefSec('hepsi')">Tüm Sürü</span>
+        <span class="chip" id="tgt-alfa" onclick="hedefSec('alfa')">Alfa</span>
+        <span class="chip" id="tgt-bravo" onclick="hedefSec('bravo')">Bravo</span>
+        <span class="chip" id="tgt-charlie" onclick="hedefSec('charlie')">Charlie</span>
+      </div>
       <div class="row">
-        <input id="cmd" placeholder="Örnek: tüm sürü v formasyonu al, alfa 20 metre ileri git..." onkeydown="if(event.key==='Enter') calistir()" />
-        <button id="micBtn" onclick="toggleMic()">Mikrofon</button>
+        <input id="cmd" placeholder="Örnek: bravo 5 metre kalk, bravo 60 derece sağa dön, tüm sürü v formasyonu al..." onkeydown="if(event.key==='Enter') calistir()" />
+        <button id="micBtn" class="btn-mic" onclick="toggleMic()">Mikrofon</button>
         <button class="btn-p" onclick="calistir()">Gönder</button>
       </div>
       <div class="chips">
-        <span class="chip" onclick="hizli('tüm sürü on metre kalk')">Tüm Sürü Kalk 10 m</span>
+        <span class="chip" onclick="hizli('tüm sürü 10 metre kalk')">Tüm Sürü Kalk 10 m</span>
+        <span class="chip" onclick="hizli('bravo 5 metre kalk')">Bravo Kalk 5 m</span>
         <span class="chip" onclick="hizli('tüm sürü v formasyonu al')">V Formasyonu</span>
         <span class="chip" onclick="hizli('tüm sürü üçgen formasyon al')">Üçgen Formasyon</span>
         <span class="chip" onclick="hizli('tüm sürü çizgi formasyonu al')">Çizgi Formasyonu</span>
-        <span class="chip" onclick="hizli('tüm sürü yirmi metre ileri git')">Sürü Kule Kaçınma (20 m)</span>
-        <span class="chip" onclick="hizli('alfa on metre sağa git')">Alfa 10 m Sağa</span>
-        <span class="chip" onclick="hizli('bravo on metre sola git')">Bravo 10 m Sola</span>
+        <span class="chip" onclick="hizli('bravo 60 derece sağa dön')">Bravo 60° Sağa Dön</span>
+        <span class="chip" onclick="hizli('alfa 90 derece sola dön')">Alfa 90° Sola Dön</span>
+        <span class="chip" onclick="hizli('tüm sürü 20 metre ileri git')">Sürü 20 m İleri</span>
+        <span class="chip" onclick="hizli('alfa 10 metre sağa git')">Alfa 10 m Sağa</span>
+        <span class="chip" onclick="hizli('charlie 5 metre yüksel')">Charlie +5 m</span>
+        <span class="chip" onclick="hizli('tüm sürü yere in')">Tüm Sürü İn</span>
         <span class="chip" onclick="hizli('tüm sürü eve dön')">Tüm Sürü Eve Dön</span>
       </div>
-      <div id="statusBox" class="status">Sürü hazır. Önce "Tüm Sürü Kalk 10 m" komutuyla başlayabilirsiniz.</div>
+      <div id="statusBox" class="status">Sürü hazır. Çağrı koduyla tek İHA'yı (örn. "bravo 5 metre kalk") veya "tüm sürü" ile filoyu yönetebilirsiniz.</div>
       <div class="uav-cards" id="uavCards"></div>
       <div id="sepInfo" style="font-size:0.8rem;color:var(--muted);">İHA-arası en yakın mesafe: hesaplanıyor...</div>
     </div>
 
     <div class="panel">
       <div class="ptitle"><span>Canlı Sürü Radarı · 50 m Geofence · 3B Kuleler</span></div>
-      <canvas id="radar" width="560" height="380"></canvas>
+      <canvas id="radar" width="560" height="390"></canvas>
     </div>
   </div>
 
@@ -105,22 +126,83 @@ const ENGELLER = [
   { ad: "Kuzey Kulesi", x: 11.0, y: 0.0, r: 3.0, maxH: 25.0 },
   { ad: "Doğu Yasaklı", x: 0.0, y: 12.0, r: 3.0, maxH: 25.0 }
 ];
-const MAX_R = 50, PAY = 1.5, MIN_SEP = 3.5;
-let suru = {}, busy = false, recog = null;
+const MAX_R = 50, PAY = 1.5, MIN_SEP = 3.5, MIN_ALT = 2, MAX_ALT = 30, MAX_STEP = 20;
+const BIR = {bir:1, iki:2, üç:3, uc:3, dört:4, dort:4, beş:5, bes:5, altı:6, alti:6, yedi:7, sekiz:8, dokuz:9};
+const ON = {on:10, yirmi:20, otuz:30, kırk:40, kirk:40, elli:50, altmış:60, altmis:60, yetmiş:70, yetmis:70, seksen:80, doksan:90};
+
+// Unicode-güvenli Türkçe kelime sınırı (JS \b Türkçe ç/ğ/ı/ö/ş/ü harflerinde çalışmaz)
+const trRe = (p) => new RegExp("(?<![\\p{L}\\p{N}])(?:" + p + ")(?![\\p{L}\\p{N}])", "iu");
+
+// Türkçe ses tanıma motorunun çağrı kodlarını bozabileceği yaygın varyantlar
+const CAGRI_REGEX = {
+  alfa: trRe("alfa|alpha|alpa|alfayı|alfaya|birinci|1\\.?\\s*iha"),
+  bravo: trRe("bravo|brava|pravo|brawo|bravoyu|bravoya|ikinci|2\\.?\\s*iha"),
+  charlie: trRe("charlie|charli|çarli|carli|şarli|sarli|çali|üçüncü|ucuncu|3\\.?\\s*iha")
+};
+
+let suru = {}, busy = false, recog = null, seciliHedef = "hepsi", runToken = 0;
+
+function turkceDuzelt(metin) {
+  let m = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ");
+  const kel = m.trim().split(/\s+/).filter(Boolean);
+  const out = [];
+  let i = 0;
+  while (i < kel.length) {
+    const w = kel[i];
+    if (w in BIR || w in ON || w === "yüz" || w === "yuz") {
+      let top = 0, ak = 0, j = i;
+      while (j < kel.length) {
+        const k = kel[j];
+        if (k === "yüz" || k === "yuz") { top += (ak || 1) * 100; ak = 0; j++; }
+        else if (k in ON) { ak += ON[k]; j++; }
+        else if (k in BIR) { ak += BIR[k]; j++; }
+        else break;
+      }
+      out.push(String(top + ak));
+      i = j;
+    } else { out.push(w); i++; }
+  }
+  return out.join(" ");
+}
+
+function hedefSec(h) {
+  seciliHedef = h;
+  ["hepsi", "alfa", "bravo", "charlie"].forEach(id => {
+    const el = document.getElementById("tgt-" + id);
+    if (el) el.classList.toggle("sel", id === h);
+  });
+  ciz();
+}
 
 function sifirla() {
+  runToken++; busy = false;
   suru = {
-    alfa:    { ad:"Alfa",    renk:"#0071E3", x:0,  y:0,  alt:0, path:[{x:0,y:0}] },
-    bravo:   { ad:"Bravo",   renk:"#1E8E3E", x:-4, y:-5, alt:0, path:[{x:-4,y:-5}] },
-    charlie: { ad:"Charlie", renk:"#AF52DE", x:-4, y:5,  alt:0, path:[{x:-4,y:5}] }
+    alfa:    { ad:"Alfa",    renk:"#0071E3", x:0,  y:0,   alt:0, yaw:0, path:[{x:0,y:0}],    ev:{x:0,y:0} },
+    bravo:   { ad:"Bravo",   renk:"#1E8E3E", x:-7, y:-10, alt:0, yaw:0, path:[{x:-7,y:-10}], ev:{x:-7,y:-10} },
+    charlie: { ad:"Charlie", renk:"#AF52DE", x:-7, y:10,  alt:0, yaw:0, path:[{x:-7,y:10}],  ev:{x:-7,y:10} }
   };
-  document.getElementById("statusBox").textContent = "Sürü başlangıç konumuna sıfırlandı.";
+  durumYaz("Sürü başlangıç konumuna sıfırlandı.", "");
   ciz();
+}
+
+function durumYaz(msg, tip) {
+  const sb = document.getElementById("statusBox");
+  sb.textContent = msg;
+  sb.className = "status" + (tip ? " " + tip : "");
 }
 
 function hizli(t) { document.getElementById("cmd").value = t; calistir(); }
 
+function kuleIciMi(pt, alt) {
+  for (const e of ENGELLER) {
+    if (alt <= e.maxH + 1 && Math.hypot(pt.x - e.x, pt.y - e.y) < e.r + PAY) return e;
+  }
+  return null;
+}
+
 function kuleKacin(p1, p2, alt) {
+  const ic = kuleIciMi(p2, alt);
+  if (ic) return { rota: null, sebep: `Hedef nokta yasaklı bölge içinde (${ic.ad}).` };
   for (const e of ENGELLER) {
     if (alt > e.maxH + 1) continue;
     const dx = p2.x - p1.x, dy = p2.y - p1.y, l2 = dx*dx + dy*dy || 1;
@@ -130,130 +212,285 @@ function kuleKacin(p1, p2, alt) {
       const len = Math.hypot(dx, dy) || 1, nx = -dy/len, ny = dx/len, off = e.r + PAY + 1.8;
       const w1 = { x: e.x + nx*off, y: e.y + ny*off }, w2 = { x: e.x - nx*off, y: e.y - ny*off };
       const best = Math.hypot(w1.x - p1.x, w1.y - p1.y) < Math.hypot(w2.x - p1.x, w2.y - p1.y) ? w1 : w2;
-      return [best, p2];
+      return { rota: [best, p2], bilgi: `KACINMA (${e.ad})` };
     }
   }
-  return [p2];
+  return { rota: [p2], bilgi: "DOGRUDAN" };
+}
+
+function cagriKodlariCoz(norm) {
+  if (trRe("tüm|tum|bütün|butun|sürü|suru|hepsi|tümü|tumu").test(norm)) {
+    return ["alfa", "bravo", "charlie"];
+  }
+  const bulunan = [];
+  ["alfa", "bravo", "charlie"].forEach(k => { if (CAGRI_REGEX[k].test(norm)) bulunan.push(k); });
+  if (bulunan.length) return bulunan;
+  return seciliHedef === "hepsi" ? ["alfa", "bravo", "charlie"] : [seciliHedef];
+}
+
+function sayiCikar(norm, varsayilan) {
+  // '1. iha' gibi sıra sayısını atıp komut sayısını oku
+  const temiz = norm.replace(/\b[123]\s+iha\b/g, "");
+  const m = temiz.match(/\b(\d+)\b/);
+  return m ? parseInt(m[1], 10) : varsayilan;
+}
+
+function ayirmaKoru(hedeflerXY) {
+  const keys = Object.keys(suru);
+  const son = {};
+  keys.forEach(k => { son[k] = hedeflerXY[k] ? { ...hedeflerXY[k] } : { x: suru[k].x, y: suru[k].y }; });
+  for (let i = 0; i < keys.length; i++) {
+    for (let j = i + 1; j < keys.length; j++) {
+      const a = keys[i], b = keys[j];
+      const d = Math.hypot(son[a].x - son[b].x, son[a].y - son[b].y);
+      if (d < MIN_SEP && hedeflerXY[b]) {
+        const ang = Math.atan2(son[b].y - son[a].y, son[b].x - son[a].x) || 0;
+        son[b].x = Number((son[a].x + Math.cos(ang) * (MIN_SEP + 0.5)).toFixed(1));
+        son[b].y = Number((son[a].y + Math.sin(ang) * (MIN_SEP + 0.5)).toFixed(1));
+        hedeflerXY[b] = son[b];
+      }
+    }
+  }
+  return hedeflerXY;
 }
 
 async function calistir() {
   if (busy) return;
-  const ham = document.getElementById("cmd").value.trim().toLowerCase().replace(/İ/g,"i");
-  if (!ham) return;
+  const raw = document.getElementById("cmd").value.trim();
+  if (!raw) return;
   busy = true;
+  const myToken = ++runToken;
   try {
-    let hedefler = [];
-    if (/\b(tüm|tum|sürü|suru|hepsi)\b/.test(ham)) hedefler = ["alfa","bravo","charlie"];
-    else {
-      ["alfa","bravo","charlie"].forEach(k => { if (ham.includes(k)) hedefler.push(k); });
-      if (!hedefler.length) hedefler = ["alfa","bravo","charlie"];
-    }
+    const norm = turkceDuzelt(raw);
+    const hedefler = cagriKodlariCoz(norm);
+    const adlar = hedefler.map(k => suru[k].ad).join(", ");
 
-    const sb = document.getElementById("statusBox");
-    if (ham.includes("kalk")) {
-      hedefler.forEach(k => { suru[k].alt = 10; });
-      sb.textContent = `${hedefler.map(k => suru[k].ad).join(", ")} 10 m irtifaya kalktı.`;
+    // 1) KALKIŞ ("bravo 5 metre kalk", "tüm sürü 10 metre kalk")
+    if (trRe("kalk|havalan|uç|uc").test(norm)) {
+      const irt = sayiCikar(norm, 10);
+      if (irt < MIN_ALT || irt > MAX_ALT) {
+        durumYaz(`Güvenlik engeli: Kalkış irtifası ${MIN_ALT}-${MAX_ALT} m aralığında olmalıdır (istenen: ${irt} m).`, "err");
+        return;
+      }
+      hedefler.forEach(k => { suru[k].alt = irt; });
+      durumYaz(`${adlar} ${irt} m irtifaya kalktı.`, "ok");
       ciz(); return;
     }
-    if (hedefler.some(k => suru[k].alt < 1)) {
-      sb.textContent = "Önce seçili İHA'ları kaldırın (Tüm Sürü Kalk 10 m)."; return;
+
+    // 2) İNİŞ ("alfa yere in", "tüm sürü in")
+    if (trRe("in|iniş|inis|kon").test(norm) && !trRe("ileri|geri").test(norm)) {
+      hedefler.forEach(k => { suru[k].alt = 0; });
+      durumYaz(`${adlar} güvenle yere indi.`, "ok");
+      ciz(); return;
     }
 
-    const hedeflerXY = {};
-    if (ham.includes("eve dön") || ham.includes("eve don")) {
-      hedeflerXY.alfa = {x:0, y:0}; hedeflerXY.bravo = {x:-4, y:-5}; hedeflerXY.charlie = {x:-4, y:5};
-      sb.textContent = "Sürü kule kaçınmalı güvenli dönüş rotasında üsse dönüyor.";
-    } else if (ham.includes("formasyon")) {
-      const cx = suru.alfa.x, cy = suru.alfa.y;
-      if (ham.includes("üçgen") || ham.includes("ucgen")) {
-        hedeflerXY.alfa = {x:cx+4, y:cy}; hedeflerXY.bravo = {x:cx-3, y:cy-5}; hedeflerXY.charlie = {x:cx-3, y:cy+5};
-        sb.textContent = "Üçgen formasyon uygulandı (3.5 m+ ayırma güvenli).";
-      } else if (ham.includes("çizgi") || ham.includes("cizgi")) {
-        hedeflerXY.alfa = {x:cx, y:cy}; hedeflerXY.bravo = {x:cx, y:cy-6}; hedeflerXY.charlie = {x:cx, y:cy+6};
-        sb.textContent = "Çizgi (hat) formasyonu uygulandı.";
-      } else {
-        hedeflerXY.alfa = {x:cx+4, y:cy}; hedeflerXY.bravo = {x:cx-4, y:cy-6}; hedeflerXY.charlie = {x:cx-4, y:cy+6};
-        sb.textContent = "Havacılık V-Formasyonu uygulandı (3.5 m+ ayırma güvenli).";
+    // 3) BEKLE ("bravo bekle", "dur")
+    if (trRe("bekle|dur|sabit\\s+kal|hover").test(norm)) {
+      durumYaz(`${adlar} mevcut konumda havada sabitlendi.`, "ok");
+      ciz(); return;
+    }
+
+    // Yerdeyken diğer hareketlere güvenlik kilidi
+    const yerdekiler = hedefler.filter(k => suru[k].alt < 1);
+    if (yerdekiler.length) {
+      durumYaz(`Güvenlik engeli: ${yerdekiler.map(k => suru[k].ad).join(", ")} yerde. Önce kalkış komutu verin.`, "err");
+      return;
+    }
+
+    // 4) DÖNÜŞ ("bravo 60 derece dön", "alfa 90 derece sola dön", "tüm sürü sağa dön")
+    if (trRe("dön|don|çevir|cevir|derece").test(norm) && !trRe("eve\\s+dön|eve\\s+don|başlangıca\\s+dön").test(norm)) {
+      const aci = sayiCikar(norm, 90);
+      if (aci <= 0 || aci > 360) {
+        durumYaz(`Güvenlik engeli: Dönüş açısı 1-360 derece arasında olmalıdır (istenen: ${aci}°).`, "err");
+        return;
       }
-    } else {
-      const m = parseInt((ham.match(/\d+/) || ["10"])[0]);
-      const mes = ham.includes("yirmi") ? 20 : (ham.includes("on") && !/\d+/.test(ham) ? 10 : Math.min(20, m));
-      let dx = 0, dy = 0;
-      if (ham.includes("geri")) dx = -mes;
-      else if (ham.includes("sağa") || ham.includes("saga")) dy = mes;
-      else if (ham.includes("sola")) dy = -mes;
-      else dx = mes;
-      hedefler.forEach(k => {
-        const nx = suru[k].x + dx, ny = suru[k].y + dy;
-        if (Math.hypot(nx, ny) <= MAX_R) hedeflerXY[k] = {x: nx, y: ny};
-      });
-      sb.textContent = `${hedefler.map(k => suru[k].ad).join(", ")} 3B kule kaçınmalı ilerledi.`;
+      const solMu = trRe("sol|sola").test(norm);
+      const yonYazi = solMu ? "sola" : "sağa";
+      const delta = solMu ? -aci : aci;
+      hedefler.forEach(k => { suru[k].yaw = (suru[k].yaw + delta + 360) % 360; });
+      durumYaz(`${adlar} ${aci}° ${yonYazi} döndü.`, "ok");
+      ciz(); return;
     }
 
-    const plan = {};
-    for (const k of hedefler) {
-      if (!hedeflerXY[k]) continue;
-      plan[k] = kuleKacin({x:suru[k].x, y:suru[k].y}, hedeflerXY[k], suru[k].alt);
+    // 5) YÜKSELME / ALÇALMA ("charlie 5 metre yüksel", "alfa 3 metre alçal")
+    if (trRe("yüksel|yuksel|çık|cik").test(norm)) {
+      const m = sayiCikar(norm, 5);
+      if (m <= 0 || m > MAX_STEP) { durumYaz(`Mesafe sınır dışı (1-${MAX_STEP} m).`, "err"); return; }
+      for (const k of hedefler) {
+        if (suru[k].alt + m > MAX_ALT) { durumYaz(`Güvenlik engeli: ${suru[k].ad} maksimum irtifayı (${MAX_ALT} m) aşar.`, "err"); return; }
+      }
+      hedefler.forEach(k => { suru[k].alt += m; });
+      durumYaz(`${adlar} ${m} m yükseldi.`, "ok");
+      ciz(); return;
     }
+    if (trRe("alçal|alcal|aşağı|asagi").test(norm)) {
+      const m = sayiCikar(norm, 3);
+      if (m <= 0 || m > MAX_STEP) { durumYaz(`Mesafe sınır dışı (1-${MAX_STEP} m).`, "err"); return; }
+      for (const k of hedefler) {
+        if (suru[k].alt - m < MIN_ALT) { durumYaz(`Güvenlik engeli: ${suru[k].ad} minimum irtifanın (${MIN_ALT} m) altına iner.`, "err"); return; }
+      }
+      hedefler.forEach(k => { suru[k].alt -= m; });
+      durumYaz(`${adlar} ${m} m alçaldı.`, "ok");
+      ciz(); return;
+    }
+
+    // 6) EVE DÖNÜŞ ("tüm sürü eve dön", "bravo eve dön")
+    let hedeflerXY = {};
+    let bitisInis = false;
+    let aciklama = "";
+
+    if (trRe("eve\\s+dön|eve\\s+don|başlangıca|baslangica|üsse|usse").test(norm)) {
+      hedefler.forEach(k => { hedeflerXY[k] = { ...suru[k].ev }; });
+      bitisInis = true;
+      aciklama = `${adlar} kule kaçınmalı güvenli dönüş rotasıyla üsse döndü ve indi.`;
+    }
+    // 7) FORMASYONLAR ("v formasyonu", "üçgen formasyon", "çizgi formasyonu")
+    else if (trRe("formasyon|formasyonu|dizilim|hizalan").test(norm)) {
+      const cx = suru.alfa.x, cy = suru.alfa.y;
+      if (trRe("üçgen|ucgen").test(norm)) {
+        hedeflerXY = { alfa:{x:cx+4,y:cy}, bravo:{x:cx-4,y:cy-6}, charlie:{x:cx-4,y:cy+6} };
+        aciklama = "Üçgen formasyon uygulandı (3.5 m+ ayırma güvenli).";
+      } else if (trRe("çizgi|cizgi|hat|sıra|sira").test(norm)) {
+        hedeflerXY = { alfa:{x:cx,y:cy}, bravo:{x:cx,y:cy-7}, charlie:{x:cx,y:cy+7} };
+        aciklama = "Çizgi (hat) formasyonu uygulandı.";
+      } else {
+        hedeflerXY = { alfa:{x:cx+4,y:cy}, bravo:{x:cx-4,y:cy-7}, charlie:{x:cx-4,y:cy+7} };
+        aciklama = "Havacılık V-Formasyonu uygulandı (3.5 m+ ayırma güvenli).";
+      }
+      // Formasyon hedeflerinden biri kule içindeyse güvenli yana kaydır
+      for (const k of Object.keys(hedeflerXY)) {
+        const ic = kuleIciMi(hedeflerXY[k], suru[k].alt);
+        if (ic) {
+          const yon = hedeflerXY[k].y >= ic.y ? 1 : -1;
+          hedeflerXY[k].y = Number((ic.y + yon * (ic.r + PAY + 1.5)).toFixed(1));
+        }
+      }
+    }
+    // 8) YÖNLÜ ÖTELEME (İHA'nın kendi yaw açısına göre ileri / geri / sağa / sola git)
+    else if (trRe("ileri|geri|sağ|sağa|sag|saga|sol|sola|git|ilerle").test(norm)) {
+      const mes = sayiCikar(norm, 10);
+      if (mes <= 0 || mes > MAX_STEP) {
+        durumYaz(`Güvenlik engeli: Tek adımda mesafe 1-${MAX_STEP} m arasında olmalıdır (istenen: ${mes} m).`, "err");
+        return;
+      }
+      const ileri = trRe("geri").test(norm) ? -mes : (trRe("sağ|sağa|sag|saga|sol|sola").test(norm) && !trRe("ileri|ilerle").test(norm) ? 0 : mes);
+      const sag = trRe("sağ|sağa|sag|saga").test(norm) ? mes : (trRe("sol|sola").test(norm) ? -mes : 0);
+      for (const k of hedefler) {
+        const rad = suru[k].yaw * Math.PI / 180;
+        const nx = Number((suru[k].x + ileri * Math.cos(rad) - sag * Math.sin(rad)).toFixed(1));
+        const ny = Number((suru[k].y + ileri * Math.sin(rad) + sag * Math.cos(rad)).toFixed(1));
+        if (Math.hypot(nx, ny) > MAX_R) {
+          durumYaz(`Güvenlik engeli: ${suru[k].ad} 50 m Geofence sınırını aşar (${Math.hypot(nx, ny).toFixed(1)} m).`, "err");
+          return;
+        }
+        hedeflerXY[k] = { x: nx, y: ny };
+      }
+      aciklama = `${adlar} kendi yönünde (${mes} m) 3B kule kaçınmalı hareket etti.`;
+    }
+    // 9) KAPSAM DIŞI / TANINMAYAN KOMUT -> RED
+    else {
+      durumYaz(`Reddedildi: "${raw}" geçerli bir sürü komutu değil.`, "err");
+      return;
+    }
+
+    hedeflerXY = ayirmaKoru(hedeflerXY);
+
+    // Ön-uçuş 3B kule denetimi
+    const plan = {};
+    for (const k of Object.keys(hedeflerXY)) {
+      const kac = kuleKacin({ x: suru[k].x, y: suru[k].y }, hedeflerXY[k], suru[k].alt);
+      if (!kac.rota) {
+        durumYaz(`Güvenlik engeli (${suru[k].ad}): ${kac.sebep}`, "err");
+        return;
+      }
+      plan[k] = kac.rota;
+    }
+
     const maksAdim = Math.max(...Object.values(plan).map(r => r.length), 0);
     for (let s = 0; s < maksAdim; s++) {
+      if (myToken !== runToken) return;
       for (const k of Object.keys(plan)) {
         const pt = plan[k][Math.min(s, plan[k].length - 1)];
-        suru[k].x = Number(pt.x.toFixed(1)); suru[k].y = Number(pt.y.toFixed(1));
-        suru[k].path.push({x:suru[k].x, y:suru[k].y});
+        suru[k].x = Number(pt.x.toFixed(1));
+        suru[k].y = Number(pt.y.toFixed(1));
+        suru[k].path.push({ x: suru[k].x, y: suru[k].y });
       }
-      ciz(); await new Promise(r => setTimeout(r, 320));
+      ciz();
+      await new Promise(r => setTimeout(r, 320));
     }
-    if (ham.includes("eve dön") || ham.includes("eve don")) hedefler.forEach(k => suru[k].alt = 0);
+    if (myToken !== runToken) return;
+    if (bitisInis) hedefler.forEach(k => { suru[k].alt = 0; suru[k].yaw = 0; });
+    durumYaz(aciklama, "ok");
     ciz();
-  } finally { busy = false; }
+  } finally { if (myToken === runToken) busy = false; }
 }
 
 function ciz() {
   const keys = Object.keys(suru);
   document.getElementById("uavCards").innerHTML = keys.map(k => {
     const u = suru[k];
-    return `<div class="uav"><b style="color:${u.renk}">${u.ad}</b>İrtifa: ${u.alt} m<br/>Konum: (${u.x}, ${u.y})</div>`;
+    const secili = seciliHedef === k;
+    return `<div class="uav ${secili ? 'active' : ''}" onclick="hedefSec('${k}')"><b style="color:${u.renk}">${u.ad}</b>İrtifa: ${u.alt} m · Yön: ${Math.round(u.yaw)}°<br/>Konum: (${u.x}, ${u.y})</div>`;
   }).join("");
 
   let minD = 999;
-  for (let i = 0; i < keys.length; i++) for (let j = i+1; j < keys.length; j++) {
+  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
     const a = suru[keys[i]], b = suru[keys[j]];
     minD = Math.min(minD, Math.hypot(a.x - b.x, a.y - b.y));
   }
   document.getElementById("sepInfo").textContent = `İHA-arası en yakın mesafe: ${minD.toFixed(1)} m (Güvenlik sınırı >= ${MIN_SEP} m · ${minD >= MIN_SEP ? "GÜVENLİ" : "UYARI"})`;
 
   const c = document.getElementById("radar"), ctx = c.getContext("2d");
-  const W = c.width, H = c.height, cx = W/2, cy = H/2, scale = 2.7;
+  const W = c.width, H = c.height, cx = W / 2, cy = H / 2, scale = 2.75;
   const dark = document.documentElement.getAttribute("data-theme") === "dark";
   ctx.clearRect(0, 0, W, H);
   ctx.strokeStyle = dark ? "#2C2C2E" : "#E5E5EA"; ctx.lineWidth = 1;
-  [20, 40].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r*scale, 0, Math.PI*2); ctx.stroke(); });
-  ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.setLineDash([5,4]); ctx.lineWidth = 1.3;
-  ctx.beginPath(); ctx.arc(cx, cy, MAX_R*scale, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+  [20, 40].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r * scale, 0, Math.PI * 2); ctx.stroke(); });
+  ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.arc(cx, cy, MAX_R * scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.font = "600 10px -apple-system, Inter, sans-serif"; ctx.fillText("Kuzey (N)", cx - 22, 16);
 
   for (const e of ENGELLER) {
-    const ex = cx + e.y*scale, ey = cy - e.x*scale;
+    const ex = cx + e.y * scale, ey = cy - e.x * scale;
     ctx.fillStyle = dark ? "rgba(255,69,58,0.20)" : "rgba(217,48,37,0.12)";
     ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(ex, ey, e.r*scale, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = dark ? "#FCA5A5" : "#C5221F"; ctx.fillText(e.ad, ex + e.r*scale + 5, ey + 3);
+    ctx.beginPath(); ctx.arc(ex, ey, e.r * scale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = dark ? "rgba(255,69,58,0.34)" : "rgba(217,48,37,0.28)"; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(ex, ey, (e.r + PAY) * scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = dark ? "#FCA5A5" : "#C5221F"; ctx.fillText(e.ad, ex + e.r * scale + 5, ey + 3);
   }
 
   for (const k of keys) {
     const u = suru[k];
     if (u.path.length > 1) {
       ctx.strokeStyle = u.renk; ctx.lineWidth = 1.9; ctx.beginPath();
-      u.path.forEach((p, i) => { const px = cx + p.y*scale, py = cy - p.x*scale; if (!i) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+      u.path.forEach((p, i) => { const px = cx + p.y * scale, py = cy - p.x * scale; if (!i) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
       ctx.stroke();
     }
-    const dx = cx + u.y*scale, dy = cy - u.x*scale;
-    ctx.fillStyle = u.renk;
-    ctx.beginPath(); ctx.arc(dx, dy, 6.5, 0, Math.PI*2); ctx.fill();
+    const dx = cx + u.y * scale, dy = cy - u.x * scale;
+    // Keskin yönlü İHA oku (yaw açısına göre döner)
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.rotate(u.yaw * Math.PI / 180);
+    ctx.fillStyle = u.alt > 0 ? u.renk : "#8E8E93";
+    ctx.strokeStyle = dark ? "#FFFFFF" : "#1D1D1F";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
+    ctx.lineTo(8, 8);
+    ctx.lineTo(0, 4);
+    ctx.lineTo(-8, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Etiket (okun üst/altına çakışmadan yerleştir)
     ctx.fillStyle = dark ? "#FFFFFF" : "#1D1D1F";
     ctx.font = "700 10px -apple-system, Inter, sans-serif";
-    ctx.fillText(u.ad, dx + 9, dy + 3);
+    const etiketOffX = k === "bravo" ? -38 : 11;
+    const etiketOffY = k === "alfa" ? 18 : 4;
+    ctx.fillText(`${u.ad} (${u.alt}m)`, dx + etiketOffX, dy + etiketOffY);
   }
 }
 
@@ -261,10 +498,11 @@ function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert("Tarayıcı ses tanıma desteklemiyor."); return; }
   const btn = document.getElementById("micBtn");
-  if (recog) { recog.stop(); recog = null; btn.textContent = "Mikrofon"; return; }
-  recog = new SR(); recog.lang = "tr-TR"; btn.textContent = "Dinleniyor...";
+  if (recog) { recog.stop(); recog = null; btn.classList.remove("rec"); btn.textContent = "Mikrofon"; return; }
+  recog = new SR(); recog.lang = "tr-TR";
+  btn.classList.add("rec"); btn.textContent = "Dinleniyor...";
   recog.onresult = (e) => { document.getElementById("cmd").value = e.results[0][0].transcript; calistir(); };
-  recog.onend = () => { recog = null; btn.textContent = "Mikrofon"; };
+  recog.onend = () => { recog = null; btn.classList.remove("rec"); btn.textContent = "Mikrofon"; };
   recog.start();
 }
 

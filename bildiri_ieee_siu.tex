@@ -57,8 +57,8 @@ Bu çalışmanın temel hedefleri; tamamen çevrimdışı çalışma, $\le 400$~
   \item \textbf{Saf NumPy + 8-bit ONNX Motoru:} Canlı uçuşta PyTorch ve Transformers kaldırılarak tepe RAM 184.9~MB'a indirilmiştir.
   \item \textbf{Nöral-Sembolik Küçük Transformer:} \texttt{BERTurk} bilgi damıtması ve deterministik Sayısal Sadakat Koruması ile 1.69~MB boyutta yüksek doğruluk ve serbest sayı güvenilirliği sağlanmıştır.
   \item \textbf{Kör SNR Akustik Kapı ve Çevrimdışı Ses Biyometrisi:} 8.7~ms uyarlamalı pervane kapısı 15~dB'de \%87.5 doğruluğa ulaşırken, 56 boyutlu saf NumPy ses izi 5.0~ms sürede \%96.0 TAR / \%96.0 TRR doğrulama sunmuştur.
-  \item \textbf{Yedi Katmanlı Güvenlik, Smart RTH ve Çoklu İHA Sürü:} 50~m geofence, 3B silindirik kule kaçınması, dinamik geri dönüş enerji bütçesi, otonom arama-kurtarma ve $\ge 3.5$~m ayırmalı çoklu İHA sürü formasyonları tek mimaride birleştirilmiştir.
-  \item \textbf{Uçtan Uca Doğrulama:} 20/20 tekrarlı görev testi, 8.0~m/s rüzgâr/arıza stres testi, 35 testlik sürekli entegrasyon (CI), 3B tekrar oynatıcı kara kutu ve Anti-Troll kitle kaynaklı ses toplama hattı kurulmuştur.
+  \item \textbf{Yedi Katmanlı Güvenlik, Smart RTH, Kargo ve Sürü:} 50~m geofence, 3B kule kaçınması, yüklü geri dönüş enerji bütçesi, sıralama/döngü planlayıcısı, \texttt{MAV\_CMD\_DO\_GRIPPER} kargo taşıma, havada sesli kesme ve $\ge 3.5$~m ayırmalı çoklu İHA sürü tek mimaride birleştirilmiştir.
+  \item \textbf{Uçtan Uca Doğrulama:} 20/20 tekrarlı görev testi, 8.0~m/s rüzgâr/arıza stres testi, 40 testlik sürekli entegrasyon (CI), 3B tekrar oynatıcı kara kutu ve Anti-Troll kitle kaynaklı ses toplama hattı kurulmuştur.
 \end{enumerate}
 
 %-------------------------------------------------------------------------------
@@ -90,7 +90,7 @@ Yetkisiz kişilerin sesli komut vermesini önleyen \textbf{7. Katman Ses Biyomet
 \subsection{Yedi Katmanlı Güvenlik, Smart RTH, 3B Kaçınma ve Sürü}
 Her komut şu yedi katmandan geçer: (1)~güven eşiği ve hibrit sesli onay; (2)~mesafe (1--20~m), irtifa (2--30~m) ve hız (1--10~m/s) sınırları; (3)~$R_{\max}=50$~m geofence; (4)~\texttt{MAV\_TYPE\_GCS} süzgeçli pilot devralma kilidi; (5)~GPS 3D~Fix ($\ge 6$~uydu) ve \textbf{Dinamik Akıllı Eve Dönüş (Smart~RTH)} enerji bütçesi (mevcut konumdan 3B kulelerin etrafından dolanarak üsse dönüş + iniş + rüzgâr yedeği); (6)~\texttt{-{}-gercek-iha} profilinde sesle motor \texttt{arm} yasağı; (7)~yetkili pilot ses biyometrisi.
 
-Silindirik 3B yasaklı bölgelerde ($x_i, y_i, r_i, h_{\max,i}$) $d_{\min} < r_i + 1.5$~m ise teğet ara nokta rotası üretilir; \texttt{eve\_don}, SAR alan tarama, 360$^\circ$ çember gözetleme ve konum hafızası aynı motoru kullanır. Çoklu İHA sürü katmanı ise \textit{Alfa}, \textit{Bravo}, \textit{Charlie} ve \textit{Tüm sürü} çağrı kodlarıyla V, Üçgen ve Çizgi formasyonlarını $\ge 3.5$~m İHA-arası ayırma ve 3B kule kaçınmasıyla planlar.
+Silindirik 3B yasaklı bölgelerde ($x_i, y_i, r_i, h_{\max,i}$) $d_{\min} < r_i + 1.5$~m ise teğet ara nokta rotası üretilir; \texttt{eve\_don}, SAR tarama, 360$^\circ$ gözetleme, tekrar/döngü planlayıcısı (\texttt{MAX\_TEKRAR}=10), \texttt{MAV\_CMD\_DO\_GRIPPER} kargo taşıma ve havada sesli kesme (~200~ms) aynı güvenlik hattını paylaşır. Çoklu İHA sürü katmanı ise V, Üçgen ve Çizgi formasyonlarını $\ge 3.5$~m ayırma ile planlar.
 
 %-------------------------------------------------------------------------------
 \section{Deneysel Sonuçlar ve Tartışma}
@@ -167,7 +167,7 @@ Güven Eşiği (0.95) Yanlış Kabul & $\le \%1.0$ & \textbf{\%0.0 (0/87)} \\
 7. Katman Ses Biyometrisi (TAR/TRR/EER) & $\ge \%90$ & \textbf{\%96.0 / \%96.0 / \%4.0 (5~ms)} \\
 Resmi 20 Tekrarlı Görev Başarımı & $\ge 18/20$ & \textbf{20/20 (\%100.0)} \\
 8.0~m/s Rüzgâr + Arıza Stres Testi & 4/4 & \textbf{4/4 (0.21~m sapma)} \\
-Smart RTH + Sürü + CI (\texttt{PyTorch=False}) & Tam Geçiş & \textbf{35/35 ($<1$~sn)} \\
+Smart RTH + Kargo + Döngü + Sürü CI & Tam Geçiş & \textbf{40/40 ($<1$~sn)} \\
 \bottomrule
 \end{tabular}%
 }

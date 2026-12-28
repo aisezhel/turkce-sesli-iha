@@ -97,12 +97,12 @@ def gps_durumu(b):
 
 def kalk(b, irtifa, gercek_iha=False):
     if gercek_iha:
-        # Gerçek İHA güvenlik kuralı: sesli komutla motor arm KESİNLİKLE YASAKTIR!
+        # Gerçek İHA güvenlik kuralı: sesli komutla motor arm kesinlikle yasaktır.
         if not motor_acik_mi(b):
-            print("  🛑 GERÇEK İHA KİLİDİ: Sesle motor arm yasaktır — önce kumandadan/GCS'den arm edin!")
+            print("  [GERÇEK İHA KİLİDİ] Sesle motor arm yasaktır; önce kumandadan/GCS'den arm edin.")
             return False
         if mevcut_mod(b) != "GUIDED":
-            print("  🛑 GERÇEK İHA KİLİDİ: Önce pilot tarafından GUIDED moda alınmalıdır!")
+            print("  [GERÇEK İHA KİLİDİ] Önce pilot tarafından GUIDED moda alınmalıdır.")
             return False
     else:
         t0 = time.time()
@@ -135,13 +135,27 @@ def git(b, ileri, sag, asagi):
 
 
 def konuma_git(b, x, y, irtifa):
-    """Yerel NED koordinat sisteminde kesin (x, y, irtifa) ara noktasına uçar (engel kaçınma için)."""
+    """Yerel NED koordinat sisteminde kesin (x, y, irtifa) ara noktasına uçar (engel kaçınma ve kargo için)."""
     b.mav.set_position_target_local_ned_send(
         0, b.target_system, b.target_component,
         mavutil.mavlink.MAV_FRAME_LOCAL_NED,
         0b0000111111111000,
         float(x), float(y), -abs(float(irtifa)),
         0, 0, 0, 0, 0, 0, 0, 0)
+
+
+def kiskac_komutu(b, tut=True):
+    """
+    Standart MAVLink kıskaç/tutucu komutu (MAV_CMD_DO_GRIPPER).
+    tut=True  -> GRIPPER_ACTION_GRAB (2): kargo/yükü kavra
+    tut=False -> GRIPPER_ACTION_RELEASE (1): kargo/yükü bırak
+    Gerçek Pixhawk donanımında GRIP_ENABLE=1 ile doğrudan servo/elektromıknatısı sürer.
+    """
+    aksiyon = 2 if tut else 1
+    b.mav.command_long_send(
+        b.target_system, b.target_component,
+        mavutil.mavlink.MAV_CMD_DO_GRIPPER,
+        0, 1, aksiyon, 0, 0, 0, 0, 0)
 
 
 def in_(b):
@@ -184,16 +198,18 @@ def yon_acisi(b):
     return m.hdg / 100.0
 
 
-def irtifa_bekle(b, hedef, sure=40):
+def irtifa_bekle(b, hedef, sure=40, kesme_olayi=None):
     baslangic = time.time()
     while time.time() - baslangic < sure:
+        if kesme_olayi is not None and kesme_olayi.is_set():
+            return False
         h = yukseklik(b)
         if h is not None and h >= hedef * 0.90:
             return True
         mod = mevcut_mod(b)
         if mod is not None and mod != "GUIDED":
             return False
-        time.sleep(0.2)
+        time.sleep(0.15)
     return False
 
 
@@ -210,38 +226,44 @@ def yere_inene_kadar_bekle(b, sure=60, yazdir=True):
     return False
 
 
-def hedef_konum_bekle(b, hedef_x, hedef_y, tolerans=0.7, sure=30):
-    """Drone hedef (x, y) koordinatına gerçekten varana kadar bekler."""
+def hedef_konum_bekle(b, hedef_x, hedef_y, tolerans=0.7, sure=30, kesme_olayi=None):
+    """Drone hedef (x, y) koordinatına gerçekten varana kadar bekler; acil kesme olayında anında çıkar."""
     baslangic = time.time()
     while time.time() - baslangic < sure:
+        if kesme_olayi is not None and kesme_olayi.is_set():
+            return False
         mod = mevcut_mod(b)
         if mod is not None and mod != "GUIDED":
             return False
         xy = konum(b)
         if xy is not None and math.hypot(xy[0] - hedef_x, xy[1] - hedef_y) <= tolerans:
             return True
-        time.sleep(0.2)
+        time.sleep(0.15)
     return False
 
 
-def hedef_irtifa_bekle(b, hedef_h, tolerans=0.5, sure=25):
-    """Drone hedef yüksekliğe gerçekten ulaşana kadar bekler."""
+def hedef_irtifa_bekle(b, hedef_h, tolerans=0.5, sure=25, kesme_olayi=None):
+    """Drone hedef yüksekliğe gerçekten ulaşana kadar bekler; acil kesme olayında anında çıkar."""
     baslangic = time.time()
     while time.time() - baslangic < sure:
+        if kesme_olayi is not None and kesme_olayi.is_set():
+            return False
         mod = mevcut_mod(b)
         if mod is not None and mod != "GUIDED":
             return False
         h = yukseklik(b)
         if h is not None and abs(h - hedef_h) <= tolerans:
             return True
-        time.sleep(0.2)
+        time.sleep(0.15)
     return False
 
 
-def hedef_yon_bekle(b, hedef_aci, tolerans=8.0, sure=15):
-    """Drone hedef yaw açısına gerçekten dönene kadar bekler."""
+def hedef_yon_bekle(b, hedef_aci, tolerans=8.0, sure=15, kesme_olayi=None):
+    """Drone hedef yaw açısına gerçekten dönene kadar bekler; acil kesme olayında anında çıkar."""
     baslangic = time.time()
     while time.time() - baslangic < sure:
+        if kesme_olayi is not None and kesme_olayi.is_set():
+            return False
         mod = mevcut_mod(b)
         if mod is not None and mod != "GUIDED":
             return False
@@ -249,5 +271,5 @@ def hedef_yon_bekle(b, hedef_aci, tolerans=8.0, sure=15):
         fark = abs((mevcut - hedef_aci + 180) % 360 - 180)
         if fark <= tolerans:
             return True
-        time.sleep(0.2)
+        time.sleep(0.15)
     return False

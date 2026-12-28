@@ -118,7 +118,10 @@ flowchart TB
 | **İrtifa** | "beş metre yüksel" / "üç metre alçal" | `yuksel 5` / `alcal 3` | `SET_POSITION_TARGET_LOCAL_NED` |
 | **Dönüş (Serbest Açı)** | "doksan derece sağa dön" / "otuz yedi derece sağa dönün" | `don sag 90` / `don sag 37` | `MAV_CMD_CONDITION_YAW` |
 | **Hız** | "yavaşla" / "hızı ona çıkar" | `hiz 2` / `hiz 10` | `MAV_CMD_DO_CHANGE_SPEED` |
-| **Zincirleme Görev** | "kalk on metre ve beş metre ileri git sonra eve dön" | Sıralı uçuş planı + ön-uçuş simülasyonu | Atomik doğrulama sonrası sıralı yürütme |
+| **Zincirleme, Sıralama ve Döngü** | "sırayla önce 10 m kalk, sonra arka arkaya 2 defa 15 m sola git, en son eve dön" | Sıralama önekleri temizlenir; `2x` döngü açılır (`MAX_TEKRAR=10`) | Atomik ön-uçuş simülasyonu (4x15 m = 60 m tuzağı kalkmadan reddedilir) |
+| **İşaret (Waypoint) Bırakma** | "buraya d işareti bırak" / "burayı işaret b yap" | `isaret_birak` (haritada koordinat işareti) | Kalıcı teslimat/navigasyon noktası (`konum_hafizasi.json`) |
+| **Fiziksel Kargo (Pick-and-Place)** | "kutu a'yı al ve b işaretine götür" / "yükü bırak" | `kargo_al` / `kargo_birak` / `kargo_tasi` (`kargo_gorev.py`) | 3B kule kaçınma + yüklü Smart RTH + `MAV_CMD_DO_GRIPPER` (GRAB/RELEASE) |
+| **Havada Anlık Sesli Kesme** | Uçuş ortasında "bekle" / "eve dön" / "yere in" | Arka planda `Model C` (~200 ms, sıfır disk I/O · `acil_kesici.py`) | Kapalı döngü uçuşu milisaniyede keser (`--havada-dinle`) |
 | **Otonom Alan Tarama (SAR)** | "alanı tara" / "yirmi metre bölgeyi tara" | `alan_tara` (3B kule kaçınmalı zikzak grid) | Çoklu `MAV_FRAME_LOCAL_NED` arama rotası |
 | **360° Çember Gözetleme** | "çember çiz" / "on metre yarıçapla gözetle" | `cember_tara` (8 noktalı güvenli yörünge) | Geofence ve kule korumalı dairesel keşif |
 | **Anlamsal Konum Hafızası** | "burayı hedef a olarak kaydet" -> "hedef a'ya dön" | `nokta_kaydet` / `noktaya_git` | Kalıcı konum kaydı ve kaçınmalı geri dönüş |
@@ -184,7 +187,12 @@ flowchart TB
   - `drive_senkron.py` ile Google Drive karantina klasöründeki paketler gizli anahtarla indirilir, 3 katmanlı süzgeçten geçirilir, temiz kayıtlar `ses_verisi/`'ne eklenir, sahte kayıtlar ve işlenen ZIP arşivleri anında silinir; yalnızca orta bantlı şüpheli WAV'lar `gelen_sesler/supheliler/` klasörüne alınarak `python ses_denetle.py --supheli-incele` ile dinlenip tek tuşla onaylanır veya silinir.
 - **Otonom Görev Şablonları ve Anlamsal Konum Hafızası (`otonom_gorev.py`):** 3B yasaklı kulelerin etrafından otomatik dolanan Arama-Kurtarma (SAR) zikzak alan tarama, 360° çember gözetleme yörüngesi ve kalıcı konum hafızası (`"burayı hedef a olarak kaydet"` -> `"hedef a'ya dön"`) hem Canlı Kokpit, hem sesli uçuş, hem WebAssembly demosuna entegre edilmiştir.
 - **Otomatik Rüzgâr ve Sensör Arıza Enjeksiyon Stres Testi (`stres_testi.py`):** ArduPilot SITL üzerinde `8.0 m/s` (29 km/sa) şiddetli yan rüzgâr + türbülans altında 3B kule kaçınma uçuşu hedefe yalnızca **`0.21 m` sapmayla** ulaşmış; uçuş ortası ani pilot devralma (`LOITER`, `499.7 ms`), düşük batarya çökmesi (`%18 < %25`) ve ani GPS kopması (`Fix=0`) güvenlik kilitleri **`4 / 4`** doğrulanmıştır.
-- **Otomatik Birim Testleri ve Sürekli Entegrasyon (`test_sistem.py` + GitHub Actions CI):** Her commit sonrası PyTorch yüklenmeden **`35 / 35`** güvenlik, ses biyometrisi, dinamik enerji bütçesi, çoklu İHA sürü, sayısal sadakat, uyarlamalı SNR kapısı, 3B kaçınma, otonom görev, arıza matrisi, eller serbest uyanma, Drive senkronizasyonu ve ONNX çıkarım testi (`< 1 sn`) otomatik olarak doğrulanmaktadır.
+- **Sıralama ve Döngü/Tekrar Planlayıcısı (`planlayici.py` v5.1):** `"sırayla önce ... sonra ... en son ..."` giriş kalıpları, virgül ayırma ve `"arka arkaya 2 defa 15 metre ilerle"` / `"3 kez 90 derece sağa dön"` tekrar operatörleri açık uçuş adımlarına dönüştürülür (`MAX_TEKRAR = 10`). `4 x 15 m = 60 m` gibi döngü kaynaklı Geofence aşımları drone kalkmadan atomik ön-uçuşta yakalanır (`7 / 7`).
+- **İşaret (Waypoint) ve Fiziksel Kargo/Yük Taşıma (`kargo_gorev.py` + `MAV_CMD_DO_GRIPPER` + `iha_engelli_pist.sdf`):**
+  - Harita işaretleri (`"buraya d işareti bırak"`) ile ağırlıklı fiziksel kargo kutuları (`Kutu A · 0.45 kg`, `Kutu B · 0.35 kg`, `Medikal Paket · 0.60 kg`) ayrılmıştır.
+  - `"kutu a'yı al ve b işaretine götür"` komutu 3B kule kaçınmalı alma + teslimat rotasını planlar, kıskaç dolu/boş güvenlik kilidini ve yük ağırlığına duyarlı Dinamik Enerji Bütçesini (`enerji_butce.py`) doğrular ve ArduPilot'a standart `MAV_CMD_DO_GRIPPER` (`GRAB` / `RELEASE`) komutu gönderir. 3D Gazebo pistine renkli kargo kutuları ve yeşil bırakma alanları eklenmiştir.
+- **Havada Anlık Sesli Acil Kesme (`acil_kesici.py` + `sesli_ucus.py --havada-dinle`):** Uzun zincirleme, SAR veya kargo görevleri yürütülürken arka planda `Model C` (sıfır disk I/O, ~200 ms) yalnızca `bekle / eve_don / in` sınıflarını izler ve yüksek güven (`>= 0.90`) yakaladığında `threading.Event` ile uçuşu anında keser.
+- **Otomatik Birim Testleri ve Sürekli Entegrasyon (`test_sistem.py` + GitHub Actions CI):** Her commit sonrası PyTorch yüklenmeden **`40 / 40`** güvenlik, ses biyometrisi, dinamik enerji bütçesi, çoklu İHA sürü, sıralama/döngü planlayıcısı, işaret/kargo Pick-and-Place, havada acil kesme, sayısal sadakat, uyarlamalı SNR kapısı, 3B kaçınma, otonom görev ve ONNX çıkarım testi (`< 1 sn`) otomatik olarak doğrulanmaktadır.
 
 ---
 
@@ -208,7 +216,9 @@ Depoda eğitilmiş model ağırlıkları (`komut_modeli.pt`, `komut_modeli_int8.
 
 ## Dosya Yapısı
 
-- `demo_menu.py` — 24 maddelik çevrimdışı test, ölçüm, ses biyometrisi, enerji bütçesi, sürü, kokpit, stres testi ve senkronizasyon sunum menüsü (v5.0)
+- `demo_menu.py` — 25 maddelik çevrimdışı test, ölçüm, kargo, döngü, ses biyometrisi, enerji bütçesi, sürü, kokpit, stres testi ve senkronizasyon sunum menüsü (v5.1)
+- `kargo_gorev.py` — İşaret (Waypoint) ve fiziksel kargo/yük (Pick-and-Place, `MAV_CMD_DO_GRIPPER`, yüklü Smart RTH, kıskaç kilidi) planlama ve durum yönetimi modülü
+- `acil_kesici.py` — Uzun görev uçuşu ortasında `Model C` (~200 ms, sıfır disk I/O) ile `bekle / eve_don / in` anlık sesli kesme modülü (`--havada-dinle`)
 - `ses_kimlik.py` — 7. Katman: 56 boyutlu saf NumPy çevrimdışı yetkili pilot ses biyometrisi (`%96.0 TAR / %96.0 TRR / %4.0 EER / 5.0 ms`)
 - `enerji_butce.py` — 3B kule dolanma mesafesini hesaba katan dinamik akıllı eve dönüş (Smart RTH) enerji bütçesi doğrulayıcısı
 - `suru_kontrol.py` / `suru_demo.html` — Çoklu İHA çağrı kodu yönlendirme (`Alfa / Bravo / Charlie / Tüm sürü`), V / Üçgen / Çizgi formasyonları ve `>= 3.5 m` çarpışma önleme modülü ile interaktif web demosu
@@ -227,7 +237,7 @@ Depoda eğitilmiş model ağırlıkları (`komut_modeli.pt`, `komut_modeli_int8.
 - `komut.py` — Yedi katmanlı güvenlik doğrulayıcısı (mesafe, irtifa, hız, 50 m geofence, 3B engel kaçınma, dinamik enerji bütçesi, pilot devralma, batarya, GPS, ses biyometrisi ve gerçek İHA arm kilidi)
 - `sesli_ucus.py` — Hibrit (`Model C` hızlı yol/onay + tekli/zincirleme `A+B` + TTS + Kara Kutu + `--eller-serbest` + `--ses-kimlik` + `--pil-sinirsiz` + `--gercek-iha`) ana uçuş programı
 - `ses_toplama.html` / `google_apps_script.gs` / `ses_denetle.py` / `drive_senkron.py` — Kitle kaynaklı 16 kHz ses toplama arayüzü, sunucusuz karantina API'si, sıfır çöplü Anti-Troll denetçisi, şüpheli ses inceleme ekranı ve tam otomatik Drive senkronizasyonu
-- `test_sistem.py` / `.github/workflows/ci.yml` — 35 testlik otomatik birim, güvenlik, biyometri, enerji bütçesi, sürü, kaçınma, otonom görev, SNR kapısı ve senkronizasyon paketi ile GitHub Actions CI iş akışı
+- `test_sistem.py` / `.github/workflows/ci.yml` — 40 testlik otomatik birim, güvenlik, biyometri, enerji bütçesi, sürü, döngü, kargo, acil kesme, kaçınma, otonom görev, SNR kapısı ve senkronizasyon paketi ile GitHub Actions CI iş akışı
 - `sim2real_test.py` / `gorev_testi.py` / `gorev_zincir_test.py` / `gorev_20_test.py` — Otomatik uçuş ve güvenlik doğrulama scriptleri
 - `veri_uret.py` / `model_komut.py` / `model_c_canli.py` / `onnx_cevir.py` / `kisitli_olcum.py` / `baseline_karsilastirma.py` / `esik_test.py` / `gurultu_testi.py` / `ses_test.py` / `ses_topla.py` — Veri üretimi, eğitim, nicemleme ve deney modülleri
 - `index.html` / `app.py` — Sunucusuz WebAssembly ONNX canlı web demosu
@@ -236,19 +246,19 @@ Depoda eğitilmiş model ağırlıkları (`komut_modeli.pt`, `komut_modeli_int8.
 
 ## Hızlı Çalıştırma
 
-1. **Tek Noktadan Sunum ve Test Menüsü (24 Seçenek):**
+1. **Tek Noktadan Sunum ve Test Menüsü (25 Seçenek):**
    ```bash
    cd ~/turkce-sesli-iha
    python demo_menu.py
    ```
 2. **Simülasyon Ortamı Seçenekleri:**
    - **2D Simülatör (Mission Planner, MAVProxy ve Canlı Kokpit için):** `cd ~/ardupilot/ArduCopter && sim_vehicle.py --console --map`
-   - **3D Gazebo (Engelli Kule Parkuru):** 1. sekmede `python ~/turkce-sesli-iha/gazebo_parkur_olustur.py && gz sim -r iha_engelli_pist.sdf`, 2. sekmede `cd ~/ardupilot/ArduCopter && sim_vehicle.py -v ArduCopter -f gazebo-iris --model JSON --map --console`
+   - **3D Gazebo (Engelli Kule ve Kargo Kutulu Parkur):** 1. sekmede `python ~/turkce-sesli-iha/gazebo_parkur_olustur.py && gz sim -r iha_engelli_pist.sdf`, 2. sekmede `cd ~/ardupilot/ArduCopter && sim_vehicle.py -v ArduCopter -f gazebo-iris --model JSON --map --console`
    - **Canlı Web Yer Kontrol Kokpiti (Normal / Uzun Sunum Sınırsız Pil):** `python kokpit_sunucu.py` veya `python kokpit_sunucu.py --pil-sinirsiz` -> `http://localhost:8080`
    - **Mission Planner:** Windows üzerinde `UDP` -> `CONNECT` -> Port `14550`
-3. **Eller Serbest, Yetkili Pilot Ses Biyometrisi ve Gerçek Donanım Profili:**
+3. **Eller Serbest, Havada Acil Kesme, Yetkili Pilot Ses Biyometrisi ve Gerçek Donanım Profili:**
    ```bash
-   python sesli_ucus.py --eller-serbest --ses-kimlik
+   python sesli_ucus.py --eller-serbest --havada-dinle --ses-kimlik
    python sesli_ucus.py --gercek-iha --baglanti /dev/ttyACM0
    ```
 4. **Otomatik Gönüllü Ses Senkronizasyonu, Şüpheli İnceleme ve Simülatörsüz Birim Testleri:**

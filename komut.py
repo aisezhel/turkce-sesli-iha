@@ -140,7 +140,7 @@ def dogrula(
     return True, ""
 
 
-def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinirsiz=False):
+def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinirsiz=False, kesme_olayi=None):
     h = yukseklik(b)
     if h is None:
         h = 0
@@ -173,7 +173,8 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
         irtifa = komut.get("irtifa", 5)
         if not kalk(b, irtifa, gercek_iha=gercek_iha):
             return (False, "Gerçek İHA kalkış kilidi") if detay_don else False
-        irtifa_bekle(b, irtifa)
+        if not irtifa_bekle(b, irtifa, kesme_olayi=kesme_olayi):
+            return (False, "Kalkış yarıda kesildi") if detay_don else False
     elif eylem == "in":
         in_(b)
         yere_inene_kadar_bekle(b, yazdir=yazdir)
@@ -187,7 +188,7 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
                 print(f"  [ENGELDEN KACINMA] {bilgi} -> Ara noktalar: {rota}")
             for wx, wy in rota:
                 konuma_git(b, wx, wy, h)
-                if not hedef_konum_bekle(b, wx, wy, tolerans=0.9):
+                if not hedef_konum_bekle(b, wx, wy, tolerans=0.9, kesme_olayi=kesme_olayi):
                     return (False, "Kaçınma rotası yarıda kesildi") if detay_don else False
         else:
             if yon == "ileri":
@@ -198,18 +199,21 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
                 git(b, 0, m, 0)
             elif yon == "sol":
                 git(b, 0, -m, 0)
-            hedef_konum_bekle(b, hx, hy)
+            if not hedef_konum_bekle(b, hx, hy, kesme_olayi=kesme_olayi):
+                return (False, "Öteleme yarıda kesildi") if detay_don else False
     elif eylem == "yuksel":
         git(b, 0, 0, -komut["mesafe"])
-        hedef_irtifa_bekle(b, h + komut["mesafe"])
+        if not hedef_irtifa_bekle(b, h + komut["mesafe"], kesme_olayi=kesme_olayi):
+            return (False, "Yükselme yarıda kesildi") if detay_don else False
     elif eylem == "alcal":
         git(b, 0, 0, komut["mesafe"])
-        hedef_irtifa_bekle(b, h - komut["mesafe"])
+        if not hedef_irtifa_bekle(b, h - komut["mesafe"], kesme_olayi=kesme_olayi):
+            return (False, "Alçalma yarıda kesildi") if detay_don else False
     elif eylem == "bekle":
         git(b, 0, 0, 0)
         time.sleep(1.5)
     elif eylem == "eve_don":
-        # Dönüş yolunda yasaklı kule varsa önce kule etrafından (0,0)'a güvenle dön, sonra in!
+        # Dönüş yolunda yasaklı kule varsa önce kule etrafından (0,0)'a güvenle dön, sonra in.
         if YASAKLI_BOLGELER and OTOMATIK_KACINMA and math.hypot(xy[0], xy[1]) > 1.5:
             donus_rota, bilgi = kacinma_rotasi_hesapla(xy, (0.0, 0.0), h, YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI)
             if donus_rota and len(donus_rota) > 1:
@@ -217,7 +221,7 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
                     print(f"  [GUVENLI DONUS] {bilgi} -> Ara noktalar: {donus_rota}")
                 for wx, wy in donus_rota:
                     konuma_git(b, wx, wy, h)
-                    if not hedef_konum_bekle(b, wx, wy, tolerans=1.0):
+                    if not hedef_konum_bekle(b, wx, wy, tolerans=1.0, kesme_olayi=kesme_olayi):
                         break
                 in_(b)
                 yere_inene_kadar_bekle(b, 90, yazdir=yazdir)
@@ -230,7 +234,8 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
         delta = komut["aci"] if komut["yon"] == "sag" else -komut["aci"]
         hedef_aci = (aci + delta) % 360
         don(b, komut["aci"], komut["yon"])
-        hedef_yon_bekle(b, hedef_aci)
+        if not hedef_yon_bekle(b, hedef_aci, kesme_olayi=kesme_olayi):
+            return (False, "Dönüş yarıda kesildi") if detay_don else False
     elif eylem == "hiz":
         hiz_ayarla(b, komut["deger"])
         time.sleep(0.5)

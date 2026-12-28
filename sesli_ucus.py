@@ -4,11 +4,17 @@ import datetime
 import os
 import re
 import time
-from ucus import baglan, yukseklik, mevcut_mod, konum, yon_acisi, batarya, gps_durumu, motor_acik_mi, ayar_yukle, git, konuma_git, hedef_konum_bekle
+from ucus import (
+    baglan, yukseklik, mevcut_mod, konum, yon_acisi, batarya, gps_durumu,
+    motor_acik_mi, ayar_yukle, git, konuma_git, hedef_konum_bekle,
+    hedef_irtifa_bekle, kiskac_komutu, in_,
+)
 from komut import calistir, YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI
 from onnx_motor import tahmin_guvenli, ses_tahmin_c, ayristir, duzelt
 from planlayici import zincir_coz, on_ucus_dogrula, zincir_plan_yazdir, uyanma_kelimesi_coz, UYANMA_KELIMELERI
 from otonom_gorev import otonom_komut_coz, alan_tarama_rotasi, cember_gozetleme_rotasi, hafiza_kaydet_nokta, hafizadan_rota_hesapla
+from kargo_gorev import kargo_komut_coz, kargo_gorev_planla, kargo_durumu_yukle, kargo_durum_guncelle, ALCALMA_IRTIFASI
+from acil_kesici import AcilSesKesici
 from ses_test import akilli_kaydet, yaziya_cevir
 from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi, tts_motoru
 from gurultu_filtre import wav_uyarlamali_filtrele
@@ -16,7 +22,7 @@ from ses_kimlik import pilot_dogrula, PROFIL_DOSYASI
 
 SAYI_IPUCU = "bir, iki, üç, dört, beş, altı, yedi, sekiz, dokuz, on, on beş, yirmi, 5, 10, 15, 20 metre."
 ONAY_IPUCU = "onayla, onaylıyorum, evet, tamam, iptal, hayır."
-UYANMA_IPUCU = "komut, asistan, İHA, drone, pilot, on metre kalk, beş metre ileri git, eve dön, bekle, yere in."
+UYANMA_IPUCU = "komut, asistan, İHA, drone, pilot, on metre kalk, beş metre ileri git, kutu a'yı al, eve dön, bekle, yere in."
 ONAY_KELIMELERI = ("onayla", "onaylıyorum", "onayliyorum", "onay", "evet", "tamam")
 IPTAL_KELIMELERI = ("iptal", "hayır", "hayir", "vazgeç", "vazgec", "dur", "yok")
 KOMUT_DISI_TEK = {"onayla", "onaylıyorum", "onay", "evet", "hayır", "hayir", "iptal", "tamam"}
@@ -94,6 +100,124 @@ def sesli_onay(dosya="onay.wav", ozet="", tts=True):
     return False, f"{sinif}(%{guven*100:.0f})"
 
 
+def _acil_kesme_uygula(b, kesici, args, tts_aktif):
+    """Havada anlık sesli kesme tetiklendiyse ilgili acil manevrayı hemen uygular."""
+    komut = kesici.tetiklenen_komut
+    if not komut:
+        return
+    print(f"\n  [HAVADA ACİL SESLİ KESME] '{komut}' algılandı (güven: %{kesici.tetiklenen_guven*100:.1f}, {kesici.tetiklenme_ms:.0f} ms)")
+    if komut == "bekle":
+        git(b, 0, 0, 0)
+        konus("Acil sesli kesme. Drone havada sabitlendi.", aktif=tts_aktif, yanki_bekle=0.1)
+    elif komut == "eve_don":
+        konus("Acil sesli kesme. Eve dönülüyor.", aktif=tts_aktif, yanki_bekle=0.1)
+        calistir(b, {"eylem": "eve_don"}, detay_don=False, gercek_iha=args.gercek_iha, pil_sinirsiz=getattr(args, "pil_sinirsiz", False))
+    elif komut == "in":
+        konus("Acil sesli kesme. İniş başlatıldı.", aktif=tts_aktif, yanki_bekle=0.1)
+        in_(b)
+    kara_kutu_yaz("HAVADA_KESME", komut, komut, kesici.tetiklenen_guven, kesici.tetiklenme_ms, "ACIL_KESME", "UYGULANDI", True)
+
+
+def _kargo_sesli_yurut(b, metin, kargo_komut, args, tts_aktif, t_bas):
+    """İşaret bırakma veya fiziksel kargo alma/bırakma/taşıma görevini MAV_CMD_DO_GRIPPER ile yürütür."""
+    h = yukseklik(b) or 0.0
+    xy = konum(b) or (0.0, 0.0)
+    mod = mevcut_mod(b) or "GUIDED"
+    bat = batarya(b)
+    bat_kontrol = None if getattr(args, "pil_sinirsiz", False) else (bat["yuzde"] if bat else None)
+    ms = (time.perf_counter() - t_bas) * 1000.0
+    durum = kargo_durumu_yukle()
+
+    if kargo_komut["eylem"] == "isaret_birak":
+        anahtar, kayit = hafiza_kaydet_nokta(kargo_komut["ad"], xy[0], xy[1], h)
+        print(f"  [İşaret Bırakıldı] '{anahtar}' -> ({kayit['x']}, {kayit['y']}, {kayit['irtifa']} m)")
+        konus(f"Konuma {anahtar} işareti bırakıldı.", aktif=tts_aktif)
+        kara_kutu_yaz("ISARET_WAYPOINT", metin, f"isaret {anahtar}", 1.0, ms, "OTOMATIK", "ONAYLANDI", True)
+        return
+
+    if h < 1.0 or mod != "GUIDED":
+        sebep = "Drone yerde, önce kalk." if h < 1.0 else f"Pilot devraldı (Mod: {mod})."
+        print("  [GÜVENLİK ENGELİ]", sebep)
+        konus(f"Güvenlik engeli. {sebep}", aktif=tts_aktif)
+        kara_kutu_yaz("KARGO_GOREV", metin, kargo_komut["eylem"], 1.0, ms, "-", sebep, False)
+        return
+
+    ok, plan, ozet = kargo_gorev_planla(
+        kargo_komut, xy, h, batarya_yuzde=bat_kontrol,
+        engeller=YASAKLI_BOLGELER, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI, durum=durum,
+    )
+    if not ok:
+        print("  [KARGO GÜVENLİK ENGELİ]", ozet)
+        konus(f"Kargo görevi reddedildi. {ozet}", aktif=tts_aktif)
+        kara_kutu_yaz("KARGO_GOREV", metin, kargo_komut["eylem"], 1.0, ms, "-", ozet, False)
+        return
+
+    print(f"  [KARGO GÖREVİ] {ozet}")
+    onay_ok, onay_etiket = sesli_onay(ozet=ozet, tts=tts_aktif)
+    if not onay_ok:
+        print("  İptal edildi.")
+        konus("Kargo görevi iptal edildi.", aktif=tts_aktif)
+        kara_kutu_yaz("KARGO_GOREV", metin, kargo_komut["eylem"], 1.0, ms, onay_etiket, "IPTAL", False)
+        return
+
+    konus("Onaylandı, kargo görevi başlıyor.", aktif=tts_aktif, yanki_bekle=0.1)
+    kesici = AcilSesKesici(aktif=getattr(args, "havada_dinle", False))
+    kesici.baslat()
+    tamam = True
+    try:
+        if plan["eylem"] in ("kargo_al", "kargo_tasi"):
+            for i, (wx, wy) in enumerate(plan["rota_al"], 1):
+                print(f"  >> [ALMA] Ara nokta {i}/{len(plan['rota_al'])} -> ({wx}, {wy})")
+                konuma_git(b, wx, wy, h)
+                if not hedef_konum_bekle(b, wx, wy, tolerans=1.1, sure=25, kesme_olayi=kesici.kesme_olayi):
+                    tamam = False
+                    break
+            if tamam:
+                kx, ky = plan["kargo_bilgi"]["x"], plan["kargo_bilgi"]["y"]
+                print(f"  >> [KISKAÇ] {plan['kargo_bilgi']['ad']} için {ALCALMA_IRTIFASI} m alçalınıyor...")
+                konuma_git(b, kx, ky, ALCALMA_IRTIFASI)
+                hedef_irtifa_bekle(b, ALCALMA_IRTIFASI, kesme_olayi=kesici.kesme_olayi)
+                kiskac_komutu(b, tut=True)
+                time.sleep(0.8)
+                kargo_durum_guncelle(durum, "al", kargo_ad=plan["kargo"])
+                print(f"  >> [KISKAÇ] {plan['kargo_bilgi']['ad']} kavrandı (MAV_CMD_DO_GRIPPER GRAB). {h:.1f} m yükseliniyor...")
+                konuma_git(b, kx, ky, h)
+                hedef_irtifa_bekle(b, h, kesme_olayi=kesici.kesme_olayi)
+
+        if tamam and plan["eylem"] in ("kargo_birak", "kargo_tasi"):
+            for i, (wx, wy) in enumerate(plan["rota_birak"], 1):
+                print(f"  >> [TESLİMAT] Ara nokta {i}/{len(plan['rota_birak'])} -> ({wx}, {wy})")
+                konuma_git(b, wx, wy, h)
+                if not hedef_konum_bekle(b, wx, wy, tolerans=1.1, sure=25, kesme_olayi=kesici.kesme_olayi):
+                    tamam = False
+                    break
+            if tamam:
+                hx, hy = plan["hedef_xy"]
+                print(f"  >> [KISKAÇ] '{plan['hedef_ad']}' noktasına {ALCALMA_IRTIFASI} m alçalınıyor...")
+                konuma_git(b, hx, hy, ALCALMA_IRTIFASI)
+                hedef_irtifa_bekle(b, ALCALMA_IRTIFASI, kesme_olayi=kesici.kesme_olayi)
+                kiskac_komutu(b, tut=False)
+                time.sleep(0.8)
+                kargo_durum_guncelle(durum, "birak", yeni_xy=(hx, hy))
+                print(f"  >> [KISKAÇ] Yük bırakıldı (MAV_CMD_DO_GRIPPER RELEASE). {h:.1f} m yükseliniyor...")
+                konuma_git(b, hx, hy, h)
+                hedef_irtifa_bekle(b, h, kesme_olayi=kesici.kesme_olayi)
+    except KeyboardInterrupt:
+        tamam = False
+        print("\n  ACİL DURDURMA (Ctrl+C): Drone havada sabitleniyor.")
+        git(b, 0, 0, 0)
+        konus("Acil durdurma. Drone havada sabitlendi.", aktif=tts_aktif, yanki_bekle=0.1)
+    finally:
+        kesici.durdur()
+
+    if kesici.kesme_olayi.is_set():
+        _acil_kesme_uygula(b, kesici, args, tts_aktif)
+        return
+    kara_kutu_yaz("KARGO_GOREV", metin, plan["eylem"], 1.0, ms, onay_etiket, ozet if tamam else "DURDURULDU", tamam)
+    if tamam:
+        konus("Kargo görevi tamamlandı.", aktif=tts_aktif, yanki_bekle=0.1)
+
+
 def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None, t_bas=None):
     """Alınan ses kaydını veya çözülmüş metni hibrit güvenlik ve onay hattından geçirip uygular."""
     if t_bas is None:
@@ -135,9 +259,16 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
             print("  Önce bir uçuş komutu söyle (onay kelimesi tek başına komut değildir).")
             return
 
+        # 1) İşaret (Waypoint) ve Fiziksel Kargo (Pick-and-Place) görevleri
+        kargo_k = kargo_komut_coz(metin)
+        if kargo_k is not None:
+            _kargo_sesli_yurut(b, metin, kargo_k, args, tts_aktif, t_bas)
+            return
+
+        # 2) Otonom SAR Tarama, 360° Çember ve Konum Hafızası görevleri
         otonom = otonom_komut_coz(metin)
         if otonom is not None:
-            _otonom_sesli_yurut(b, metin, otonom, tts_aktif, t_bas)
+            _otonom_sesli_yurut(b, metin, otonom, args, tts_aktif, t_bas)
             return
 
         adimlar, hata = zincir_coz(metin, guven_esigi=GUVEN_ESIGI)
@@ -204,33 +335,46 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
         kara_kutu_yaz(yol, metin, ozet_ham, min_g, gecikme_ms, onay_etiket, "IPTAL", False)
         return
 
-    # 5) SIRALI UÇUŞ + KARA KUTU (Ctrl+C acil havada durdurma korumalı)
+    # 5) SIRALI UÇUŞ + HAVADA ACİL SESLİ KESME + KARA KUTU
     konus("Onaylandı, uygulanıyor.", aktif=tts_aktif, yanki_bekle=0.1)
+    kesici = AcilSesKesici(aktif=getattr(args, "havada_dinle", False))
+    kesici.baslat()
     tamam_mi = True
     try:
         for a in adimlar:
+            if kesici.kesme_olayi.is_set():
+                tamam_mi = False
+                break
             if len(adimlar) > 1:
                 print(f"  >> Adım {a['no']}/{len(adimlar)} uygulanıyor: {a['komut']}")
             ok, sebep = calistir(
                 b, a["komut"], detay_don=True, gercek_iha=args.gercek_iha,
                 pil_sinirsiz=getattr(args, "pil_sinirsiz", False),
+                kesme_olayi=kesici.kesme_olayi,
             )
             kara_kutu_yaz(yol, a["metin"], a["ham"], a["guven"], a["ms"] if len(adimlar) > 1 else gecikme_ms, onay_etiket, sebep, ok)
             if not ok:
                 tamam_mi = False
-                print("  Zincir güvenlik nedeniyle durduruldu.")
-                konus(f"Uçuş durduruldu. {sebep}", aktif=tts_aktif, yanki_bekle=0.1)
+                if not kesici.kesme_olayi.is_set():
+                    print("  Zincir güvenlik nedeniyle durduruldu.")
+                    konus(f"Uçuş durduruldu. {sebep}", aktif=tts_aktif, yanki_bekle=0.1)
                 break
     except KeyboardInterrupt:
         tamam_mi = False
         print("\n  ACİL DURDURMA (Ctrl+C): Drone havada sabitleniyor.")
         git(b, 0, 0, 0)
         konus("Acil durdurma. Drone havada sabitlendi.", aktif=tts_aktif, yanki_bekle=0.1)
+    finally:
+        kesici.durdur()
+
+    if kesici.kesme_olayi.is_set():
+        _acil_kesme_uygula(b, kesici, args, tts_aktif)
+        return
     if tamam_mi:
         konus("Görev tamamlandı.", aktif=tts_aktif, yanki_bekle=0.1)
 
 
-def _otonom_sesli_yurut(b, metin, otonom, tts_aktif, t_bas):
+def _otonom_sesli_yurut(b, metin, otonom, args, tts_aktif, t_bas):
     h = yukseklik(b) or 0.0
     xy = konum(b) or (0.0, 0.0)
     mod = mevcut_mod(b) or "GUIDED"
@@ -273,12 +417,17 @@ def _otonom_sesli_yurut(b, metin, otonom, tts_aktif, t_bas):
         return
 
     konus("Onaylandı, otonom görev başlıyor.", aktif=tts_aktif, yanki_bekle=0.1)
+    kesici = AcilSesKesici(aktif=getattr(args, "havada_dinle", False))
+    kesici.baslat()
     tamam = True
     try:
         for i, (wx, wy) in enumerate(rota, 1):
+            if kesici.kesme_olayi.is_set():
+                tamam = False
+                break
             print(f"  >> Ara nokta {i}/{len(rota)} -> ({wx}, {wy})")
             konuma_git(b, wx, wy, h)
-            if not hedef_konum_bekle(b, wx, wy, tolerans=1.1, sure=25):
+            if not hedef_konum_bekle(b, wx, wy, tolerans=1.1, sure=25, kesme_olayi=kesici.kesme_olayi):
                 tamam = False
                 break
     except KeyboardInterrupt:
@@ -286,6 +435,12 @@ def _otonom_sesli_yurut(b, metin, otonom, tts_aktif, t_bas):
         print("\n  ACİL DURDURMA (Ctrl+C): Drone havada sabitleniyor.")
         git(b, 0, 0, 0)
         konus("Acil durdurma. Drone havada sabitlendi.", aktif=tts_aktif, yanki_bekle=0.1)
+    finally:
+        kesici.durdur()
+
+    if kesici.kesme_olayi.is_set():
+        _acil_kesme_uygula(b, kesici, args, tts_aktif)
+        return
     kara_kutu_yaz("OTONOM_GOREV", metin, f"{e} ({len(rota)} nokta)", 1.0, ms, onay_etiket, ozet if tamam else "DURDURULDU", tamam)
     if tamam:
         konus("Otonom görev tamamlandı.", aktif=tts_aktif, yanki_bekle=0.1)
@@ -293,7 +448,7 @@ def _otonom_sesli_yurut(b, metin, otonom, tts_aktif, t_bas):
 
 if __name__ == "__main__":
     ayar = ayar_yukle()
-    p = argparse.ArgumentParser(description="Türkçe Sesli Komutla İHA Kontrolü (Sim-to-Real + Eller Serbest + TTS)")
+    p = argparse.ArgumentParser(description="Türkçe Sesli Komutla İHA Kontrolü (v5.1 Sim-to-Real + Kargo + Havada Kesme)")
     p.add_argument("--baglanti", default=ayar.get("baglanti", "tcp:127.0.0.1:5762"),
                    help="MAVLink adresi (örn: tcp:127.0.0.1:5762, /dev/ttyACM0, udpin:0.0.0.0:14550)")
     p.add_argument("--baud", type=int, default=ayar.get("baud", 57600), help="Seri port baud hızı")
@@ -303,6 +458,8 @@ if __name__ == "__main__":
                    help="Klavyesiz (wake-word) sürekli dinleme modu: 'komut / asistan / iha / drone' ile uyanır")
     p.add_argument("--ses-kimlik", action="store_true",
                    help="7. Güvenlik Katmanı: Yalnızca kayıtlı yetkili pilotun sesini kabul eder (pilot_ses_profili.json)")
+    p.add_argument("--havada-dinle", action="store_true",
+                   help="Uzun görev uçuşu sırasında arka planda Model C ile 'bekle / eve dön / in' acil kesmesini dinler")
     p.add_argument("--pil-sinirsiz", action="store_true",
                    help="Yalnızca uzun simülasyon sunumları için pil kilidini devre dışı bırakır (gerçek İHA'da yasaktır)")
     p.add_argument("--sessiz", action="store_true", help="Çevrimdışı Türkçe sesli geri bildirimi (TTS) kapatır")
@@ -315,7 +472,9 @@ if __name__ == "__main__":
     b = baglan(adres=args.baglanti, baud=args.baud)
     if args.pil_sinirsiz:
         from pymavlink import mavutil
-        b.mav.param_set_send(b.target_system, b.target_component, b"BATT_MONITOR", 0.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+        b.mav.param_set_send(b.target_system, b.target_component, b"BATT_CAPACITY", 999999.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+        b.mav.param_set_send(b.target_system, b.target_component, b"BATT_FS_LOW_ACT", 0.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+        b.mav.param_set_send(b.target_system, b.target_component, b"BATT_FS_CRT_ACT", 0.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
     bat = batarya(b)
     gps = gps_durumu(b)
     mod = mevcut_mod(b) or "?"
@@ -324,11 +483,13 @@ if __name__ == "__main__":
     gps_yazi = f"Fix={gps['fix']}, {gps['uydu']} uydu" if gps else "Bilinmiyor"
     dinleme_modu = f"ELLER SERBEST (Uyanma: {', '.join(UYANMA_KELIMELERI)})" if args.eller_serbest else "BAS-KONUŞ (Enter)"
 
-    print("\n=== SAF ONNX 8-BİT HİBRİT İHA KONTROLÜ (v5.0 · 7 Katmanlı Güvenlik) ===")
+    print("\n=== SAF ONNX 8-BİT HİBRİT İHA KONTROLÜ (v5.1 · 7 Katmanlı Güvenlik + Kargo + Barge-In) ===")
     if args.pil_sinirsiz:
         print("  Pil Modu  : SINIRSIZ PIL UZUN SUNUM MODU (Yalnızca SITL)")
     if args.ses_kimlik:
         print(f"  Biyometri : 7. KATMAN AKTİF ({PROFIL_DOSYASI})")
+    if args.havada_dinle:
+        print("  Acil Kesme: HAVADA SESLİ KESME AKTİF (Model C ~200 ms: bekle / eve dön / in)")
     print(f"  Profil    : {profil_yazi}")
     print(f"  Dinleme   : {dinleme_modu}")
     print(f"  Bağlantı  : {args.baglanti}")
@@ -382,7 +543,7 @@ if __name__ == "__main__":
             if secim.strip().lower() == "q":
                 break
 
-            print("  Konuşabilirsin (tekli veya 've / sonra' ile çoklu komut)...")
+            print("  Konuşabilirsin (tekli, tekrarlı '2 defa ...', zincirleme veya 'kutu a'yı al ve b işaretine götür')...")
             if not akilli_kaydet("komut.wav", maks_sure=6.5, bekleme_suresi=8.0, sessizlik_sn=0.75):
                 print("  Ses algılanamadı.")
                 continue

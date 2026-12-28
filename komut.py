@@ -140,7 +140,7 @@ def dogrula(
     return True, ""
 
 
-def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinirsiz=False, kesme_olayi=None):
+def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinirsiz=False, kesme_olayi=None, engeller=None):
     h = yukseklik(b)
     if h is None:
         h = 0
@@ -153,6 +153,7 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
     gps_fix = gps["fix"] if gps else None
     gps_uydu = gps["uydu"] if gps else None
     armed = motor_acik_mi(b) if gercek_iha else None
+    aktif_engeller = YASAKLI_BOLGELER if engeller is None else engeller
 
     if bat_yuzde is not None and 0 <= bat_yuzde < KRITIK_BATARYA and h >= 1 and komut.get("eylem") not in ("in", "eve_don"):
         if yazdir:
@@ -161,7 +162,7 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
     ok, sebep = dogrula(
         komut, h, mod=mod, xy=xy, aci_deg=aci,
         batarya_yuzde=bat_yuzde, gps_fix=gps_fix, gps_uydu=gps_uydu,
-        gercek_iha=gercek_iha, motor_acik=armed,
+        gercek_iha=gercek_iha, motor_acik=armed, engeller=aktif_engeller,
     )
     if not ok:
         if yazdir:
@@ -182,7 +183,7 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
         m = komut["mesafe"]
         yon = komut["yon"]
         hx, hy = hedef_xy_hesapla(xy, aci, yon, m)
-        rota, bilgi = kacinma_rotasi_hesapla(xy, (hx, hy), h, YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI)
+        rota, bilgi = kacinma_rotasi_hesapla(xy, (hx, hy), h, aktif_engeller, MAX_YARICAP, ENGEL_PAYI)
         if rota and len(rota) > 1:
             if yazdir:
                 print(f"  [ENGELDEN KACINMA] {bilgi} -> Ara noktalar: {rota}")
@@ -214,8 +215,8 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinir
         time.sleep(1.5)
     elif eylem == "eve_don":
         # Dönüş yolunda yasaklı kule varsa önce kule etrafından (0,0)'a güvenle dön, sonra in.
-        if YASAKLI_BOLGELER and OTOMATIK_KACINMA and math.hypot(xy[0], xy[1]) > 1.5:
-            donus_rota, bilgi = kacinma_rotasi_hesapla(xy, (0.0, 0.0), h, YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI)
+        if aktif_engeller and OTOMATIK_KACINMA and math.hypot(xy[0], xy[1]) > 1.5:
+            donus_rota, bilgi = kacinma_rotasi_hesapla(xy, (0.0, 0.0), h, aktif_engeller, MAX_YARICAP, ENGEL_PAYI)
             if donus_rota and len(donus_rota) > 1:
                 if yazdir:
                     print(f"  [GUVENLI DONUS] {bilgi} -> Ara noktalar: {donus_rota}")

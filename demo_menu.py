@@ -19,10 +19,10 @@ def calistir_komut(cmd):
 
 def menu_yazdir():
     print("\n" + "=" * 72)
-    print("  TÜRKÇE SESLİ KOMUTLA İHA KONTROLÜ — SUNUM VE DOĞRULAMA MENÜSÜ (v5.1)")
+    print("  TÜRKÇE SESLİ KOMUTLA İHA KONTROLÜ — SUNUM VE DOĞRULAMA MENÜSÜ (v5.2)")
     print("=" * 72)
     print("  [Simülatör Gerektirmeyen Test ve Ölçümler]")
-    print("   1) Otomatik Güvenlik, Kargo, Döngü, Biyometri ve ONNX Testleri (40 test)")
+    print("   1) Otomatik Güvenlik, Kargo, Döngü, Biyometri ve ONNX Testleri (41 test)")
     print("   2) Saf ONNX + NumPy Canlı Motor ve Bellek Ölçümü (PyTorch yok)")
     print("   3) Tek Çekirdek (1 CPU) Kısıtlı Kaynak Ölçümü")
     print("   4) Klasik ML (TF-IDF + SVM/LogReg) vs Model B1 Karşılaştırması")

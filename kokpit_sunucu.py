@@ -37,7 +37,7 @@ from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi
 class CanliIhaKopru:
     """ArduPilot SITL/Pixhawk ile tek soket üzerinden iş parçacığı güvenli canlı telemetri ve komut köprüsü."""
 
-    def __init__(self, adres=None, baud=None, gercek_iha=False, pil_sinirsiz=False):
+    def __init__(self, adres=None, baud=None, gercek_iha=False, pil_sinirsiz=False, engelsiz=False):
         self.ayar = ayar_yukle()
         self.adres = adres or self.ayar.get("baglanti", "tcp:127.0.0.1:5762")
         self.baud = baud or self.ayar.get("baud", 57600)
@@ -45,7 +45,9 @@ class CanliIhaKopru:
         self.pil_sinirsiz = pil_sinirsiz and (not gercek_iha)
         self.otomatik_kacinma = self.ayar.get("otomatik_kacinma", True)
         self.tts_aktif = self.ayar.get("sesli_geribildirim", True) and tts_hazir_mi()
-        self.engeller = self.ayar.get("yasakli_bolgeler", YASAKLI_BOLGELER)
+        self._tum_engeller = self.ayar.get("yasakli_bolgeler", YASAKLI_BOLGELER)
+        self.engeller_aktif = not engelsiz
+        self.engeller = list(self._tum_engeller) if self.engeller_aktif else []
 
         self.b = baglan(adres=self.adres, baud=self.baud)
         if self.pil_sinirsiz:
@@ -113,6 +115,7 @@ class CanliIhaKopru:
             veri["hayalet_iz"] = list(self.durum["hayalet_iz"])
             veri["kayitlar"] = list(self.durum["kayitlar"][-25:])
             veri["engeller"] = self.engeller
+            veri["engeller_aktif"] = self.engeller_aktif
             veri["hafiza"] = tum_isaretleri_getir()
             kd = kargo_durumu_yukle()
             veri["kargolar"] = kd.get("kargolar", {})
@@ -299,7 +302,7 @@ class CanliIhaKopru:
             ok, hata_no, sebep = on_ucus_dogrula(
                 adimlar, d["alt"], mod=d["mod"], xy=(d["x"], d["y"]), aci_deg=d["yaw"],
                 batarya_yuzde=bat_kontrol, gps_fix=d["gps_fix"], gps_uydu=d["gps_uydu"],
-                gercek_iha=self.gercek_iha, motor_acik=d["armed"],
+                gercek_iha=self.gercek_iha, motor_acik=d["armed"], engeller=self.engeller,
             )
             # Katı mod seçiliyse (otomatik_kacinma=False) engel çarpışmasını ayrıca denetle
             if ok and not self.otomatik_kacinma:
@@ -719,7 +722,8 @@ KOKPIT_HTML = """<!DOCTYPE html>
     <div class="panel">
       <div class="phead">
         <span class="ptitle">Komut ve Güvenlik Merkezi</span>
-        <div style="display:flex;gap:6px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn-sm btn-active" id="btnEngel" onclick="toggleAyar('engeller')">Kuleler: Açık</button>
           <button class="btn-sm btn-active" id="btnKacin" onclick="toggleAyar('kacinma')">Kaçınma: Açık</button>
           <button class="btn-sm btn-active" id="btnTts" onclick="toggleAyar('tts')">Ses: Açık</button>
         </div>
@@ -815,6 +819,8 @@ function ciz(d) {
   arm.classList.toggle("ok", d.armed);
   document.getElementById("busyTag").textContent = d.mesgul ? "Uçuş Sürüyor..." : "Hazır";
 
+  const be = document.getElementById("btnEngel");
+  if (be) { be.textContent = d.engeller_aktif ? "Kuleler: Açık" : "Kuleler: Kapalı"; be.classList.toggle("btn-active", !!d.engeller_aktif); }
   const bk = document.getElementById("btnKacin");
   bk.textContent = d.otomatik_kacinma ? "Kaçınma: Açık" : "Kaçınma: Katı Red";
   bk.classList.toggle("btn-active", d.otomatik_kacinma);
@@ -995,6 +1001,9 @@ def sunucu_baslat(kopru, port=8080):
                     kopru.otomatik_kacinma = not kopru.otomatik_kacinma
                 elif alan == "tts":
                     kopru.tts_aktif = not kopru.tts_aktif
+                elif alan == "engeller":
+                    kopru.engeller_aktif = not kopru.engeller_aktif
+                    kopru.engeller = list(kopru._tum_engeller) if kopru.engeller_aktif else []
                 self._json({"ok": True})
             elif self.path == "/api/temizle":
                 with kopru.kilit:
@@ -1023,6 +1032,7 @@ if __name__ == "__main__":
     p.add_argument("--baglanti", default=None)
     p.add_argument("--gercek-iha", action="store_true")
     p.add_argument("--pil-sinirsiz", action="store_true", help="Uzun simülasyon sunumlarında pil düşüşü kilidini kapatır (gerçek İHA'da yasaktır)")
+    p.add_argument("--engelsiz", action="store_true", help="Engelsiz açık pist / 2D harita modu: 3B yasaklı kuleleri kapatır")
     args = p.parse_args()
-    kopru = CanliIhaKopru(adres=args.baglanti, gercek_iha=args.gercek_iha, pil_sinirsiz=args.pil_sinirsiz)
+    kopru = CanliIhaKopru(adres=args.baglanti, gercek_iha=args.gercek_iha, pil_sinirsiz=args.pil_sinirsiz, engelsiz=args.engelsiz)
     sunucu_baslat(kopru, port=args.port)

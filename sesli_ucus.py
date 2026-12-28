@@ -142,9 +142,10 @@ def _kargo_sesli_yurut(b, metin, kargo_komut, args, tts_aktif, t_bas):
         kara_kutu_yaz("KARGO_GOREV", metin, kargo_komut["eylem"], 1.0, ms, "-", sebep, False)
         return
 
+    aktif_engeller = [] if getattr(args, "engelsiz", False) else YASAKLI_BOLGELER
     ok, plan, ozet = kargo_gorev_planla(
         kargo_komut, xy, h, batarya_yuzde=bat_kontrol,
-        engeller=YASAKLI_BOLGELER, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI, durum=durum,
+        engeller=aktif_engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI, durum=durum,
     )
     if not ok:
         print("  [KARGO GÜVENLİK ENGELİ]", ozet)
@@ -301,6 +302,7 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
     bat = batarya(b)
     gps = gps_durumu(b)
     bat_yuzde_kontrol = None if getattr(args, "pil_sinirsiz", False) else (bat["yuzde"] if bat else None)
+    aktif_engeller = [] if getattr(args, "engelsiz", False) else YASAKLI_BOLGELER
     plan_ok, hata_no, plan_sebep = on_ucus_dogrula(
         adimlar, h, mod=mod, xy=xy, aci_deg=aci,
         batarya_yuzde=bat_yuzde_kontrol,
@@ -308,6 +310,7 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
         gps_uydu=(gps["uydu"] if gps else None),
         gercek_iha=args.gercek_iha,
         motor_acik=(motor_acik_mi(b) if args.gercek_iha else None),
+        engeller=aktif_engeller,
     )
 
     if len(adimlar) > 1:
@@ -351,6 +354,7 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
                 b, a["komut"], detay_don=True, gercek_iha=args.gercek_iha,
                 pil_sinirsiz=getattr(args, "pil_sinirsiz", False),
                 kesme_olayi=kesici.kesme_olayi,
+                engeller=aktif_engeller,
             )
             kara_kutu_yaz(yol, a["metin"], a["ham"], a["guven"], a["ms"] if len(adimlar) > 1 else gecikme_ms, onay_etiket, sebep, ok)
             if not ok:
@@ -395,12 +399,13 @@ def _otonom_sesli_yurut(b, metin, otonom, args, tts_aktif, t_bas):
         kara_kutu_yaz("OTONOM_GOREV", metin, e, 1.0, ms, "-", sebep, False)
         return
 
+    aktif_engeller = [] if getattr(args, "engelsiz", False) else YASAKLI_BOLGELER
     if e == "alan_tara":
-        rota, ozet = alan_tarama_rotasi(xy, boyut=otonom["boyut"], irtifa=h, engeller=YASAKLI_BOLGELER, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+        rota, ozet = alan_tarama_rotasi(xy, boyut=otonom["boyut"], irtifa=h, engeller=aktif_engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
     elif e == "cember_tara":
-        rota, ozet = cember_gozetleme_rotasi(xy, yaricap=otonom["yaricap"], irtifa=h, engeller=YASAKLI_BOLGELER, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+        rota, ozet = cember_gozetleme_rotasi(xy, yaricap=otonom["yaricap"], irtifa=h, engeller=aktif_engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
     else:
-        rota, ozet = hafizadan_rota_hesapla(otonom["ad"], xy, h, engeller=YASAKLI_BOLGELER, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+        rota, ozet = hafizadan_rota_hesapla(otonom["ad"], xy, h, engeller=aktif_engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
 
     if not rota:
         print("  Reddedildi:", ozet)
@@ -462,6 +467,8 @@ if __name__ == "__main__":
                    help="Uzun görev uçuşu sırasında arka planda Model C ile 'bekle / eve dön / in' acil kesmesini dinler")
     p.add_argument("--pil-sinirsiz", action="store_true",
                    help="Yalnızca uzun simülasyon sunumları için pil kilidini devre dışı bırakır (gerçek İHA'da yasaktır)")
+    p.add_argument("--engelsiz", action="store_true",
+                   help="Engelsiz açık pist / 2D harita modu: 3B yasaklı kuleleri devre dışı bırakır")
     p.add_argument("--sessiz", action="store_true", help="Çevrimdışı Türkçe sesli geri bildirimi (TTS) kapatır")
     args = p.parse_args()
     if args.gercek_iha and args.pil_sinirsiz:
@@ -490,6 +497,8 @@ if __name__ == "__main__":
         print(f"  Biyometri : 7. KATMAN AKTİF ({PROFIL_DOSYASI})")
     if args.havada_dinle:
         print("  Acil Kesme: HAVADA SESLİ KESME AKTİF (Model C ~200 ms: bekle / eve dön / in)")
+    if args.engelsiz:
+        print("  Parkur    : ENGELSİZ AÇIK PİST (3B yasaklı kuleler kapalı)")
     print(f"  Profil    : {profil_yazi}")
     print(f"  Dinleme   : {dinleme_modu}")
     print(f"  Bağlantı  : {args.baglanti}")

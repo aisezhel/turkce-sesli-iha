@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Türkçe Sesli Sürü İHA Kontrolü — 3 İHA Formasyon ve 3B Kaçınma</title>
+  <title>Türkçe Sesli Sürü İHA Kontrolü — Dinamik Filo ve 3B Kaçınma</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -18,43 +18,70 @@
       font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",sans-serif;
       -webkit-font-smoothing:antialiased; padding:26px 16px; display:flex; justify-content:center; align-items:flex-start;
     }
-    .shell { width:100%; max-width:1140px; background:var(--card); border:1px solid var(--border); border-radius:24px; padding:30px 32px; box-shadow:0 4px 28px rgba(0,0,0,0.04); }
+    .shell { width:100%; max-width:1160px; background:var(--card); border:1px solid var(--border); border-radius:24px; padding:30px 32px; box-shadow:0 4px 28px rgba(0,0,0,0.04); }
     header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:18px; margin-bottom:20px; }
     h1 { margin:0; font-size:1.6rem; font-weight:700; letter-spacing:-0.03em; color:#000000; }
     .sub { color:var(--muted); font-size:0.88rem; margin-top:4px; }
-    .grid { display:grid; grid-template-columns:1.05fr 1.15fr; gap:20px; }
+    .grid { display:grid; grid-template-columns:1.06fr 1.14fr; gap:20px; }
     .grid > * { min-width:0; }
     @media (max-width:880px) { .grid { grid-template-columns:1fr; } }
     @media (max-width:600px) { body { padding:12px 8px; } .shell { padding:18px 14px; border-radius:18px; } .panel { padding:14px; } }
     .panel { background:var(--sub); border:1px solid var(--border); border-radius:20px; padding:20px; }
-    .ptitle { font-size:0.95rem; font-weight:700; letter-spacing:-0.02em; color:#000000; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; }
+    .ptitle { font-size:0.95rem; font-weight:700; letter-spacing:-0.02em; color:#000000; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+    .tabs {
+      display:flex; flex-wrap:wrap; align-items:center; gap:5px;
+      background:var(--btn); border:1px solid var(--border); border-radius:14px; padding:5px; margin-bottom:12px;
+    }
+    .tab {
+      border:none; background:transparent; color:var(--muted); border-radius:10px;
+      padding:7px 12px; font-family:inherit; font-size:0.8rem; font-weight:600; cursor:pointer;
+      transition:background 0.15s, color 0.15s;
+    }
+    .tab:hover { color:var(--text); }
+    .tab.active { background:#FFFFFF; color:#000000; box-shadow:0 1px 4px rgba(0,0,0,0.08); }
+    .tab-add {
+      margin-left:auto; border:1px dashed var(--border-s); background:transparent; color:var(--accent);
+      border-radius:10px; padding:6px 11px; font-family:inherit; font-size:0.79rem; font-weight:600; cursor:pointer;
+    }
+    .tab-add:hover { background:rgba(0,113,227,0.08); }
+    .add-box {
+      display:none; gap:8px; align-items:center; flex-wrap:wrap;
+      background:#FFFFFF; border:1px solid var(--border); border-radius:14px; padding:10px 12px; margin-bottom:12px;
+    }
+    .add-box.open { display:flex; }
+    .add-box input { flex:1; min-width:140px; padding:7px 12px; font-size:0.83rem; }
     .row { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
-    input { flex:1; min-width:180px; background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:10px 16px; border-radius:9999px; font-family:inherit; font-size:0.9rem; outline:none; }
+    input { flex:1; min-width:160px; background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:10px 16px; border-radius:9999px; font-family:inherit; font-size:0.9rem; outline:none; }
     input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,113,227,0.12); }
     button { border:1px solid var(--border-s); border-radius:9999px; padding:9px 15px; font-family:inherit; font-weight:600; font-size:0.82rem; cursor:pointer; background:#FFFFFF; color:var(--text); transition:background 0.15s; }
     button:hover { background:var(--btn-h); }
+    .btn-sm { padding:6px 12px; font-size:0.78rem; }
     .btn-p { background:#1D1D1F; color:#FFFFFF; border-color:#1D1D1F; }
     .btn-p:hover { background:#000000; }
     .btn-mic.rec { background:#D93025; border-color:#D93025; color:#FFFFFF; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
-    .chip { background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:6px 12px; border-radius:9999px; font-size:0.78rem; font-weight:500; cursor:pointer; }
+    .chip { background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:6px 12px; border-radius:9999px; font-size:0.79rem; font-weight:500; cursor:pointer; }
     .chip:hover { background:var(--btn-h); }
-    .chip.sel { background:#1D1D1F; color:#FFFFFF; border-color:#1D1D1F; }
     .status { padding:11px 14px; border-radius:14px; background:#FFFFFF; border:1px solid var(--border); font-size:0.84rem; font-weight:600; margin-bottom:12px; }
     .status.ok { background:#EDF7F0; border-color:#C7E8D1; color:#137333; }
     .status.err { background:#FDF2F2; border-color:#F5C2C0; color:#C5221F; }
-    .uav-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
-    .uav { background:#FFFFFF; border:1px solid var(--border); border-radius:14px; padding:10px 11px; font-size:0.77rem; line-height:1.45; cursor:pointer; }
+    .uav-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:8px; margin-bottom:12px; }
+    .uav { background:#FFFFFF; border:1px solid var(--border); border-radius:14px; padding:10px 11px; font-size:0.77rem; line-height:1.45; cursor:pointer; position:relative; }
     .uav.active { border-color:var(--accent); box-shadow:0 0 0 2px rgba(0,113,227,0.14); }
-    .uav b { display:block; font-size:0.86rem; margin-bottom:3px; }
+    .uav-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:3px; }
+    .uav-top b { font-size:0.86rem; }
+    .uav-del { border:none; background:transparent; color:var(--muted); padding:0 4px; font-size:0.9rem; line-height:1; border-radius:6px; }
+    .uav-del:hover { color:#D93025; background:rgba(217,48,37,0.08); }
     canvas { width:100%; height:auto; aspect-ratio:560/390; background:#FFFFFF; border:1px solid var(--border); border-radius:16px; display:block; }
-    .sel-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; font-size:0.76rem; color:var(--muted); }
     footer { margin-top:20px; padding-top:14px; border-top:1px solid var(--border); text-align:center; color:var(--muted); font-size:0.79rem; }
     footer a { color:var(--accent); text-decoration:none; font-weight:500; }
     html[data-theme="dark"] { --bg:#000000; --card:#161618; --sub:#1C1C1E; --btn:#242426; --btn-h:#2E2E30; --border:#2C2C2E; --border-s:#3A3A3C; --text:#F5F5F7; --muted:#8E8E93; --accent:#0A84FF; }
     html[data-theme="dark"] h1, html[data-theme="dark"] .ptitle { color:#FFFFFF; }
-    html[data-theme="dark"] input, html[data-theme="dark"] button, html[data-theme="dark"] .chip, html[data-theme="dark"] .status, html[data-theme="dark"] .uav { background:#242426; color:#F5F5F7; border-color:#3A3A3C; }
-    html[data-theme="dark"] .btn-p, html[data-theme="dark"] .chip.sel { background:#FFFFFF; color:#000000; border-color:#FFFFFF; }
+    html[data-theme="dark"] input, html[data-theme="dark"] button, html[data-theme="dark"] .chip, html[data-theme="dark"] .status, html[data-theme="dark"] .uav, html[data-theme="dark"] .add-box { background:#242426; color:#F5F5F7; border-color:#3A3A3C; }
+    html[data-theme="dark"] .tabs { background:#161618; border-color:#2C2C2E; }
+    html[data-theme="dark"] .tab { color:#8E8E93; background:transparent; }
+    html[data-theme="dark"] .tab.active { background:#2C2C2E; color:#FFFFFF; }
+    html[data-theme="dark"] .btn-p { background:#FFFFFF; color:#000000; border-color:#FFFFFF; }
     html[data-theme="dark"] .status.ok { background:#0E2216; border-color:#1F4E32; color:#86EFAC; }
     html[data-theme="dark"] .status.err { background:#261010; border-color:#5C1D1D; color:#FCA5A5; }
     html[data-theme="dark"] canvas { background:#0A0A0C; border-color:#2C2C2E; }
@@ -65,7 +92,7 @@
   <header>
     <div>
       <h1>Türkçe Sesli Çoklu İHA Sürü Kontrolü</h1>
-      <div class="sub">Çağrı kodlu 3 İHA (Alfa · Bravo · Charlie), yönlü uçuş, V/Üçgen/Çizgi formasyonları, 3.5 m İHA-arası ayırma ve 3B kule kaçınma</div>
+      <div class="sub">Sekmeli dinamik filo yönetimi, yönlü uçuş, V/Üçgen/Çizgi formasyonları, 3.5 m ayırma ve 3B kule kaçınma</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;">
       <button onclick="sifirla()">Sürüyü Sıfırla</button>
@@ -76,39 +103,33 @@
   <div class="grid">
     <div class="panel">
       <div class="ptitle"><span>Sürü Komut Merkezi</span></div>
-      <div class="sel-bar">
-        <span>Varsayılan Hedef:</span>
-        <span class="chip sel" id="tgt-hepsi" onclick="hedefSec('hepsi')">Tüm Sürü</span>
-        <span class="chip" id="tgt-alfa" onclick="hedefSec('alfa')">Alfa</span>
-        <span class="chip" id="tgt-bravo" onclick="hedefSec('bravo')">Bravo</span>
-        <span class="chip" id="tgt-charlie" onclick="hedefSec('charlie')">Charlie</span>
+
+      <div class="tabs" id="tabBar"></div>
+
+      <div class="add-box" id="addBox">
+        <input id="newUavName" placeholder="İHA adı (boşsa otomatik: Delta, Echo...)" onkeydown="if(event.key==='Enter') ihaEkle()" />
+        <button class="btn-sm btn-p" onclick="ihaEkle()">Ekle</button>
+        <button class="btn-sm" onclick="toggleAddBox(false)">Vazgeç</button>
       </div>
+
       <div class="row">
-        <input id="cmd" placeholder="Örnek: bravo 5 metre kalk, bravo 60 derece sağa dön, tüm sürü v formasyonu al..." onkeydown="if(event.key==='Enter') calistir()" />
+        <input id="cmd" placeholder="Sekmeye tıklamadan da çağrı koduyla komut verebilirsiniz (örn. charlie 10 metre kalk)..." onkeydown="if(event.key==='Enter') calistir()" />
         <button id="micBtn" class="btn-mic" onclick="toggleMic()">Mikrofon</button>
         <button class="btn-p" onclick="calistir()">Gönder</button>
       </div>
-      <div class="chips">
-        <span class="chip" onclick="hizli('tüm sürü 10 metre kalk')">Tüm Sürü Kalk 10 m</span>
-        <span class="chip" onclick="hizli('bravo 5 metre kalk')">Bravo Kalk 5 m</span>
-        <span class="chip" onclick="hizli('tüm sürü v formasyonu al')">V Formasyonu</span>
-        <span class="chip" onclick="hizli('tüm sürü üçgen formasyon al')">Üçgen Formasyon</span>
-        <span class="chip" onclick="hizli('tüm sürü çizgi formasyonu al')">Çizgi Formasyonu</span>
-        <span class="chip" onclick="hizli('bravo 60 derece sağa dön')">Bravo 60° Sağa Dön</span>
-        <span class="chip" onclick="hizli('alfa 90 derece sola dön')">Alfa 90° Sola Dön</span>
-        <span class="chip" onclick="hizli('tüm sürü 20 metre ileri git')">Sürü 20 m İleri</span>
-        <span class="chip" onclick="hizli('alfa 10 metre sağa git')">Alfa 10 m Sağa</span>
-        <span class="chip" onclick="hizli('charlie 5 metre yüksel')">Charlie +5 m</span>
-        <span class="chip" onclick="hizli('tüm sürü yere in')">Tüm Sürü İn</span>
-        <span class="chip" onclick="hizli('tüm sürü eve dön')">Tüm Sürü Eve Dön</span>
-      </div>
-      <div id="statusBox" class="status">Sürü hazır. Çağrı koduyla tek İHA'yı (örn. "bravo 5 metre kalk") veya "tüm sürü" ile filoyu yönetebilirsiniz.</div>
+
+      <div class="chips" id="quickChips"></div>
+
+      <div id="statusBox" class="status">Sürü hazır. Sekmeden hedef seçebilir veya doğrudan çağrı koduyla komut verebilirsiniz.</div>
       <div class="uav-cards" id="uavCards"></div>
       <div id="sepInfo" style="font-size:0.8rem;color:var(--muted);">İHA-arası en yakın mesafe: hesaplanıyor...</div>
     </div>
 
     <div class="panel">
-      <div class="ptitle"><span>Canlı Sürü Radarı · 50 m Geofence · 3B Kuleler</span></div>
+      <div class="ptitle">
+        <span>Canlı Sürü Radarı · 50 m Geofence · 3B Kuleler</span>
+        <button class="btn-sm" id="btnEngel" onclick="toggleEngel()">Kuleler: Açık</button>
+      </div>
       <canvas id="radar" width="560" height="390"></canvas>
     </div>
   </div>
@@ -126,21 +147,28 @@ const ENGELLER = [
   { ad: "Kuzey Kulesi", x: 11.0, y: 0.0, r: 3.0, maxH: 25.0 },
   { ad: "Doğu Yasaklı", x: 0.0, y: 12.0, r: 3.0, maxH: 25.0 }
 ];
-const MAX_R = 50, PAY = 1.5, MIN_SEP = 3.5, MIN_ALT = 2, MAX_ALT = 30, MAX_STEP = 20;
+const MAX_R = 50, PAY = 1.5, MIN_SEP = 3.5, MIN_ALT = 2, MAX_ALT = 30, MAX_STEP = 20, MAX_IHA = 6;
 const BIR = {bir:1, iki:2, üç:3, uc:3, dört:4, dort:4, beş:5, bes:5, altı:6, alti:6, yedi:7, sekiz:8, dokuz:9};
 const ON = {on:10, yirmi:20, otuz:30, kırk:40, kirk:40, elli:50, altmış:60, altmis:60, yetmiş:70, yetmis:70, seksen:80, doksan:90};
+const EKSTRA_ADLAR = ["Delta", "Echo", "Foxtrot", "Golf", "Hotel"];
+const EKSTRA_RENKLER = ["#EA580C", "#0891B2", "#DB2777", "#CA8A04", "#4F46E5"];
+const EKSTRA_KONUMLAR = [{x:-14,y:0}, {x:-14,y:-12}, {x:-14,y:12}, {x:-20,y:-6}, {x:-20,y:6}];
 
-// Unicode-güvenli Türkçe kelime sınırı (JS \b Türkçe ç/ğ/ı/ö/ş/ü harflerinde çalışmaz)
 const trRe = (p) => new RegExp("(?<![\\p{L}\\p{N}])(?:" + p + ")(?![\\p{L}\\p{N}])", "iu");
-
-// Türkçe ses tanıma motorunun çağrı kodlarını bozabileceği yaygın varyantlar
-const CAGRI_REGEX = {
-  alfa: trRe("alfa|alpha|alpa|alfayı|alfaya|birinci|1\\.?\\s*iha"),
-  bravo: trRe("bravo|brava|pravo|brawo|bravoyu|bravoya|ikinci|2\\.?\\s*iha"),
-  charlie: trRe("charlie|charli|çarli|carli|şarli|sarli|çali|üçüncü|ucuncu|3\\.?\\s*iha")
+const VARYANT_HARITA = {
+  alfa: "alfa|alpha|alpa|alfayı|alfaya|birinci|1\\.?\\s*iha",
+  bravo: "bravo|brava|pravo|brawo|bravoyu|bravoya|ikinci|2\\.?\\s*iha",
+  charlie: "charlie|charli|çarli|carli|şarli|sarli|çali|üçüncü|ucuncu|3\\.?\\s*iha",
+  delta: "delta|deltayı|deltaya|dördüncü|4\\.?\\s*iha",
+  echo: "echo|eko|ekoyu|beşinci|5\\.?\\s*iha",
+  foxtrot: "foxtrot|altıncı|6\\.?\\s*iha"
 };
 
-let suru = {}, busy = false, recog = null, seciliHedef = "hepsi", runToken = 0;
+let suru = {}, busy = false, recog = null, seciliSekme = "hepsi", runToken = 0, engellerAktif = true;
+
+function anahtarYap(ad) {
+  return ad.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").trim();
+}
 
 function turkceDuzelt(metin) {
   let m = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ");
@@ -165,24 +193,123 @@ function turkceDuzelt(metin) {
   return out.join(" ");
 }
 
-function hedefSec(h) {
-  seciliHedef = h;
-  ["hepsi", "alfa", "bravo", "charlie"].forEach(id => {
-    const el = document.getElementById("tgt-" + id);
-    if (el) el.classList.toggle("sel", id === h);
-  });
+function toggleAddBox(ac) {
+  const b = document.getElementById("addBox");
+  const yeni = ac !== undefined ? ac : !b.classList.contains("open");
+  b.classList.toggle("open", yeni);
+  if (yeni) {
+    const inp = document.getElementById("newUavName");
+    if (inp) { inp.value = ""; inp.focus(); }
+  }
+}
+
+function ihaEkle(ozelAd) {
+  const keys = Object.keys(suru);
+  if (keys.length >= MAX_IHA) {
+    durumYaz(`Filo kapasite sınırına ulaşıldı (en fazla ${MAX_IHA} İHA).`, "err");
+    return false;
+  }
+  const inp = document.getElementById("newUavName");
+  let ad = (ozelAd !== undefined ? ozelAd : (inp ? inp.value : "")).trim();
+  if (!ad) {
+    ad = EKSTRA_ADLAR.find(n => !(anahtarYap(n) in suru)) || `İHA ${keys.length + 1}`;
+  }
+  const key = anahtarYap(ad);
+  if (!key || key in suru) {
+    durumYaz(`"${ad}" adı geçersiz veya filoda zaten mevcut.`, "err");
+    return false;
+  }
+  const idx = Math.max(0, keys.length - 3);
+  const renk = EKSTRA_RENKLER[idx % EKSTRA_RENKLER.length];
+  let pt = EKSTRA_KONUMLAR[idx % EKSTRA_KONUMLAR.length];
+  // Mevcut İHA'larla çarpışmayan güvenli başlangıç noktası seç
+  for (const aday of EKSTRA_KONUMLAR) {
+    if (keys.every(k => Math.hypot(suru[k].x - aday.x, suru[k].y - aday.y) >= MIN_SEP + 1.5)) {
+      pt = aday; break;
+    }
+  }
+  suru[key] = { ad, renk, x: pt.x, y: pt.y, alt: 0, yaw: 0, path: [{x: pt.x, y: pt.y}], ev: {x: pt.x, y: pt.y}, temel: false };
+  toggleAddBox(false);
+  sekmeSec(key);
+  durumYaz(`${ad} filoya eklendi (${pt.x}, ${pt.y}). Doğrudan "${key} 10 metre kalk" diyebilirsiniz.`, "ok");
+  return true;
+}
+
+function ihaSil(key, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  if (!suru[key] || suru[key].temel) return;
+  const ad = suru[key].ad;
+  delete suru[key];
+  if (seciliSekme === key) seciliSekme = "hepsi";
+  durumYaz(`${ad} filodan çıkarıldı.`, "");
+  arayuzGuncelle();
+}
+
+function toggleEngel() {
+  engellerAktif = !engellerAktif;
+  const b = document.getElementById("btnEngel");
+  if (b) b.textContent = engellerAktif ? "Kuleler: Açık" : "Kuleler: Kapalı";
+  durumYaz(engellerAktif ? "3B yasaklı kuleler etkinleştirildi." : "Engelsiz açık saha modu etkinleştirildi.", "");
+  ciz();
+}
+
+function sekmeSec(id) {
+  if (id !== "hepsi" && !(id in suru)) id = "hepsi";
+  seciliSekme = id;
+  arayuzGuncelle();
+}
+
+function arayuzGuncelle() {
+  const keys = Object.keys(suru);
+  const tabBar = document.getElementById("tabBar");
+  if (tabBar) {
+    let html = `<button class="tab ${seciliSekme === 'hepsi' ? 'active' : ''}" onclick="sekmeSec('hepsi')">Tüm Sürü (${keys.length})</button>`;
+    for (const k of keys) {
+      const u = suru[k];
+      html += `<button class="tab ${seciliSekme === k ? 'active' : ''}" onclick="sekmeSec('${k}')"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${u.renk};margin-right:5px;"></span>${u.ad}</button>`;
+    }
+    if (keys.length < MAX_IHA) {
+      html += `<button class="tab-add" onclick="toggleAddBox()">+ İHA Ekle</button>`;
+    }
+    tabBar.innerHTML = html;
+  }
+
+  const qc = document.getElementById("quickChips");
+  if (qc) {
+    if (seciliSekme === "hepsi") {
+      qc.innerHTML = `
+        <span class="chip" onclick="hizli('tüm sürü 10 metre kalk')">Kalk 10 m</span>
+        <span class="chip" onclick="hizli('tüm sürü 20 metre ileri git')">20 m İleri</span>
+        <span class="chip" onclick="hizli('tüm sürü v formasyonu al')">V Formasyonu</span>
+        <span class="chip" onclick="hizli('tüm sürü üçgen formasyon al')">Üçgen Formasyon</span>
+        <span class="chip" onclick="hizli('tüm sürü çizgi formasyonu al')">Çizgi Formasyonu</span>
+        <span class="chip" onclick="hizli('tüm sürü yere in')">Yere İn</span>
+        <span class="chip" onclick="hizli('tüm sürü eve dön')">Eve Dön</span>`;
+    } else {
+      const k = seciliSekme;
+      qc.innerHTML = `
+        <span class="chip" onclick="hizli('${k} 10 metre kalk')">Kalk 10 m</span>
+        <span class="chip" onclick="hizli('${k} 10 metre ileri git')">10 m İleri</span>
+        <span class="chip" onclick="hizli('${k} 90 derece sağa dön')">90° Sağa</span>
+        <span class="chip" onclick="hizli('${k} 90 derece sola dön')">90° Sola</span>
+        <span class="chip" onclick="hizli('${k} 5 metre yüksel')">+5 m Yüksel</span>
+        <span class="chip" onclick="hizli('${k} yere in')">Yere İn</span>
+        <span class="chip" onclick="hizli('${k} eve dön')">Eve Dön</span>`;
+    }
+  }
   ciz();
 }
 
 function sifirla() {
   runToken++; busy = false;
+  seciliSekme = "hepsi";
   suru = {
-    alfa:    { ad:"Alfa",    renk:"#0071E3", x:0,  y:0,   alt:0, yaw:0, path:[{x:0,y:0}],    ev:{x:0,y:0} },
-    bravo:   { ad:"Bravo",   renk:"#1E8E3E", x:-7, y:-10, alt:0, yaw:0, path:[{x:-7,y:-10}], ev:{x:-7,y:-10} },
-    charlie: { ad:"Charlie", renk:"#AF52DE", x:-7, y:10,  alt:0, yaw:0, path:[{x:-7,y:10}],  ev:{x:-7,y:10} }
+    alfa:    { ad:"Alfa",    renk:"#0071E3", x:0,  y:0,   alt:0, yaw:0, path:[{x:0,y:0}],    ev:{x:0,y:0},    temel:true },
+    bravo:   { ad:"Bravo",   renk:"#1E8E3E", x:-7, y:-10, alt:0, yaw:0, path:[{x:-7,y:-10}], ev:{x:-7,y:-10}, temel:true },
+    charlie: { ad:"Charlie", renk:"#AF52DE", x:-7, y:10,  alt:0, yaw:0, path:[{x:-7,y:10}],  ev:{x:-7,y:10},  temel:true }
   };
   durumYaz("Sürü başlangıç konumuna sıfırlandı.", "");
-  ciz();
+  arayuzGuncelle();
 }
 
 function durumYaz(msg, tip) {
@@ -193,8 +320,10 @@ function durumYaz(msg, tip) {
 
 function hizli(t) { document.getElementById("cmd").value = t; calistir(); }
 
+function aktifEngeller() { return engellerAktif ? ENGELLER : []; }
+
 function kuleIciMi(pt, alt) {
-  for (const e of ENGELLER) {
+  for (const e of aktifEngeller()) {
     if (alt <= e.maxH + 1 && Math.hypot(pt.x - e.x, pt.y - e.y) < e.r + PAY) return e;
   }
   return null;
@@ -203,7 +332,7 @@ function kuleIciMi(pt, alt) {
 function kuleKacin(p1, p2, alt) {
   const ic = kuleIciMi(p2, alt);
   if (ic) return { rota: null, sebep: `Hedef nokta yasaklı bölge içinde (${ic.ad}).` };
-  for (const e of ENGELLER) {
+  for (const e of aktifEngeller()) {
     if (alt > e.maxH + 1) continue;
     const dx = p2.x - p1.x, dy = p2.y - p1.y, l2 = dx*dx + dy*dy || 1;
     const t = Math.max(0, Math.min(1, ((e.x - p1.x)*dx + (e.y - p1.y)*dy) / l2));
@@ -219,20 +348,61 @@ function kuleKacin(p1, p2, alt) {
 }
 
 function cagriKodlariCoz(norm) {
-  if (trRe("tüm|tum|bütün|butun|sürü|suru|hepsi|tümü|tumu").test(norm)) {
-    return ["alfa", "bravo", "charlie"];
-  }
+  const keys = Object.keys(suru);
+  if (trRe("tüm|tum|bütün|butun|sürü|suru|hepsi|tümü|tumu").test(norm)) return keys;
   const bulunan = [];
-  ["alfa", "bravo", "charlie"].forEach(k => { if (CAGRI_REGEX[k].test(norm)) bulunan.push(k); });
+  for (const k of keys) {
+    const desen = VARYANT_HARITA[k] || k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (trRe(desen).test(norm)) bulunan.push(k);
+  }
   if (bulunan.length) return bulunan;
-  return seciliHedef === "hepsi" ? ["alfa", "bravo", "charlie"] : [seciliHedef];
+  return seciliSekme === "hepsi" ? keys : (suru[seciliSekme] ? [seciliSekme] : keys);
 }
 
 function sayiCikar(norm, varsayilan) {
-  // '1. iha' gibi sıra sayısını atıp komut sayısını oku
-  const temiz = norm.replace(/\b[123]\s+iha\b/g, "");
+  const temiz = norm.replace(/\b[1-6]\s+iha\b/g, "");
   const m = temiz.match(/\b(\d+)\b/);
   return m ? parseInt(m[1], 10) : varsayilan;
+}
+
+function dinamikFormasyon(sekil) {
+  const keys = Object.keys(suru);
+  const cx = suru[keys[0]].x, cy = suru[keys[0]].y;
+  const out = {};
+  if (sekil === "cizgi") {
+    const yBas = -((keys.length - 1) * 6.5) / 2;
+    keys.forEach((k, i) => { out[k] = { x: Number(cx.toFixed(1)), y: Number((cy + yBas + i * 6.5).toFixed(1)) }; });
+  } else if (sekil === "ucgen") {
+    // 1. sıra 1 İHA, 2. sıra 2 İHA, 3. sıra 3 İHA
+    const duzen = [{dx:5,dy:0}, {dx:-2,dy:-6}, {dx:-2,dy:6}, {dx:-9,dy:-12}, {dx:-9,dy:0}, {dx:-9,dy:12}];
+    keys.forEach((k, i) => {
+      const o = duzen[i] || { dx: -9 - i*2, dy: (i%2 ? 1 : -1)*6 };
+      out[k] = { x: Number((cx + o.dx).toFixed(1)), y: Number((cy + o.dy).toFixed(1)) };
+    });
+  } else {
+    // Dinamik V-Formasyonu (lider önde, kanatlar simetrik sağ/sol arkada)
+    keys.forEach((k, i) => {
+      if (i === 0) out[k] = { x: Number((cx + 4).toFixed(1)), y: Number(cy.toFixed(1)) };
+      else {
+        const sira = Math.ceil(i / 2);
+        const yon = i % 2 === 1 ? -1 : 1;
+        out[k] = { x: Number((cx + 4 - sira * 6).toFixed(1)), y: Number((cy + yon * sira * 7).toFixed(1)) };
+      }
+    });
+  }
+  for (const k of Object.keys(out)) {
+    const ic = kuleIciMi(out[k], suru[k].alt);
+    if (ic) {
+      const yon = out[k].y >= ic.y ? 1 : -1;
+      out[k].y = Number((ic.y + yon * (ic.r + PAY + 1.5)).toFixed(1));
+    }
+    const r = Math.hypot(out[k].x, out[k].y);
+    if (r > MAX_R - 2) {
+      out[k].x = Number((out[k].x * (MAX_R - 2) / r).toFixed(1));
+      out[k].y = Number((out[k].y * (MAX_R - 2) / r).toFixed(1));
+    }
+  }
+  return out;
 }
 
 function ayirmaKoru(hedeflerXY) {
@@ -265,7 +435,6 @@ async function calistir() {
     const hedefler = cagriKodlariCoz(norm);
     const adlar = hedefler.map(k => suru[k].ad).join(", ");
 
-    // 1) KALKIŞ ("bravo 5 metre kalk", "tüm sürü 10 metre kalk")
     if (trRe("kalk|havalan|uç|uc").test(norm)) {
       const irt = sayiCikar(norm, 10);
       if (irt < MIN_ALT || irt > MAX_ALT) {
@@ -277,27 +446,23 @@ async function calistir() {
       ciz(); return;
     }
 
-    // 2) İNİŞ ("alfa yere in", "tüm sürü in")
     if (trRe("in|iniş|inis|kon").test(norm) && !trRe("ileri|geri").test(norm)) {
       hedefler.forEach(k => { suru[k].alt = 0; });
       durumYaz(`${adlar} güvenle yere indi.`, "ok");
       ciz(); return;
     }
 
-    // 3) BEKLE ("bravo bekle", "dur")
     if (trRe("bekle|dur|sabit\\s+kal|hover").test(norm)) {
       durumYaz(`${adlar} mevcut konumda havada sabitlendi.`, "ok");
       ciz(); return;
     }
 
-    // Yerdeyken diğer hareketlere güvenlik kilidi
     const yerdekiler = hedefler.filter(k => suru[k].alt < 1);
     if (yerdekiler.length) {
       durumYaz(`Güvenlik engeli: ${yerdekiler.map(k => suru[k].ad).join(", ")} yerde. Önce kalkış komutu verin.`, "err");
       return;
     }
 
-    // 4) DÖNÜŞ ("bravo 60 derece dön", "alfa 90 derece sola dön", "tüm sürü sağa dön")
     if (trRe("dön|don|çevir|cevir|derece").test(norm) && !trRe("eve\\s+dön|eve\\s+don|başlangıca\\s+dön").test(norm)) {
       const aci = sayiCikar(norm, 90);
       if (aci <= 0 || aci > 360) {
@@ -312,7 +477,6 @@ async function calistir() {
       ciz(); return;
     }
 
-    // 5) YÜKSELME / ALÇALMA ("charlie 5 metre yüksel", "alfa 3 metre alçal")
     if (trRe("yüksel|yuksel|çık|cik").test(norm)) {
       const m = sayiCikar(norm, 5);
       if (m <= 0 || m > MAX_STEP) { durumYaz(`Mesafe sınır dışı (1-${MAX_STEP} m).`, "err"); return; }
@@ -334,7 +498,6 @@ async function calistir() {
       ciz(); return;
     }
 
-    // 6) EVE DÖNÜŞ ("tüm sürü eve dön", "bravo eve dön")
     let hedeflerXY = {};
     let bitisInis = false;
     let aciklama = "";
@@ -342,32 +505,19 @@ async function calistir() {
     if (trRe("eve\\s+dön|eve\\s+don|başlangıca|baslangica|üsse|usse").test(norm)) {
       hedefler.forEach(k => { hedeflerXY[k] = { ...suru[k].ev }; });
       bitisInis = true;
-      aciklama = `${adlar} kule kaçınmalı güvenli dönüş rotasıyla üsse döndü ve indi.`;
-    }
-    // 7) FORMASYONLAR ("v formasyonu", "üçgen formasyon", "çizgi formasyonu")
-    else if (trRe("formasyon|formasyonu|dizilim|hizalan").test(norm)) {
-      const cx = suru.alfa.x, cy = suru.alfa.y;
+      aciklama = `${adlar} güvenli dönüş rotasıyla üsse döndü ve indi.`;
+    } else if (trRe("formasyon|formasyonu|dizilim|hizalan").test(norm)) {
       if (trRe("üçgen|ucgen").test(norm)) {
-        hedeflerXY = { alfa:{x:cx+4,y:cy}, bravo:{x:cx-4,y:cy-6}, charlie:{x:cx-4,y:cy+6} };
-        aciklama = "Üçgen formasyon uygulandı (3.5 m+ ayırma güvenli).";
+        hedeflerXY = dinamikFormasyon("ucgen");
+        aciklama = `Üçgen formasyon uygulandı (${Object.keys(suru).length} İHA · 3.5 m+ ayırma güvenli).`;
       } else if (trRe("çizgi|cizgi|hat|sıra|sira").test(norm)) {
-        hedeflerXY = { alfa:{x:cx,y:cy}, bravo:{x:cx,y:cy-7}, charlie:{x:cx,y:cy+7} };
-        aciklama = "Çizgi (hat) formasyonu uygulandı.";
+        hedeflerXY = dinamikFormasyon("cizgi");
+        aciklama = `Çizgi (hat) formasyonu uygulandı (${Object.keys(suru).length} İHA).`;
       } else {
-        hedeflerXY = { alfa:{x:cx+4,y:cy}, bravo:{x:cx-4,y:cy-7}, charlie:{x:cx-4,y:cy+7} };
-        aciklama = "Havacılık V-Formasyonu uygulandı (3.5 m+ ayırma güvenli).";
+        hedeflerXY = dinamikFormasyon("v");
+        aciklama = `Havacılık V-Formasyonu uygulandı (${Object.keys(suru).length} İHA · 3.5 m+ ayırma güvenli).`;
       }
-      // Formasyon hedeflerinden biri kule içindeyse güvenli yana kaydır
-      for (const k of Object.keys(hedeflerXY)) {
-        const ic = kuleIciMi(hedeflerXY[k], suru[k].alt);
-        if (ic) {
-          const yon = hedeflerXY[k].y >= ic.y ? 1 : -1;
-          hedeflerXY[k].y = Number((ic.y + yon * (ic.r + PAY + 1.5)).toFixed(1));
-        }
-      }
-    }
-    // 8) YÖNLÜ ÖTELEME (İHA'nın kendi yaw açısına göre ileri / geri / sağa / sola git)
-    else if (trRe("ileri|geri|sağ|sağa|sag|saga|sol|sola|git|ilerle").test(norm)) {
+    } else if (trRe("ileri|geri|sağ|sağa|sag|saga|sol|sola|git|ilerle").test(norm)) {
       const mes = sayiCikar(norm, 10);
       if (mes <= 0 || mes > MAX_STEP) {
         durumYaz(`Güvenlik engeli: Tek adımda mesafe 1-${MAX_STEP} m arasında olmalıdır (istenen: ${mes} m).`, "err");
@@ -385,17 +535,13 @@ async function calistir() {
         }
         hedeflerXY[k] = { x: nx, y: ny };
       }
-      aciklama = `${adlar} kendi yönünde (${mes} m) 3B kule kaçınmalı hareket etti.`;
-    }
-    // 9) KAPSAM DIŞI / TANINMAYAN KOMUT -> RED
-    else {
+      aciklama = `${adlar} kendi yönünde (${mes} m) hareket etti.`;
+    } else {
       durumYaz(`Reddedildi: "${raw}" geçerli bir sürü komutu değil.`, "err");
       return;
     }
 
     hedeflerXY = ayirmaKoru(hedeflerXY);
-
-    // Ön-uçuş 3B kule denetimi
     const plan = {};
     for (const k of Object.keys(hedeflerXY)) {
       const kac = kuleKacin({ x: suru[k].x, y: suru[k].y }, hedeflerXY[k], suru[k].alt);
@@ -429,8 +575,9 @@ function ciz() {
   const keys = Object.keys(suru);
   document.getElementById("uavCards").innerHTML = keys.map(k => {
     const u = suru[k];
-    const secili = seciliHedef === k;
-    return `<div class="uav ${secili ? 'active' : ''}" onclick="hedefSec('${k}')"><b style="color:${u.renk}">${u.ad}</b>İrtifa: ${u.alt} m · Yön: ${Math.round(u.yaw)}°<br/>Konum: (${u.x}, ${u.y})</div>`;
+    const secili = seciliSekme === k;
+    const silBtn = u.temel ? "" : `<button class="uav-del" title="Filodan çıkar" onclick="ihaSil('${k}', event)">×</button>`;
+    return `<div class="uav ${secili ? 'active' : ''}" onclick="sekmeSec('${k}')"><div class="uav-top"><b style="color:${u.renk}">${u.ad}</b>${silBtn}</div>İrtifa: ${u.alt} m · Yön: ${Math.round(u.yaw)}°<br/>Konum: (${u.x}, ${u.y})</div>`;
   }).join("");
 
   let minD = 999;
@@ -438,7 +585,9 @@ function ciz() {
     const a = suru[keys[i]], b = suru[keys[j]];
     minD = Math.min(minD, Math.hypot(a.x - b.x, a.y - b.y));
   }
-  document.getElementById("sepInfo").textContent = `İHA-arası en yakın mesafe: ${minD.toFixed(1)} m (Güvenlik sınırı >= ${MIN_SEP} m · ${minD >= MIN_SEP ? "GÜVENLİ" : "UYARI"})`;
+  document.getElementById("sepInfo").textContent = keys.length > 1
+    ? `İHA-arası en yakın mesafe: ${minD.toFixed(1)} m (Güvenlik sınırı >= ${MIN_SEP} m · ${minD >= MIN_SEP ? "GÜVENLİ" : "UYARI"})`
+    : "Filoda tek İHA etkin.";
 
   const c = document.getElementById("radar"), ctx = c.getContext("2d");
   const W = c.width, H = c.height, cx = W / 2, cy = H / 2, scale = 2.75;
@@ -450,7 +599,7 @@ function ciz() {
   ctx.beginPath(); ctx.arc(cx, cy, MAX_R * scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.font = "600 10px -apple-system, Inter, sans-serif"; ctx.fillText("Kuzey (N)", cx - 22, 16);
 
-  for (const e of ENGELLER) {
+  for (const e of aktifEngeller()) {
     const ex = cx + e.y * scale, ey = cy - e.x * scale;
     ctx.fillStyle = dark ? "rgba(255,69,58,0.20)" : "rgba(217,48,37,0.12)";
     ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.lineWidth = 1.2;
@@ -460,7 +609,7 @@ function ciz() {
     ctx.fillStyle = dark ? "#FCA5A5" : "#C5221F"; ctx.fillText(e.ad, ex + e.r * scale + 5, ey + 3);
   }
 
-  for (const k of keys) {
+  keys.forEach((k, idx) => {
     const u = suru[k];
     if (u.path.length > 1) {
       ctx.strokeStyle = u.renk; ctx.lineWidth = 1.9; ctx.beginPath();
@@ -468,7 +617,6 @@ function ciz() {
       ctx.stroke();
     }
     const dx = cx + u.y * scale, dy = cy - u.x * scale;
-    // Keskin yönlü İHA oku (yaw açısına göre döner)
     ctx.save();
     ctx.translate(dx, dy);
     ctx.rotate(u.yaw * Math.PI / 180);
@@ -476,32 +624,25 @@ function ciz() {
     ctx.strokeStyle = dark ? "#FFFFFF" : "#1D1D1F";
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(0, -11);
-    ctx.lineTo(8, 8);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(-8, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.moveTo(0, -11); ctx.lineTo(8, 8); ctx.lineTo(0, 4); ctx.lineTo(-8, 8); ctx.closePath();
+    ctx.fill(); ctx.stroke();
     ctx.restore();
 
-    // Etiket (okun dışına, çakışmadan ve okunaklı biçimde yerleştir)
     const label = `${u.ad} (${u.alt}m)`;
     ctx.font = "700 10px -apple-system, Inter, sans-serif";
     ctx.textBaseline = "middle";
     let lx = dx, ly = dy + 17;
-    if (k === "bravo") { ctx.textAlign = "right"; lx = dx - 12; ly = dy; }
-    else if (k === "charlie") { ctx.textAlign = "left"; lx = dx + 12; ly = dy; }
-    else { ctx.textAlign = "center"; lx = dx; ly = dy + 17; }
+    if (u.y < -2) { ctx.textAlign = "right"; lx = dx - 12; ly = dy; }
+    else if (u.y > 2) { ctx.textAlign = "left"; lx = dx + 12; ly = dy; }
+    else { ctx.textAlign = "center"; lx = dx; ly = dy + (idx === 0 ? 17 : -17); }
     const tw = ctx.measureText(label).width;
     const bx = ctx.textAlign === "right" ? lx - tw - 4 : (ctx.textAlign === "center" ? lx - tw / 2 - 4 : lx - 4);
     ctx.fillStyle = dark ? "rgba(10,10,12,0.82)" : "rgba(255,255,255,0.88)";
     ctx.fillRect(bx, ly - 7, tw + 8, 14);
     ctx.fillStyle = dark ? "#FFFFFF" : "#1D1D1F";
     ctx.fillText(label, lx, ly);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-  }
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  });
 }
 
 function toggleMic() {

@@ -523,6 +523,13 @@ class TestSiralamaVeDonguPlanlayici(unittest.TestCase):
         self.assertIsNotNone(tekrar_hata)
         self.assertIn("Güvenlik sınırı", tekrar_hata)
 
+    def test_engelsiz_acik_pist_modu(self):
+        # Engelsiz (engeller=[]) modda 15 m ileri serbesttir (kule kontrolü devre dışı)
+        adimlar, hata = zincir_coz("on metre kalk sonra 15 metre ileri git")
+        self.assertIsNone(hata)
+        ok_engelsiz, _, _ = on_ucus_dogrula(adimlar, baslangic_h=0.0, mod="STABILIZE", engeller=[])
+        self.assertTrue(ok_engelsiz)
+
 
 class TestIsaretVeKargoPickAndPlace(unittest.TestCase):
     ENGEL = [

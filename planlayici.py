@@ -163,6 +163,7 @@ def on_ucus_dogrula(
     gps_uydu=None,
     gercek_iha=False,
     motor_acik=None,
+    engeller=None,
 ):
     """
     Ön-Uçuş Durum Simülasyonu (Atomic Pre-Flight Check):
@@ -179,7 +180,7 @@ def on_ucus_dogrula(
         ok, sebep = dogrula(
             k, sim_h, mod=sim_mod, xy=sim_xy, aci_deg=sim_aci,
             batarya_yuzde=batarya_yuzde, gps_fix=gps_fix, gps_uydu=gps_uydu,
-            gercek_iha=gercek_iha, motor_acik=motor_acik,
+            gercek_iha=gercek_iha, motor_acik=motor_acik, engeller=engeller,
         )
         if not ok:
             return False, adim["no"], sebep

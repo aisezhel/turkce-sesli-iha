@@ -147,7 +147,13 @@ def zincir_coz(metin, guven_esigi=0.85):
         if komut is None:
             return adimlar, f"Adım {i} kapsam dışı/reddedildi ('{govde}' -> '{ham}')"
         if len(acik_parcalar) > 1 and eksik:
-            return adimlar, f"Adım {i} eksik sayısal parametre ('{govde}' -> {eksik} belirtilmeli)"
+            if komut["eylem"] == "kalk" and eksik == "irtifa":
+                komut["irtifa"] = 10
+                kayit["komut"] = dict(komut)
+                kayit["eksik"] = None
+                kayit["ham"] = "kalk 10"
+            else:
+                return adimlar, f"Adım {i} eksik sayısal parametre ('{govde}' -> {eksik} belirtilmeli)"
 
     return adimlar, None
 

@@ -165,7 +165,7 @@ def kargo_komut_coz(metin, durum=None, hafiza_dosya=HAFIZA_DOSYASI):
         and re.search(r"\b(bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet)\b", m)
     ):
         temiz_ad = re.sub(
-            r"\b(buraya|burayı|burayi|bu\s+noktaya|bu\s+noktayı|mevcut\s+konuma|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrağı|bayragi|bayrak|pin|konumu)\b",
+            r"\b(buraya|burayı|burayi|şuraya|suraya|burada|bu\s+noktaya|bu\s+noktayı|mevcut\s+konuma|yeni|bir|tane|adet|hemen|şimdi|ekstra|başka|baska|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrağı|bayragi|bayrak|pin|konumu)\b",
             " ",
             m,
         )

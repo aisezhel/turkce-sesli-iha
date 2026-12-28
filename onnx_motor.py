@@ -124,25 +124,40 @@ def _softmax(x):
 
 def _sayisal_sadakat_duzelt(norm_girdi, ham_cikti):
     """
-    Nöral-Sembolik Sayısal Sadakat Koruması:
-    Eğitimde geçmeyen sayılarda (örn. '37 derece sağa dön' -> 'don sag 3') küçük modelin
-    ikinci basamağı düşürmesini engeller; girdide tek açık tam sayı varsa onu korur.
+    Nöral-Sembolik Sayısal ve Yön Sadakati Koruması:
+    1) Eğitimde geçmeyen sayılarda (örn. '37 derece sağa dön' -> 'don sag 3') basamak kaybını önler.
+    2) Yön belirtilmeyen '10 metre git' komutunun 'git geri 10' yerine 'git ileri 10' olmasını güvenceye alır.
     """
     sayilar = re.findall(r"\b\d+\b", norm_girdi)
-    if len(sayilar) != 1:
-        return ham_cikti
-    hedef_sayi = sayilar[0]
     t = ham_cikti.split()
     if not t:
         return ham_cikti
     e = t[0]
-    if e in ("kalk", "yuksel", "alcal", "hiz") and len(t) == 2 and t[1].isdigit():
-        if t[1] != hedef_sayi:
-            return f"{e} {hedef_sayi}"
-    elif e in ("git", "don") and len(t) == 3 and t[2].isdigit():
-        if t[2] != hedef_sayi:
-            return f"{e} {t[1]} {hedef_sayi}"
-    return ham_cikti
+    if len(sayilar) == 1:
+        hedef_sayi = sayilar[0]
+        if e in ("kalk", "yuksel", "alcal", "hiz") and len(t) == 2 and t[1].isdigit():
+            t[1] = hedef_sayi
+        elif e in ("git", "don") and len(t) == 3 and t[2].isdigit():
+            t[2] = hedef_sayi
+
+    if e == "git" and len(t) >= 2:
+        if re.search(r"\b(geri|geriye|arka|arkaya)\b", norm_girdi):
+            t[1] = "geri"
+        elif re.search(r"\b(sağ|sağa|sag|saga)\b", norm_girdi):
+            t[1] = "sag"
+        elif re.search(r"\b(sol|sola)\b", norm_girdi):
+            t[1] = "sol"
+        else:
+            t[1] = "ileri"
+    elif e == "don" and len(t) == 3:
+        if re.search(r"\b(sol|sola)\b", norm_girdi):
+            t[1] = "sol"
+        elif re.search(r"\b(sağ|sağa|sag|saga)\b", norm_girdi):
+            t[1] = "sag"
+        if not sayilar and re.search(r"\b(ters|tersine|geri|arkana|arkaya)\b", norm_girdi):
+            t[2] = "180"
+
+    return " ".join(t)
 
 
 def tahmin_guvenli(cumle):

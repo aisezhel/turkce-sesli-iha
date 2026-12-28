@@ -472,6 +472,21 @@ async function tahminB1(cumle) {
     if (["kalk","yuksel","alcal","hiz"].includes(t[0]) && t.length === 2 && /^\d+$/.test(t[1])) ham = `${t[0]} ${sayilar[0]}`;
     else if (["git","don"].includes(t[0]) && t.length === 3 && /^\d+$/.test(t[2])) ham = `${t[0]} ${t[1]} ${sayilar[0]}`;
   }
+  // Nöral-Sembolik Yön Sadakati Koruması: "10 metre git" (yönsüz) asla "git geri" olmasın -> "git ileri"
+  const tk = ham.trim().split(/\s+/);
+  if (tk[0] === "git" && tk.length >= 2) {
+    let gercekYon = "ileri";
+    if (trRe("geri|geriye|arka|arkaya").test(norm)) gercekYon = "geri";
+    else if (trRe("sağ|sağa|sag|saga").test(norm)) gercekYon = "sag";
+    else if (trRe("sol|sola").test(norm)) gercekYon = "sol";
+    tk[1] = gercekYon;
+    ham = tk.join(" ");
+  } else if (tk[0] === "don" && tk.length === 3) {
+    if (trRe("sol|sola").test(norm)) tk[1] = "sol";
+    else if (trRe("sağ|sağa|sag|saga").test(norm)) tk[1] = "sag";
+    if (!sayilar.length && trRe("ters|tersine|geri|arkana|arkaya").test(norm)) tk[2] = "180";
+    ham = tk.join(" ");
+  }
   return { norm, ham, guven, ms };
 }
 
@@ -692,14 +707,17 @@ async function runCommand() {
       const [komut, eksik] = ayristir(ham);
       adimlar.push({ no: i + 1, metin: p, norm, ham, guven, ms, komut, eksik });
       ozet.push(zincirMi ? `[${i+1}] "${norm}" -> "${ham}" (%${(guven*100).toFixed(1)}, ${ms.toFixed(1)} ms)` : `Normalizer : "${norm}"\nModel B1   : "${ham}" | Güven: %${(guven*100).toFixed(1)} | Süre: ${ms.toFixed(1)} ms`);
-      if (guven < GUVEN_ESIGI || !komut || (eksik && zincirMi)) {
+      if (guven < GUVEN_ESIGI || !komut) {
         document.getElementById("aiBox").textContent = ozet.join("\n");
-        const sebep = guven < GUVEN_ESIGI ? `Adım ${i+1} düşük güven (%${(guven*100).toFixed(1)})` : (!komut ? `Adım ${i+1} kapsam dışı (${ham})` : `Adım ${i+1} eksik sayısal parametre`);
+        const sebep = guven < GUVEN_ESIGI ? `Adım ${i+1} düşük güven (%${(guven*100).toFixed(1)})` : `Adım ${i+1} kapsam dışı (${ham})`;
         dec.className = "status err"; dec.textContent = "REDDEDİLDİ: " + sebep;
         document.getElementById("jsonBox").textContent = !komut ? '{"eylem": "reddet"}' : "{}";
         addLog("RED: " + sebep); karaKutuEkle(yol, text, ham, guven, toplamMs, sebep, false); return;
       }
-      if (eksik) komut[eksik] = 5;
+      if (eksik) {
+        komut[eksik] = komut.eylem === "kalk" ? 10 : 5;
+        adimlar[i].ham = `${ham} ${komut[eksik]}`;
+      }
     }
     if (zincirMi) ozet.push(`Toplam Zincir Süresi: ${toplamMs.toFixed(1)} ms (${adimlar.length} adım)`);
     document.getElementById("aiBox").textContent = ozet.join("\n");
@@ -736,7 +754,7 @@ function kargoKomutCoz(metin) {
   const m = duzelt(metin);
   const kargoVar = trRe("kutu|kutuyu|kargo|kargoyu|yük|yükü|paket|paketi|medikal|cisim|nesne|al|alıp|alip|götür|gotur|taşı|tasi|teslim").test(m);
   if (!kargoVar && trRe("işaret|isaret|işareti|isareti|nokta|bayrak|pin").test(m) && trRe("bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet").test(m)) {
-    const temiz = m.replace(new RegExp("(?<![\\p{L}\\p{N}])(?:buraya|burayı|burayi|bu\\s+noktaya|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrak|pin)(?![\\p{L}\\p{N}])", "giu"), " ").replace(/\s+/g, " ").trim();
+    const temiz = m.replace(new RegExp("(?<![\\p{L}\\p{N}])(?:buraya|burayı|burayi|şuraya|suraya|burada|bu\\s+noktaya|yeni|bir|tane|adet|hemen|şimdi|ekstra|başka|baska|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrak|pin)(?![\\p{L}\\p{N}])", "giu"), " ").replace(/\s+/g, " ").trim();
     const ad = temiz ? (temiz.includes(" ") ? temiz : `işaret ${temiz}`) : yeniIsaretAdi();
     return { eylem: "isaret_birak", ad };
   }

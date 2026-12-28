@@ -520,9 +520,18 @@ class TestSuruIhaKontrol(unittest.TestCase):
         self.assertEqual(z2[0]["hedefler"], ["alfa"])
         self.assertEqual(z2[1]["hedefler"], ["alfa"])
 
-        # v6.1: 'buraya' demeden kısa işaret bırakma ('işaret d bırak')
+        # v6.1 & v6.2: 'buraya' demeden kısa ve 'yeni işaret bırak' otomatik adlandırma
         k_isaret = kargo_komut_coz("işaret d bırak")
         self.assertEqual(k_isaret, {"eylem": "isaret_birak", "ad": "işaret d"})
+        k_yeni = kargo_komut_coz("yeni işaret bırak")
+        self.assertEqual(k_yeni, {"eylem": "isaret_birak", "ad": "işaret d"})
+
+        # v6.2: Yön belirtilmeyen '10 metre git' -> 'git ileri 10' + 'kalk ve 10 metre git' zinciri
+        ham_git, _, _ = tahmin_guvenli("10 metre git")
+        self.assertEqual(ham_git, "git ileri 10")
+        ad_kalk, hata_kalk = zincir_coz("kalk ve 10 metre git")
+        self.assertIsNone(hata_kalk)
+        self.assertEqual([a["ham"] for a in ad_kalk], ["kalk 10", "git ileri 10"])
 
         # Aynı kargo kutusunu iki İHA'ya atama -> çakışma reddi
         _, cakisma = suru_gorev_paylastir("alfa kutu a yı al, bravo kutu a yı al")

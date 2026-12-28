@@ -578,7 +578,7 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
   const kargoKelimesiVar = trRe("kutu|kutuyu|kargo|kargoyu|yük|yükü|paket|paketi|medikal|cisim|nesne|al|alıp|alip|götür|gotur|taşı|tasi|teslim").test(parca);
   if (!kargoKelimesiVar && trRe("işaret|isaret|işareti|isareti|nokta|pin|bayrak").test(parca) && trRe("bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet").test(parca)) {
     const keys = Object.keys(suru);
-    const cagriTemiz = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(k => VARYANT_HARITA[k] || k).join("|")}|buraya|burayı|burayi|bu\\s+noktaya|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrak|pin)(?![\\p{L}\\p{N}])`, "giu");
+    const cagriTemiz = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(k => VARYANT_HARITA[k] || k).join("|")}|buraya|burayı|burayi|şuraya|suraya|burada|bu\\s+noktaya|yeni|bir|tane|adet|hemen|şimdi|ekstra|başka|baska|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrak|pin)(?![\\p{L}\\p{N}])`, "giu");
     const temizAd = parca.replace(cagriTemiz, " ").replace(/\s+/g, " ").trim();
     const ad = temizAd ? (temizAd.includes(" ") ? temizAd : `işaret ${temizAd}`) : yeniIsaretAdiUret();
     const u = suru[hedefler[0]];

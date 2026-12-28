@@ -10,10 +10,17 @@ from komut import dogrula, hedef_xy_hesapla
 from planlayici import cumleyi_bol, zincir_coz, on_ucus_dogrula, uyanma_kelimesi_coz
 from sesli_yanit import komutu_okunusa_cevir, plani_okunusa_cevir
 from kara_kutu_ozet import kayitlari_oku, html_rapor_olustur
-from gurultu_filtre import pervane_gurultusu_ekle, pervane_filtrele
+from gurultu_filtre import pervane_gurultusu_ekle, pervane_filtrele, uyarlamali_filtrele
 from ses_denetle import ses_fizik_kontrol, kayit_karari, konusmaci_guvenilir_mi, paket_denetle
 from engel import rota_carpismasi, kacinma_rotasi_hesapla
 from drive_senkron import senkron_calistir
+from otonom_gorev import (
+    otonom_komut_coz,
+    alan_tarama_rotasi,
+    cember_gozetleme_rotasi,
+    hafiza_kaydet_nokta,
+    hafizadan_rota_hesapla,
+)
 
 
 class TestTurkceNormalizer(unittest.TestCase):
@@ -181,6 +188,21 @@ class TestKaraKutuVeSesliAnons(unittest.TestCase):
         sonra = float(np.mean(np.abs(np.fft.rfft(temiz))[motor_band] ** 2))
         self.assertLess(sonra, once * 0.25)
 
+    def test_uyarlamali_snr_kapisi(self):
+        sr = 16000
+        t = np.arange(sr * 2, dtype=np.float32) / sr
+        zarf = np.zeros_like(t)
+        zarf[int(sr * 0.5):int(sr * 1.5)] = 1.0
+        temiz_sinyal = (0.25 * np.sin(2 * np.pi * 650.0 * t) * zarf).astype(np.float32)
+        gurultulu_10 = pervane_gurultusu_ekle(temiz_sinyal, snr_db=10.0, sr=sr)
+
+        cikti_t, acik_t, _ = uyarlamali_filtrele(temiz_sinyal, sr=sr)
+        self.assertFalse(acik_t)
+        self.assertTrue(np.allclose(cikti_t, temiz_sinyal))
+
+        _, acik_g, _ = uyarlamali_filtrele(gurultulu_10, sr=sr)
+        self.assertTrue(acik_g)
+
 
 class TestAntiTrollSesDenetimi(unittest.TestCase):
     def _wav_olustur(self, yol, sure_sn, genlik=0.25):
@@ -341,6 +363,43 @@ class TestDriveSenkronizasyonu(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(kar, "cop_troll", "troll_2026.zip")))
             self.assertTrue(os.path.exists(os.path.join(hedef, "kayit_0001.wav")))
             self.assertTrue(os.path.exists(os.path.join(hedef, "kayit_0002.wav")))
+
+
+class TestOtonomGorevVeHafiza(unittest.TestCase):
+    ENGEL = [{"ad": "Kuzey Kulesi", "x": 11.0, "y": 0.0, "yaricap": 3.0, "max_irtifa": 25.0}]
+
+    def test_otonom_turkce_komut_ayristirma(self):
+        self.assertEqual(otonom_komut_coz("yirmi metre alanı tara"), {"eylem": "alan_tara", "boyut": 20})
+        self.assertEqual(otonom_komut_coz("bölgeyi tara"), {"eylem": "alan_tara", "boyut": 16})
+        self.assertEqual(otonom_komut_coz("on metre yarıçapla etrafı gözetle"), {"eylem": "cember_tara", "yaricap": 10})
+        self.assertEqual(otonom_komut_coz("burayı hedef a olarak kaydet"), {"eylem": "nokta_kaydet", "ad": "hedef a"})
+        self.assertEqual(otonom_komut_coz("hedef a ya dön"), {"eylem": "noktaya_git", "ad": "hedef a"})
+        self.assertIsNone(otonom_komut_coz("on metre kalk"))
+        self.assertIsNone(otonom_komut_coz("beş metre ileri git"))
+
+    def test_alan_tarama_ve_cember_kule_kacinmali(self):
+        sar, _ = alan_tarama_rotasi((0.0, 0.0), boyut=16.0, irtifa=10.0, engeller=self.ENGEL)
+        self.assertGreaterEqual(len(sar), 4)
+        noktalar = [(0.0, 0.0)] + sar
+        for i in range(len(noktalar) - 1):
+            carpti, _, _ = rota_carpismasi(noktalar[i], noktalar[i + 1], 10.0, self.ENGEL, pay=1.5)
+            self.assertFalse(carpti)
+
+        orb, _ = cember_gozetleme_rotasi((0.0, 0.0), yaricap=8.0, irtifa=10.0, engeller=self.ENGEL)
+        self.assertGreaterEqual(len(orb), 4)
+        for wx, wy in orb:
+            self.assertLessEqual(float(np.hypot(wx, wy)), 50.0)
+
+    def test_konum_hafizasi_kaydet_ve_don(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hafiza = os.path.join(tmp, "hafiza.json")
+            anahtar, _ = hafiza_kaydet_nokta("hedef a", 20.0, 0.0, 10.0, dosya=hafiza)
+            self.assertEqual(anahtar, "hedef a")
+            rota, bilgi = hafizadan_rota_hesapla("hedef a", (0.0, 0.0), 10.0, engeller=self.ENGEL, dosya=hafiza)
+            self.assertIsNotNone(rota)
+            self.assertGreater(len(rota), 1)
+            self.assertEqual(rota[-1], (20.0, 0.0))
+            self.assertIn("KACINMA", bilgi)
 
 
 if __name__ == "__main__":

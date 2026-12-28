@@ -4,12 +4,14 @@ import datetime
 import os
 import re
 import time
-from ucus import baglan, yukseklik, mevcut_mod, konum, yon_acisi, batarya, gps_durumu, motor_acik_mi, ayar_yukle, git
-from komut import calistir
+from ucus import baglan, yukseklik, mevcut_mod, konum, yon_acisi, batarya, gps_durumu, motor_acik_mi, ayar_yukle, git, konuma_git, hedef_konum_bekle
+from komut import calistir, YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI
 from onnx_motor import tahmin_guvenli, ses_tahmin_c, ayristir, duzelt
 from planlayici import zincir_coz, on_ucus_dogrula, zincir_plan_yazdir, uyanma_kelimesi_coz, UYANMA_KELIMELERI
+from otonom_gorev import otonom_komut_coz, alan_tarama_rotasi, cember_gozetleme_rotasi, hafiza_kaydet_nokta, hafizadan_rota_hesapla
 from ses_test import akilli_kaydet, yaziya_cevir
 from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi, tts_motoru
+from gurultu_filtre import wav_uyarlamali_filtrele
 
 SAYI_IPUCU = "bir, iki, üç, dört, beş, altı, yedi, sekiz, dokuz, on, on beş, yirmi, 5, 10, 15, 20 metre."
 ONAY_IPUCU = "onayla, onaylıyorum, evet, tamam, iptal, hayır."
@@ -103,7 +105,15 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
         adimlar = [{"no": 1, "metin": "-", "ham": c_sinif, "guven": c_guven, "ms": c_ms, "komut": {"eylem": c_sinif}, "eksik": None}]
         yol, metin = "FAST_PATH_C", "-"
     else:
-        metin = hazir_metin if hazir_metin is not None else yaziya_cevir("komut.wav")
+        if hazir_metin is None:
+            filtre_acik, analiz, _ = wav_uyarlamali_filtrele("komut.wav", "komut_temiz.wav")
+            if filtre_acik:
+                print(f"  [Akustik Kapı] Gürültü algılandı (SNR={analiz['snr_db']} dB) -> Pervane filtresi uygulandı.")
+                metin = yaziya_cevir("komut_temiz.wav")
+            else:
+                metin = yaziya_cevir("komut.wav")
+        else:
+            metin = hazir_metin
         print("  Duyduğum yazı :", metin)
         if not metin:
             print("  Geçerli konuşma algılanamadı.")
@@ -111,6 +121,11 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
 
         if duzelt(metin) in KOMUT_DISI_TEK:
             print("  Önce bir uçuş komutu söyle (onay kelimesi tek başına komut değildir).")
+            return
+
+        otonom = otonom_komut_coz(metin)
+        if otonom is not None:
+            _otonom_sesli_yurut(b, metin, otonom, tts_aktif, t_bas)
             return
 
         adimlar, hata = zincir_coz(metin, guven_esigi=GUVEN_ESIGI)
@@ -197,6 +212,67 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
         konus("Acil durdurma. Drone havada sabitlendi.", aktif=tts_aktif, yanki_bekle=0.1)
     if tamam_mi:
         konus("Görev tamamlandı.", aktif=tts_aktif, yanki_bekle=0.1)
+
+
+def _otonom_sesli_yurut(b, metin, otonom, tts_aktif, t_bas):
+    h = yukseklik(b) or 0.0
+    xy = konum(b) or (0.0, 0.0)
+    mod = mevcut_mod(b) or "GUIDED"
+    e = otonom["eylem"]
+    ms = (time.perf_counter() - t_bas) * 1000.0
+
+    if e == "nokta_kaydet":
+        anahtar, kayit = hafiza_kaydet_nokta(otonom["ad"], xy[0], xy[1], h)
+        print(f"  [Konum Hafızası] '{anahtar}' kaydedildi -> ({kayit['x']}, {kayit['y']}, {kayit['irtifa']} m)")
+        konus(f"Konum {anahtar} olarak kaydedildi.", aktif=tts_aktif)
+        kara_kutu_yaz("OTONOM_HAFIZA", metin, f"kaydet {anahtar}", 1.0, ms, "OTOMATIK", "ONAYLANDI", True)
+        return
+
+    if h < 1.0 or mod != "GUIDED":
+        sebep = "Drone yerde, önce kalk." if h < 1.0 else f"Pilot devraldı (Mod: {mod})."
+        print("  [GÜVENLİK ENGELİ]", sebep)
+        konus(f"Güvenlik engeli. {sebep}", aktif=tts_aktif)
+        kara_kutu_yaz("OTONOM_GOREV", metin, e, 1.0, ms, "-", sebep, False)
+        return
+
+    if e == "alan_tara":
+        rota, ozet = alan_tarama_rotasi(xy, boyut=otonom["boyut"], irtifa=h, engeller=YASAKLI_BOLGELER, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+    elif e == "cember_tara":
+        rota, ozet = cember_gozetleme_rotasi(xy, yaricap=otonom["yaricap"], irtifa=h, engeller=YASAKLI_BOLGELER, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+    else:
+        rota, ozet = hafizadan_rota_hesapla(otonom["ad"], xy, h, engeller=YASAKLI_BOLGELER, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+
+    if not rota:
+        print("  Reddedildi:", ozet)
+        konus(ozet, aktif=tts_aktif)
+        kara_kutu_yaz("OTONOM_GOREV", metin, e, 1.0, ms, "-", ozet, False)
+        return
+
+    print(f"  [OTONOM GÖREV] {ozet}")
+    onay_ok, onay_etiket = sesli_onay(ozet=f"{ozet} planlandı", tts=tts_aktif)
+    if not onay_ok:
+        print("  İptal edildi.")
+        konus("Otonom görev iptal edildi.", aktif=tts_aktif)
+        kara_kutu_yaz("OTONOM_GOREV", metin, e, 1.0, ms, onay_etiket, "IPTAL", False)
+        return
+
+    konus("Onaylandı, otonom görev başlıyor.", aktif=tts_aktif, yanki_bekle=0.1)
+    tamam = True
+    try:
+        for i, (wx, wy) in enumerate(rota, 1):
+            print(f"  >> Ara nokta {i}/{len(rota)} -> ({wx}, {wy})")
+            konuma_git(b, wx, wy, h)
+            if not hedef_konum_bekle(b, wx, wy, tolerans=1.1, sure=25):
+                tamam = False
+                break
+    except KeyboardInterrupt:
+        tamam = False
+        print("\n  ACİL DURDURMA (Ctrl+C): Drone havada sabitleniyor.")
+        git(b, 0, 0, 0)
+        konus("Acil durdurma. Drone havada sabitlendi.", aktif=tts_aktif, yanki_bekle=0.1)
+    kara_kutu_yaz("OTONOM_GOREV", metin, f"{e} ({len(rota)} nokta)", 1.0, ms, onay_etiket, ozet if tamam else "DURDURULDU", tamam)
+    if tamam:
+        konus("Otonom görev tamamlandı.", aktif=tts_aktif, yanki_bekle=0.1)
 
 
 if __name__ == "__main__":

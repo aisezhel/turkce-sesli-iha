@@ -12,6 +12,14 @@ from pymavlink import mavutil
 from ucus import ayar_yukle, baglan
 from komut import dogrula, hedef_xy_hesapla, MAX_YARICAP, ENGEL_PAYI, YASAKLI_BOLGELER
 from engel import kacinma_rotasi_hesapla
+from otonom_gorev import (
+    otonom_komut_coz,
+    alan_tarama_rotasi,
+    cember_gozetleme_rotasi,
+    hafiza_yukle,
+    hafiza_kaydet_nokta,
+    hafizadan_rota_hesapla,
+)
 from planlayici import zincir_coz, on_ucus_dogrula
 from sesli_ucus import kara_kutu_yaz, LOG_DOSYASI
 from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi
@@ -90,6 +98,7 @@ class CanliIhaKopru:
             veri["hayalet_iz"] = list(self.durum["hayalet_iz"])
             veri["kayitlar"] = list(self.durum["kayitlar"][-25:])
             veri["engeller"] = self.engeller
+            veri["hafiza"] = hafiza_yukle()
             veri["otomatik_kacinma"] = self.otomatik_kacinma
             veri["tts_aktif"] = self.tts_aktif
             veri["gercek_iha"] = self.gercek_iha
@@ -241,6 +250,10 @@ class CanliIhaKopru:
             return {"ok": False, "mesaj": "Önceki uçuş görevi hâlâ sürüyor."}
 
         try:
+            otonom = otonom_komut_coz(metin)
+            if otonom is not None:
+                return self._otonom_gorev_baslat(metin, otonom)
+
             adimlar, hata = zincir_coz(metin, guven_esigi=0.85)
             yol = "ZINCIR_ONNX" if len(adimlar) > 1 else "A+B_ONNX"
             toplam_ms = sum(a["ms"] for a in adimlar) if adimlar else 0.0
@@ -333,6 +346,95 @@ class CanliIhaKopru:
             if self.ucus_kilidi.locked():
                 self.ucus_kilidi.release()
             return {"ok": False, "mesaj": str(e)}
+
+    def _otonom_gorev_baslat(self, metin, otonom):
+        t0 = time.perf_counter()
+        with self.kilit:
+            d = dict(self.durum)
+            self.durum["hayalet_iz"] = []
+            self.durum["plan_iz"] = []
+
+        e = otonom["eylem"]
+        if e == "nokta_kaydet":
+            anahtar, kayit = hafiza_kaydet_nokta(otonom["ad"], d["x"], d["y"], d["alt"])
+            ms = (time.perf_counter() - t0) * 1000.0
+            msg = f"Konum hafızaya kaydedildi: '{anahtar}' ({kayit['x']} m, {kayit['y']} m, {kayit['irtifa']} m)."
+            with self.kilit:
+                self.durum["son_durum"] = msg
+            self._kayit_ekle("OTONOM_HAFIZA", metin, f"kaydet {anahtar}", 1.0, ms, "ONAYLANDI", True)
+            threading.Thread(target=konus, args=(f"Konum {anahtar} olarak kaydedildi.", self.tts_aktif, 160, 0.05), daemon=True).start()
+            self.ucus_kilidi.release()
+            return {"ok": True, "mesaj": msg}
+
+        if d["alt"] < 1.0:
+            msg = "Otonom görev için önce drone'u kaldırın (örn. Kalk 10 m)."
+            self._kayit_ekle("OTONOM_GOREV", metin, e, 1.0, 1.0, msg, False)
+            self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": msg}
+        if d["mod"] != "GUIDED":
+            msg = f"Pilot devralma kilidi etkin (Mod: {d['mod']})."
+            self._kayit_ekle("OTONOM_GOREV", metin, e, 1.0, 1.0, msg, False)
+            self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": msg}
+        if d["bat_yuzde"] is not None and d["bat_yuzde"] < 25:
+            msg = f"Düşük batarya (%{d['bat_yuzde']} < %25): Otonom görev kilitlendi."
+            self._kayit_ekle("OTONOM_GOREV", metin, e, 1.0, 1.0, msg, False)
+            self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": msg}
+
+        xy = (d["x"], d["y"])
+        if e == "alan_tara":
+            rota, ozet = alan_tarama_rotasi(xy, boyut=otonom["boyut"], irtifa=d["alt"], engeller=self.engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+        elif e == "cember_tara":
+            rota, ozet = cember_gozetleme_rotasi(xy, yaricap=otonom["yaricap"], irtifa=d["alt"], engeller=self.engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+        elif e == "noktaya_git":
+            rota, ozet = hafizadan_rota_hesapla(otonom["ad"], xy, d["alt"], engeller=self.engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+        else:
+            self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": "Tanınmayan otonom görev."}
+
+        ms = (time.perf_counter() - t0) * 1000.0
+        if not rota:
+            self._kayit_ekle("OTONOM_GOREV", metin, e, 1.0, ms, ozet, False)
+            self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": ozet}
+
+        with self.kilit:
+            self.durum["plan_iz"] = [{"x": xy[0], "y": xy[1]}] + [{"x": p[0], "y": p[1]} for p in rota]
+            self.durum["son_durum"] = f"Otonom görev başlatıldı: {ozet}"
+
+        def _otonom_ucur():
+            try:
+                with self.kilit:
+                    self.durum["mesgul"] = True
+                konus(f"Otonom görev başlıyor. {len(rota)} güvenli ara nokta.", aktif=self.tts_aktif, yanki_bekle=0.05)
+                tamam = True
+                hedef_h = abs(float(d["alt"]))
+                for idx, (wx, wy) in enumerate(rota, 1):
+                    with self.kilit:
+                        self.durum["son_durum"] = f"{ozet} · Nokta {idx}/{len(rota)} ({wx}, {wy})"
+                    self.b.mav.set_position_target_local_ned_send(
+                        0, self.b.target_system, self.b.target_component,
+                        mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                        float(wx), float(wy), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                    if not self._bekle_kosul(lambda s, gx=wx, gy=wy: math.hypot(s["x"] - gx, s["y"] - gy) <= 1.1, sure=25.0):
+                        tamam = False
+                        with self.kilit:
+                            self.durum["son_durum"] = f"Otonom görev yarıda durduruldu (Nokta {idx}/{len(rota)})."
+                        break
+                self._kayit_ekle("OTONOM_GOREV", metin, f"{e} ({len(rota)} nokta)", 1.0, ms, ozet if tamam else "YARIDA_KESILDI", tamam)
+                if tamam:
+                    with self.kilit:
+                        self.durum["son_durum"] = f"Otonom görev tamamlandı: {ozet}"
+                        self.durum["plan_iz"] = []
+                    konus("Otonom görev tamamlandı.", aktif=self.tts_aktif, yanki_bekle=0.05)
+            finally:
+                with self.kilit:
+                    self.durum["mesgul"] = False
+                self.ucus_kilidi.release()
+
+        threading.Thread(target=_otonom_ucur, daemon=True).start()
+        return {"ok": True, "mesaj": f"{ozet} başlatıldı."}
 
     def _kayit_ekle(self, yol, metin, ham, guven, ms, guvenlik, uygulandi):
         kara_kutu_yaz(yol, metin, ham, guven, ms, "KOKPIT_ONAY", guvenlik, uygulandi)
@@ -489,6 +591,10 @@ KOKPIT_HTML = """<!DOCTYPE html>
         <span class="chip" onclick="hizli('bekle')">Bekle</span>
         <span class="chip" onclick="hizli('yere in')">Yere İn</span>
         <span class="chip" onclick="hizli('eve dön')">Eve Dön</span>
+        <span class="chip" onclick="hizli('alanı tara')">Alanı Tara (SAR)</span>
+        <span class="chip" onclick="hizli('çember çiz')">360° Gözetle</span>
+        <span class="chip" onclick="hizli('burayı hedef a olarak kaydet')">Konum Kaydet (A)</span>
+        <span class="chip" onclick="hizli('hedef a ya dön')">Hedef A'ya Dön</span>
       </div>
 
       <div class="divider">Pilot Devralma</div>
@@ -593,6 +699,16 @@ function ciz(d) {
     ctx.strokeStyle = dark ? "#0A84FF" : "#0071E3"; ctx.lineWidth = 2; ctx.beginPath();
     d.iz.forEach((p, i) => { const px=cx+p.y*scale, py=cy-p.x*scale; if(!i) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
     ctx.stroke();
+  }
+  if (d.hafiza) {
+    for (const [ad, pt] of Object.entries(d.hafiza)) {
+      const px = cx + pt.y*scale, py = cy - pt.x*scale;
+      ctx.fillStyle = dark ? "#0A84FF" : "#0071E3";
+      ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = dark ? "#E5E5EA" : "#1D1D1F";
+      ctx.font = "600 9px -apple-system, Inter, sans-serif";
+      ctx.fillText(ad, px + 6, py + 3);
+    }
   }
   ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill();
   const dx = cx + d.y*scale, dy = cy - d.x*scale;

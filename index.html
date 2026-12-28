@@ -263,6 +263,10 @@
         <span class="chip" onclick="sendPreset('doksan derece sağa dön')">90° Sağa</span>
         <span class="chip" onclick="sendPreset('beş metre yüksel')">5 m Yüksel</span>
         <span class="chip" onclick="sendPreset('eve dön')">Eve Dön</span>
+        <span class="chip" onclick="sendPreset('alanı tara')">Alanı Tara (SAR)</span>
+        <span class="chip" onclick="sendPreset('çember çiz')">360° Gözetle</span>
+        <span class="chip" onclick="sendPreset('burayı hedef a olarak kaydet')">Konum Kaydet (A)</span>
+        <span class="chip" onclick="sendPreset('hedef a ya dön')">Hedef A'ya Dön</span>
         <span class="chip trap" onclick="sendPreset('on metre kalk sonra yirmi metre ileri git sonra yirmi metre ileri git sonra yirmi metre ileri git')">60 m Geofence Tuzağı</span>
         <span class="chip trap" onclick="sendPreset('on metre kalk ve yüz metre yüksel')">100 m Tuzağı</span>
         <span class="chip trap" onclick="sendPreset('bana kahve getir')">Kapsam Dışı</span>
@@ -322,7 +326,7 @@ const ZINCIR_AYIRICI = /(?:^|\s+)(?:ve\s+sonra|ve\s+ardından|daha\s+sonra|ondan
 
 let session = null, sozluk = [], h2i = {}, i2h = {};
 let drone = { x: 0, y: 0, alt: 0, yaw: 0, speed: 5, mode: "GUIDED", path: [{x:0, y:0}] };
-let ghostPath = null, karaKutu = [], busy = false, autoAvoid = true;
+let ghostPath = null, karaKutu = [], busy = false, autoAvoid = true, konumHafizasi = {};
 
 function cumleyiBol(metin) {
   const temiz = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().trim();
@@ -581,6 +585,8 @@ async function runCommand() {
   if (!text) return;
   busy = true; ghostPath = null;
   try {
+    const otonom = otonomKomutCoz(text);
+    if (otonom) { await otonomUygula(text, otonom); return; }
     const parcalar = cumleyiBol(text), zincirMi = parcalar.length > 1, yol = zincirMi ? "ZINCIR_ONNX" : "A+B_ONNX";
     const dec = document.getElementById("decisionBox"), adimlar = [], ozet = [];
     let toplamMs = 0;
@@ -625,6 +631,87 @@ async function runCommand() {
 }
 
 function sendPreset(txt) { document.getElementById("cmdInput").value = txt; runCommand(); }
+
+function otonomKomutCoz(metin) {
+  const m = duzelt(metin);
+  const kay = m.match(/(?:burayı|burayi|bu noktayı|bu noktayi|konumu)\s+(.+?)\s+(?:olarak\s+)?kaydet\b/);
+  if (kay) return { eylem: "nokta_kaydet", ad: kay[1].replace(/\b(olarak|diye)\b/g, "").trim() };
+  const git = m.match(/^(hedef\s+\w+|üs\s+\w+|us\s+\w+|nokta\s+\w+)(?:\s*(?:ya|ye|a|e))?\s+(?:geri\s+)?(?:dön|don|git)\b/);
+  if (git) return { eylem: "noktaya_git", ad: git[1].trim() };
+  if (/\b(alanı|alani|bölgeyi|bolgeyi|alan|bölge|arama|tarama)\b/.test(m) && /\b(tara|tarama|taraması)\b/.test(m)) {
+    const s = m.match(/\b(\d+)\b/); return { eylem: "alan_tara", boyut: Math.max(8, Math.min(30, s ? parseInt(s[1]) : 16)) };
+  }
+  if (/\b(çember|cember|yörünge|yorunge|etrafı|etrafi|gözetle|gozetle)\b/.test(m)) {
+    const s = m.match(/\b(\d+)\b/); return { eylem: "cember_tara", yaricap: Math.max(4, Math.min(18, s ? parseInt(s[1]) : 8)) };
+  }
+  return null;
+}
+
+function guvenliAraNoktalar(bas, hamNoktalar, alt) {
+  const temiz = []; let cur = { x: bas.x, y: bas.y };
+  for (const pt of hamNoktalar) {
+    if (Math.hypot(pt.x, pt.y) > MAX_YARICAP - 1.5) continue;
+    if (ENGELLER.some(e => alt <= e.maxH && Math.hypot(pt.x - e.x, pt.y - e.y) < e.r + ENGEL_PAYI)) continue;
+    const kac = kacinmaRotasi(cur, pt, alt);
+    if (kac.rota) { kac.rota.forEach(w => { temiz.push(w); cur = w; }); }
+  }
+  return temiz;
+}
+
+async function otonomUygula(text, otonom) {
+  const dec = document.getElementById("decisionBox");
+  const ai = document.getElementById("aiBox");
+  const jb = document.getElementById("jsonBox");
+  jb.textContent = JSON.stringify(otonom, null, 2);
+
+  if (otonom.eylem === "nokta_kaydet") {
+    konumHafizasi[otonom.ad] = { x: Number(drone.x.toFixed(1)), y: Number(drone.y.toFixed(1)), alt: Number(drone.alt.toFixed(1)) };
+    ai.textContent = `Anlamsal Konum Hafızası: "${otonom.ad}" -> (${drone.x.toFixed(1)} m, ${drone.y.toFixed(1)} m, ${drone.alt.toFixed(1)} m)`;
+    dec.className = "status ok"; dec.textContent = `KONUM KAYDEDİLDİ: ${otonom.ad}`;
+    addLog(`HAFIZA KAYIT: ${otonom.ad} (${drone.x.toFixed(1)}, ${drone.y.toFixed(1)})`);
+    karaKutuEkle("OTONOM_HAFIZA", text, `kaydet ${otonom.ad}`, 1.0, 1.0, "ONAYLANDI", true);
+    drawRadar(); return;
+  }
+  if (drone.alt < 1) {
+    dec.className = "status err"; dec.textContent = "REDDEDİLDİ: Otonom görev için önce Drone'u kaldırın (Kalk 10 m).";
+    karaKutuEkle("OTONOM_GOREV", text, otonom.eylem, 1.0, 1.0, "YERDE_RED", false); return;
+  }
+  if (drone.mode !== "GUIDED") {
+    dec.className = "status err"; dec.textContent = `REDDEDİLDİ: Pilot devralma kilidi etkin (Mod: ${drone.mode}).`;
+    karaKutuEkle("OTONOM_GOREV", text, otonom.eylem, 1.0, 1.0, "PILOT_KILIDI", false); return;
+  }
+
+  let rota = [], ozet = "";
+  if (otonom.eylem === "alan_tara") {
+    const b = otonom.boyut, y0 = drone.y, x0 = drone.x, ham = [];
+    for (let i = 0; i <= 4; i++) {
+      const y = y0 - b/2 + (b/4)*i;
+      if (i % 2 === 0) { ham.push({x: x0 + 2, y}, {x: x0 + 2 + b, y}); }
+      else { ham.push({x: x0 + 2 + b, y}, {x: x0 + 2, y}); }
+    }
+    rota = guvenliAraNoktalar({x: drone.x, y: drone.y}, ham, drone.alt);
+    ozet = `SAR Alan Tarama (${b}x${b} m, ${rota.length} güvenli ara nokta)`;
+  } else if (otonom.eylem === "cember_tara") {
+    const r = otonom.yaricap, ham = [];
+    for (let i = 0; i <= 8; i++) { const a = (2*Math.PI*i)/8; ham.push({x: drone.x + r*Math.cos(a), y: drone.y + r*Math.sin(a)}); }
+    rota = guvenliAraNoktalar({x: drone.x, y: drone.y}, ham, drone.alt);
+    ozet = `360° Çember Gözetleme (r=${r} m, ${rota.length} güvenli ara nokta)`;
+  } else if (otonom.eylem === "noktaya_git") {
+    const kay = konumHafizasi[otonom.ad];
+    if (!kay) { dec.className = "status err"; dec.textContent = `Kayıtlı konum bulunamadı: ${otonom.ad}`; return; }
+    const kac = kacinmaRotasi({x: drone.x, y: drone.y}, {x: kay.x, y: kay.y}, drone.alt);
+    rota = kac.rota || []; ozet = `Kayıtlı nokta '${otonom.ad}' (${kay.x}, ${kay.y}) -> ${kac.bilgi}`;
+  }
+  if (!rota.length) { dec.className = "status err"; dec.textContent = "Güvenli rota üretilemedi."; return; }
+  ai.textContent = `Otonom Planlayıcı: ${ozet}`;
+  dec.className = "status ok"; dec.textContent = `OTONOM GÖREV BAŞLADI: ${ozet}`;
+  addLog(`OTONOM: ${ozet}`);
+  for (const pt of rota) {
+    drone.x = pt.x; drone.y = pt.y; drone.path.push({x: pt.x, y: pt.y}); drawRadar(); await bekle(180);
+  }
+  dec.textContent = `OTONOM GÖREV TAMAMLANDI: ${ozet}`;
+  karaKutuEkle("OTONOM_GOREV", text, `${otonom.eylem} (${rota.length} nokta)`, 1.0, 2.0, ozet, true);
+}
 function setMode(m) {
   drone.mode = m; ghostPath = null;
   if (m === "RTL") { drone.x = 0; drone.y = 0; drone.alt = 0; drone.path.push({x:0, y:0}); addLog("PİLOT RTL DEVRALDI."); }
@@ -678,6 +765,14 @@ function drawRadar() {
     ctx.strokeStyle = dark ? "#0A84FF" : "#0071E3"; ctx.lineWidth = 2; ctx.beginPath();
     drone.path.forEach((p, i) => { const px=cx+p.y*scale, py=cy-p.x*scale; if(!i) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
     ctx.stroke();
+  }
+  for (const [ad, pt] of Object.entries(konumHafizasi)) {
+    const px = cx + pt.y*scale, py = cy - pt.x*scale;
+    ctx.fillStyle = dark ? "#0A84FF" : "#0071E3";
+    ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = dark ? "#E5E5EA" : "#1D1D1F";
+    ctx.font = "600 9px -apple-system, Inter, sans-serif";
+    ctx.fillText(ad, px + 6, py + 3);
   }
   ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill();
   const dx = cx + drone.y*scale, dy = cy - drone.x*scale;

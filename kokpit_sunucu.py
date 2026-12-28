@@ -667,7 +667,7 @@ KOKPIT_HTML = """<!DOCTYPE html>
   .status { padding:11px 16px; border-radius:14px; background:#FFFFFF; border:1px solid var(--border); font-size:0.85rem; font-weight:600; color:var(--text); margin-bottom:12px; }
   .status.ok { background:#EDF7F0; border-color:#C7E8D1; color:#137333; }
   .status.err { background:#FDF2F2; border-color:#F5C2C0; color:#C5221F; }
-  canvas { width:100%; height:360px; background:#FFFFFF; border:1px solid var(--border); border-radius:16px; display:block; }
+  canvas { width:100%; height:auto; aspect-ratio:560/360; background:#FFFFFF; border:1px solid var(--border); border-radius:16px; display:block; }
   table { width:100%; border-collapse:collapse; font-size:0.78rem; background:#FFFFFF; border-radius:12px; overflow:hidden; }
   th, td { padding:8px 9px; border-bottom:1px solid var(--border); text-align:left; color:var(--text); }
   th { color:var(--muted); font-size:0.73rem; font-weight:600; background:#F5F5F7; }

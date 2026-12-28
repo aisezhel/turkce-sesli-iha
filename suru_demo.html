@@ -182,7 +182,7 @@ function anahtarYap(ad) {
 function turkceDuzelt(metin) {
   let m = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().replace(/[^\p{L}\p{N}\s,;]/gu, " ");
   const kel = m.trim().split(/\s+/).filter(Boolean);
-  const hizBaglami = kel.some(k => k.replace(/[,;]/g, "").startsWith("hız") || k.replace(/[,;]/g, "").startsWith("hiz"));
+  const hizBaglami = kel.some(k => /^(?:hız|hiz|sürat|surat)/u.test(k.replace(/[,;]/g, "")));
   const out = [];
   let i = 0;
   while (i < kel.length) {
@@ -202,7 +202,14 @@ function turkceDuzelt(metin) {
       i = j;
     } else { out.push(kel[i]); i++; }
   }
-  return out.join(" ");
+  let res = out.join(" ");
+  res = res.replace(/(?<![\p{L}\p{N}])(?:lütfen|lutfen|acaba|hemen|şimdi|simdi)(?![\p{L}\p{N}])/giu, " ");
+  res = res.replace(/(?<![\p{L}\p{N}])(?:sürati|süratini|sürat|surati|surat)(?![\p{L}\p{N}])/giu, "hızı");
+  res = res.replace(/(?<![\p{L}\p{N}])daha\s+yavaş(?:\s+git)?(?![\p{L}\p{N}])/giu, "yavaşla");
+  res = res.replace(/(?<![\p{L}\p{N}])daha\s+hızlı(?:\s+git)?(?![\p{L}\p{N}])/giu, "hızlan");
+  res = res.replace(/(?<![\p{L}\p{N}])(?:gider|gidebilir)\s+(?:misin|misiniz|mi)(?![\p{L}\p{N}])/giu, "git");
+  res = res.replace(/(?<![\p{L}\p{N}])(?:düz|duz|öne|one)\s+(git|ilerle|uç|uc)(?![\p{L}\p{N}])/giu, "ileri $1");
+  return res.replace(/\s+/g, " ").trim();
 }
 
 function hareketYonu(p1, p2, varsayilan) {
@@ -422,28 +429,57 @@ function sayiCikar(norm, varsayilan) {
   return m ? parseInt(m[1], 10) : varsayilan;
 }
 
+const KARGO_NESNE_RE = /(?<![\p{L}\p{N}])(?:kutu\p{L}*|hedef\p{L}*|kargo\p{L}*|paket\p{L}*|medikal\p{L}*|medical\p{L}*|tıbbi\p{L}*|tibbi\p{L}*|sağlık\p{L}*|saglik\p{L}*|ilkyardım\p{L}*|ilaç\p{L}*|ilac\p{L}*|cisim\p{L}*|nesne\p{L}*|yük\p{L}*|yuk\p{L}*)(?![\p{L}\p{N}])/iu;
+
+function kargoAdiniCikart(metin) {
+  const keys = Object.keys(suru);
+  const cagriTemiz = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(k => VARYANT_HARITA[k] || k).join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  let t = metin.replace(cagriTemiz, " ");
+  t = t.replace(/(?<![\p{L}\p{N}])(?:kutu|hedef|kargo|cisim|nesne|yük|yuk)\s+[a-z0-9çğıöşü]+(?:\s+(?:yı|yi|yu|yü|ı|i|u|ü|nı|ni))?(?![\p{L}\p{N}])/giu, " ");
+  t = t.replace(/(?<![\p{L}\p{N}])(?:medikal\p{L}*|medical\p{L}*|tıbbi\p{L}*|tibbi\p{L}*|sağlık\p{L}*|saglik\p{L}*|ilkyardım\p{L}*|ilaç\p{L}*|ilac\p{L}*)\s*(?:paket\p{L}*)?(?![\p{L}\p{N}])/giu, " ");
+  t = t.replace(/(?<![\p{L}\p{N}])(?:yükü|yükünü|yuku|yük|yuk|kutuyu|kutusunu|kutu|kargoyu|kargosunu|kargo|paketi|paketini|paket|cismi|nesneyi)(?![\p{L}\p{N}])/giu, " ");
+  return t.replace(/\s+/g, " ").trim();
+}
+
 function kargoBul(s) {
-  if (s.includes("medikal") || s.includes("paket")) return "medikal paket";
-  const es = s.match(/(?<![\p{L}\p{N}])(?:kutu|hedef|kargo|cisim|nesne)\s+([a-z0-9çğıöşü]+)(?![\p{L}\p{N}])/u);
+  if (/(?<![\p{L}\p{N}])(?:medikal\p{L}*|medical\p{L}*|tıbbi\p{L}*|tibbi\p{L}*|sağlık\p{L}*|saglik\p{L}*|ilkyardım\p{L}*|ilaç\p{L}*|ilac\p{L}*|paket\p{L}*)(?![\p{L}\p{N}])/iu.test(s)) return "medikal paket";
+  const es = s.match(/(?<![\p{L}\p{N}])(?:kutu\p{L}*|hedef\p{L}*|kargo\p{L}*|cisim\p{L}*|nesne\p{L}*)\s+([a-z0-9çğıöşü]+)(?![\p{L}\p{N}])/u);
   if (es) {
     let h = es[1];
-    if (h.length >= 2 && /^(yı|yi|ya|ye|ı|i|a|e)$/.test(h.slice(1))) h = h[0];
+    if (h.length >= 2 && /^(yı|yi|ya|ye|ı|i|a|e|nı|ni)$/.test(h.slice(1))) h = h[0];
     if (`kutu ${h}` in kargolar) return `kutu ${h}`;
   }
   return null;
 }
 
-function isaretBul(s) {
-  if (trRe("üs|us|üsse|ev|eve|merkez").test(s)) return "üs";
-  for (const ad of Object.keys(isaretler)) if (s.includes(ad)) return ad;
-  const kel = s.replace(new RegExp("(?<![\\p{L}\\p{N}])(?:işaretine|işaret|noktasına|nokta|konumuna|götür|taşı|bırak|ve)(?![\\p{L}\\p{N}])", "gu"), " ").trim().split(/\s+/);
-  for (let i = kel.length - 1; i >= 0; i--) {
-    let h = kel[i];
-    if (h.length >= 2 && /^(ya|ye|a|e|yı|yi)$/.test(h.slice(1))) h = h[0];
-    if (`işaret ${h}` in isaretler) return `işaret ${h}`;
+function isaretBulDetay(s) {
+  let t = s
+    .replace(/(?<![\p{L}\p{N}])(?:al|alıp|alip|topla\p{L}*|yakala\p{L}*|tut\p{L}*|götür\p{L}*|gotur\p{L}*|taşı\p{L}*|tasi\p{L}*|bırak\p{L}*|birak\p{L}*|indir\p{L}*|sal\p{L}*|teslim|et|naklet|koy|yerleştir|ve|ile|buraya|burada|olduğun|yere|git|dön|don|uç|uc)(?![\p{L}\p{N}])/giu, " ")
+    .replace(/(?<![\p{L}\p{N}])(?:konumundan|noktasından|işaretinden|bölgesinden|konumuna|noktasına|işaretine|bölgesine|yanına|doğru|konumu|noktası|işareti|bölgesi|işaret|isaret|nokta|konum|bölge|olarak|diye)(?![\p{L}\p{N}])/giu, " ")
+    .replace(/\s+/g, " ").trim();
+  if (!t) return { hedef: null, bilinmeyen: null };
+  if (trRe("üs|us|üsse|usse|ev|eve|evine|başlangıç|baslangic|başlangıca|merkez|merkeze").test(t)) return { hedef: "üs", bilinmeyen: null };
+  for (const ad of Object.keys(isaretler).sort((a, b) => b.length - a.length)) {
+    if (ad !== "üs" && t.includes(ad)) return { hedef: ad, bilinmeyen: null };
   }
-  return null;
+  const ham = t.split(/\s+/), adaylar = [];
+  for (let i = 0; i < ham.length; i++) {
+    const w = ham[i];
+    if (/^(?:ya|ye|yı|yi|yu|yü|dan|den|tan|ten|na|ne|nın|nin|da|de)$/u.test(w)) continue;
+    if (/^(?:a|e|ı|i)$/u.test(w) && i > 0 && ham[i - 1].length === 1) continue;
+    let h = w;
+    if (h.length >= 2 && /^[a-zçğıöşü](?:ya|ye|a|e|yı|yi|ı|i|na|ne|da|de)$/u.test(h)) h = h[0];
+    adaylar.push(h);
+  }
+  for (let i = adaylar.length - 1; i >= 0; i--) {
+    const h = adaylar[i];
+    if (`işaret ${h}` in isaretler) return { hedef: `işaret ${h}`, bilinmeyen: null };
+    if (`hedef ${h}` in isaretler) return { hedef: `hedef ${h}`, bilinmeyen: null };
+    if (h in isaretler) return { hedef: h, bilinmeyen: null };
+  }
+  return { hedef: null, bilinmeyen: adaylar.join(" ").trim() || null };
 }
+function isaretBul(s) { return isaretBulDetay(s).hedef; }
 
 function sarRotasiUret(bas, boyut, alt) {
   const ham = [];
@@ -574,9 +610,9 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
   const hedefler = cagriKodlariCoz(parca, mirasHedefler);
   const adlar = hedefler.map(k => suru[k].ad).join(", ");
 
-  // İşaret bırakma ("işaret d bırak", "d işareti bırak", "buraya d işareti bırak", "işaret bırak")
-  const kargoKelimesiVar = trRe("kutu|kutuyu|kargo|kargoyu|yük|yükü|paket|paketi|medikal|cisim|nesne|al|alıp|alip|götür|gotur|taşı|tasi|teslim").test(parca);
-  if (!kargoKelimesiVar && trRe("işaret|isaret|işareti|isareti|nokta|pin|bayrak").test(parca) && trRe("bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet").test(parca)) {
+  // İşaret bırakma ("işaret d bırak", "d işareti bırak", "buraya d işareti bırak", "yeni işaret bırak")
+  const kargoKelimesiVar = KARGO_NESNE_RE.test(parca) || trRe("al|alıp|alip|götür\\p{L}*|gotur\\p{L}*|taşı\\p{L}*|tasi\\p{L}*|teslim|naklet").test(parca);
+  if (!kargoKelimesiVar && trRe("işaret\\p{L}*|isaret\\p{L}*|nokta\\p{L}*|pin\\p{L}*|bayrak\\p{L}*|bayrağ\\p{L}*").test(parca) && trRe("bırak\\p{L}*|birak\\p{L}*|koy\\p{L}*|ekle\\p{L}*|işaretle\\p{L}*|isaretle\\p{L}*|yap\\p{L}*|kaydet\\p{L}*").test(parca)) {
     const keys = Object.keys(suru);
     const cagriTemiz = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(k => VARYANT_HARITA[k] || k).join("|")}|buraya|burayı|burayi|şuraya|suraya|burada|bu\\s+noktaya|yeni|bir|tane|adet|hemen|şimdi|ekstra|başka|baska|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrak|pin)(?![\\p{L}\\p{N}])`, "giu");
     const temizAd = parca.replace(cagriTemiz, " ").replace(/\s+/g, " ").trim();
@@ -633,7 +669,7 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
   }
 
   // Dönüş (ters dön / geri dön / arkana dön -> 180°, tam tur -> 360°, diğerleri sayı veya 90°)
-  if (trRe("dön|don|çevir|cevir|derece").test(parca) && !trRe("eve\\s+dön|eve\\s+don|başlangıca\\s+dön|baslangica\\s+don|üsse\\s+dön|usse\\s+don").test(parca)) {
+  if (trRe("dön|don|çevir|cevir|derece").test(parca) && !trRe("eve\\s+dön|eve\\s+don|başlangıca\\s+dön|baslangica\\s+don|üsse\\s+dön|usse\\s+don|etrafında\\s+dön|etrafinda\\s+don").test(parca)) {
     let aci = sayiCikar(parca, null);
     if (aci === null) {
       if (trRe("tam\\s+tur|tam\\s+daire").test(parca)) aci = 360;
@@ -666,16 +702,22 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
   }
 
   // Kargo Alma / Bırakma / Taşıma (Pick-and-Place)
-  const kargoTasima = trRe("götür|gotur|taşı|tasi|teslim\\s+et").test(parca) || (trRe("al|alıp|topla").test(parca) && trRe("bırak|götür|taşı").test(parca));
-  const kargoAl = trRe("al|topla|yakala|tut").test(parca) && trRe("kutu|hedef|kargo|paket|medikal|cisim|nesne").test(parca);
-  const kargoBirak = trRe("bırak|birak|indir|sal").test(parca) && trRe("yük|yükü|kutu|kutuyu|kargo|kargoyu|paket|cisim|nesne").test(parca);
+  const kargoTasima = trRe("götür\\p{L}*|gotur\\p{L}*|taşı\\p{L}*|tasi\\p{L}*|teslim\\s+et\\p{L}*|naklet\\p{L}*").test(parca) || (trRe("al|alıp|alip|topla\\p{L}*|yakala\\p{L}*").test(parca) && trRe("bırak\\p{L}*|birak\\p{L}*|götür\\p{L}*|taşı\\p{L}*|teslim").test(parca));
+  const kargoAl = trRe("al|alıver|topla\\p{L}*|yakala\\p{L}*|tut\\p{L}*|kavra\\p{L}*|yükle\\p{L}*").test(parca) && KARGO_NESNE_RE.test(parca);
+  const kargoBirak = trRe("bırak\\p{L}*|birak\\p{L}*|indir\\p{L}*|sal\\p{L}*|teslim\\s+et\\p{L}*|boşalt\\p{L}*|yerleştir\\p{L}*").test(parca) && KARGO_NESNE_RE.test(parca);
 
   if (kargoTasima || kargoAl || kargoBirak) {
     if (hedefler.length > 1) return { ok: false, msg: "Kargo görevleri çakışmayı önlemek için tek bir İHA'ya (örn. Alfa) atanmalıdır." };
     const k = hedefler[0], u = suru[k];
+    const mevcutListe = Object.keys(isaretler).join(", ");
     if (kargoBirak && !kargoTasima) {
       if (!u.yuk) return { ok: false, msg: `${u.ad} kıskacı boş (taşınan yük yok).` };
-      const hAd = trRe("buraya|burada").test(parca) ? null : isaretBul(parca.replace(new RegExp("(?<![\\p{L}\\p{N}])(?:yükü|yük|kutuyu|kutu|kargoyu|kargo|bırak)(?![\\p{L}\\p{N}])", "gu"), " "));
+      let hAd = null;
+      if (!trRe("buraya|burada|olduğun\\s+yere").test(parca)) {
+        const res = isaretBulDetay(kargoAdiniCikart(parca));
+        if (res.bilinmeyen && !res.hedef) return { ok: false, msg: `Hedef işaret ('${res.bilinmeyen}') bulunamadı. Mevcut işaretler: ${mevcutListe}.` };
+        hAd = res.hedef;
+      }
       const hPt = hAd ? isaretler[hAd] : { x: u.x, y: u.y };
       const kac = kuleKacin({x: u.x, y: u.y}, hPt, u.alt);
       if (!kac.rota) return { ok: false, msg: kac.sebep };
@@ -689,8 +731,12 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
     const r1 = kuleKacin({x: u.x, y: u.y}, {x: kObj.x, y: kObj.y}, u.alt);
     if (!r1.rota) return { ok: false, msg: r1.sebep };
     if (kargoTasima) {
-      const hPar = parca.split(/alıp|al\s+ve|konumundan|noktasından|işaretinden/).pop() || parca;
-      const hAd = isaretBul(hPar) || "işaret b";
+      const ayir = parca.match(/(?:alıp|alip|al\s+ve|konumundan|noktasından|işaretinden)\s+(.+)$/u);
+      const hPar = ayir ? ayir[1] : kargoAdiniCikart(parca);
+      const res = isaretBulDetay(hPar);
+      if (res.bilinmeyen && !res.hedef) return { ok: false, msg: `Hedef işaret ('${res.bilinmeyen}') bulunamadı. Mevcut işaretler: ${mevcutListe}.` };
+      if (!res.hedef) return { ok: false, msg: `Hedef işaret belirtilmedi. Mevcut işaretler: ${mevcutListe}.` };
+      const hAd = res.hedef;
       const hPt = isaretler[hAd];
       const r2 = kuleKacin({x: kObj.x, y: kObj.y}, hPt, u.alt);
       if (!r2.rota) return { ok: false, msg: r2.sebep };
@@ -708,7 +754,7 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
   }
 
   // Otonom SAR Alan Tarama / 360° Çember Gözetleme
-  if (trRe("alanı|alani|bölgeyi|bolgeyi|alan|bölge|arama|tarama").test(parca) && trRe("tara|tarama|taraması").test(parca)) {
+  if ((trRe("alanı|alani|bölgeyi|bolgeyi|alan|bölge|arama|tarama").test(parca) && trRe("tara\\p{L}*|tarama\\p{L}*|ara\\p{L}*").test(parca)) || trRe("keşif\\s+yap|kesif\\s+yap").test(parca)) {
     const boyut = Math.max(8, Math.min(24, sayiCikar(parca, 14)));
     const plan = {};
     for (const k of hedefler) {
@@ -717,7 +763,7 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
     }
     return { ok: true, plan, msg: `${adlar} SAR alan taramasını (${boyut}x${boyut} m) tamamladı.` };
   }
-  if (trRe("çember|cember|yörünge|yorunge|etrafı|etrafi|gözetle|gozetle|daire").test(parca)) {
+  if (trRe("çember|cember|yörünge|yorunge|etrafı|etrafi|etrafında|etrafinda|gözetle\\p{L}*|gozetle\\p{L}*|daire|turla\\p{L}*|tur\\s+at").test(parca)) {
     const yaricap = Math.max(4, Math.min(16, sayiCikar(parca, 7)));
     const plan = {};
     for (const k of hedefler) {

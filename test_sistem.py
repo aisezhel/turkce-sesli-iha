@@ -533,6 +533,24 @@ class TestSuruIhaKontrol(unittest.TestCase):
         self.assertIsNone(hata_kalk)
         self.assertEqual([a["ham"] for a in ad_kalk], ["kalk 10", "git ileri 10"])
 
+        # v6.3: Türkçe ek/yazım/kibar dil ve kargo hedef sızıntısı koruması
+        self.assertEqual(tahmin_guvenli("on metre düz git")[0], "git ileri 10")
+        self.assertEqual(tahmin_guvenli("20 metre geri gider misin")[0], "git geri 20")
+        self.assertEqual(tahmin_guvenli("sürati 7 yap")[0], "hiz 7")
+        self.assertEqual(tahmin_guvenli("sağa dön")[0], "don sag 90")
+        self.assertEqual(tahmin_guvenli("sola dön")[0], "don sol 90")
+        self.assertEqual(kargo_komut_coz("medical paketi al"), {"eylem": "kargo_al", "kargo": "medikal paket"})
+        self.assertEqual(kargo_komut_coz("sağlık paketini al"), {"eylem": "kargo_al", "kargo": "medikal paket"})
+        self.assertEqual(kargo_komut_coz("kutu b'yi üsse bırak"), {"eylem": "kargo_birak", "hedef": "üs"})
+        self.assertEqual(kargo_komut_coz("kutu a'yı üsse götür"), {"eylem": "kargo_tasi", "kargo": "kutu a", "hedef": "üs"})
+        hata_a = kargo_komut_coz("kutu b'yi a ya bırak")
+        self.assertIsNotNone(hata_a)
+        self.assertEqual(hata_a["eylem"], "hata")
+        self.assertIn("bulunamadı", hata_a["sebep"])
+        self.assertEqual(otonom_komut_coz("b işaretine git"), {"eylem": "noktaya_git", "ad": "işaret b"})
+        self.assertEqual(otonom_komut_coz("keşif yap")["eylem"], "alan_tara")
+        self.assertEqual(otonom_komut_coz("etrafında dön")["eylem"], "cember_tara")
+
         # Aynı kargo kutusunu iki İHA'ya atama -> çakışma reddi
         _, cakisma = suru_gorev_paylastir("alfa kutu a yı al, bravo kutu a yı al")
         self.assertIsNotNone(cakisma)

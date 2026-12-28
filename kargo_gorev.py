@@ -88,58 +88,120 @@ def _ek_temizle(parca):
     return " ".join(kelimeler).strip()
 
 
+_KARGO_NESNE_RE = re.compile(
+    r"\b(?:kutu\w*|hedef\w*|kargo\w*|paket\w*|medikal\w*|medical\w*|tıbbi\w*|tibbi\w*|sağlık\w*|saglik\w*|ilkyardım\w*|ilaç\w*|ilac\w*|cisim\w*|nesne\w*|yük\w*|yuk\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def _kargo_adini_cikart(metin):
+    """Hedef ayrıştırmadan önce cümledeki kargo adını ('kutu b yi', 'medikal paketi') tamamen temizler."""
+    t = duzelt(metin)
+    t = re.sub(
+        r"\b(?:kutu|hedef|kargo|cisim|nesne|yük|yuk)\s+[a-z0-9çğıöşü]+(?:\s+(?:yı|yi|yu|yü|ı|i|u|ü|nı|ni))?\b",
+        " ",
+        t,
+    )
+    t = re.sub(
+        r"\b(?:medikal\w*|medical\w*|tıbbi\w*|tibbi\w*|sağlık\w*|saglik\w*|ilkyardım\w*|ilaç\w*|ilac\w*)\s*(?:paket\w*)?\b",
+        " ",
+        t,
+    )
+    t = re.sub(
+        r"\b(?:yükü|yükünü|yuku|yük|yuk|kutuyu|kutusunu|kutu|kargoyu|kargosunu|kargo|paketi|paketini|paket|cismi|nesneyi)\b",
+        " ",
+        t,
+    )
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def kargo_anahtari_bul(ifade, durum):
-    """Metindeki kargo/hedef kutusu adını kayıtlı kargolarla eşleştirir ('hedef a' -> 'kutu a')."""
+    """Metindeki kargo/hedef kutusu adını kayıtlı kargolarla eşleştirir ('medical paketi' -> 'medikal paket')."""
     temiz = _ek_temizle(ifade)
     kargolar = durum.get("kargolar", {})
     if temiz in kargolar:
         return temiz
 
-    # 'medikal paketi' / 'medikal' eşleşmesi
-    if "medikal" in temiz or "paket" in temiz:
+    # 'medikal paketi' / 'medical paketi' / 'tıbbi paket' / 'sağlık paketini' / 'paketi al'
+    if re.search(r"\b(medikal\w*|medical\w*|tıbbi\w*|tibbi\w*|sağlık\w*|saglik\w*|ilkyardım\w*|ilaç\w*|ilac\w*|paket\w*)\b", temiz):
         if "medikal paket" in kargolar:
             return "medikal paket"
 
     # 'hedef a' / 'kargo a' / 'nesne a' / 'cisim a' / 'kutu a' -> 'kutu a'
-    es = re.search(r"\b(?:kutu|hedef|kargo|cisim|nesne|yük|yuk)\s+([a-z0-9çğıöşü]+)\b", temiz)
+    es = re.search(r"\b(?:kutu\w*|hedef\w*|kargo\w*|cisim\w*|nesne\w*|yük\w*|yuk\w*)\s+([a-z0-9çğıöşü]+)\b", temiz)
     if es:
         harf = es.group(1)
-        # 'ayı' / 'byi' gibi bitişik ek kalıntısını temizle
-        if len(harf) >= 2 and harf[1:] in ("yı", "yi", "ya", "ye", "ı", "i", "a", "e"):
+        if len(harf) >= 2 and harf[1:] in ("yı", "yi", "ya", "ye", "ı", "i", "a", "e", "nı", "ni"):
             harf = harf[0]
         aday = f"kutu {harf}"
         if aday in kargolar:
             return aday
 
-    # Bitişik yazılmış 'kutua' veya 'kutu a'yı' gibi kalıplar
     for k in kargolar:
         if k in temiz:
             return k
     return None
 
 
-def isaret_anahtari_bul(ifade, isaretler):
-    """Metindeki hedef işaret/konum adını mevcut işaretlerle eşleştirir ('b' -> 'işaret b')."""
-    temiz = _ek_temizle(ifade)
+def isaret_anahtari_bul(ifade, isaretler, bulunamayan_don=False):
+    """
+    Metindeki hedef işaret/konum adını mevcut işaretlerle eşleştirir.
+    bulunamayan_don=True ise (eslesen_veya_None, bulunamayan_aday_veya_None) döner.
+    """
+    temiz = duzelt(ifade)
+    temiz = re.sub(
+        r"\b(al|alıp|alip|topla|yakala|tut|götür|gotur|taşı|tasi|bırak|birak|indir|sal|teslim|et|naklet|koy|yerleştir|ve|ile|lütfen|hemen|buraya|burada|olduğun|yere)\b",
+        " ",
+        temiz,
+    )
+    temiz = re.sub(
+        r"\b(konumundan|noktasından|işaretinden|bölgesinden|konumuna|noktasına|işaretine|bölgesine|yanına|doğru|konumu|noktası|işareti|bölgesi|işaret|isaret|nokta|konum|bölge|olarak|diye)\b",
+        " ",
+        temiz,
+    )
+    temiz = re.sub(r"\s+", " ", temiz).strip()
+
     if not temiz:
-        return None
-    if temiz in ("üs", "us", "üsse", "usse", "ev", "eve", "başlangıç", "baslangic", "merkez"):
-        return "üs"
-    if temiz in isaretler:
-        return temiz
-    # Bitişik ekli tek harfler: 'bye', 'b ye', 'cye', 'b noktası'
-    parcalar = temiz.split()
-    for p in reversed(parcalar):
-        harf = p
-        if len(harf) >= 2 and harf[1:] in ("ya", "ye", "a", "e", "yı", "yi"):
+        return (None, None) if bulunamayan_don else None
+
+    # Kelime sınırıyla üs/ev/merkez kontrolü ('b yi üsse' gibi ifadelerde bile doğru çalışır)
+    if re.search(r"\b(üs|us|üsse|usse|ev|eve|evine|başlangıç|baslangic|başlangıca|merkez|merkeze)\b", temiz):
+        return ("üs", None) if bulunamayan_don else "üs"
+
+    for ad in sorted(isaretler.keys(), key=len, reverse=True):
+        if ad != "üs" and ad in temiz:
+            return (ad, None) if bulunamayan_don else ad
+
+    kelimeler = [w for w in temiz.split() if w not in ("ya", "ye", "a", "e", "yı", "yi", "yu", "yü", "ı", "i", "u", "ü", "da", "de", "dan", "den", "na", "ne", "nın", "nin")]
+    # Not: tek başına hedef harfi 'a' veya 'e' olabilir ('a ya bırak' -> ['a', 'ya'] -> 'a' korunmalı!)
+    ham_kel = temiz.split()
+    adaylar = []
+    idx = 0
+    while idx < len(ham_kel):
+        w = ham_kel[idx]
+        if w in ("ya", "ye", "yı", "yi", "yu", "yü", "dan", "den", "tan", "ten", "na", "ne", "nın", "nin", "da", "de"):
+            idx += 1
+            continue
+        if w in ("a", "e", "ı", "i") and idx > 0 and ham_kel[idx - 1] not in ("ya", "ye", "yı", "yi") and len(ham_kel[idx - 1]) == 1:
+            # önceki harfin eki ('b e')
+            idx += 1
+            continue
+        harf = w
+        if len(harf) >= 2 and re.fullmatch(r"[a-zçğıöşü](?:ya|ye|a|e|yı|yi|ı|i|na|ne|da|de)", harf):
             harf = harf[0]
-        if f"işaret {harf}" in isaretler:
-            return f"işaret {harf}"
-        if f"hedef {harf}" in isaretler:
-            return f"hedef {harf}"
-        if harf in isaretler:
-            return harf
-    return None
+        adaylar.append(harf)
+        idx += 1
+
+    for h in reversed(adaylar):
+        if f"işaret {h}" in isaretler:
+            return (f"işaret {h}", None) if bulunamayan_don else f"işaret {h}"
+        if f"hedef {h}" in isaretler:
+            return (f"hedef {h}", None) if bulunamayan_don else f"hedef {h}"
+        if h in isaretler:
+            return (h, None) if bulunamayan_don else h
+
+    bilinmeyen = " ".join(adaylar).strip() if adaylar else (kelimeler[-1] if kelimeler else None)
+    return (None, bilinmeyen) if bulunamayan_don else None
 
 
 def kargo_komut_coz(metin, durum=None, hafiza_dosya=HAFIZA_DOSYASI):
@@ -154,18 +216,17 @@ def kargo_komut_coz(metin, durum=None, hafiza_dosya=HAFIZA_DOSYASI):
     durum = durum or kargo_durumu_yukle()
     isaretler = tum_isaretleri_getir(hafiza_dosya)
 
-    # 1) İşaret Bırakma (Waypoint): "buraya b işareti bırak", "işaret d bırak", "d işareti bırak", "işaret bırak"
-    kargo_kelimesi_var = re.search(
-        r"\b(kutu|kutuyu|kargo|kargoyu|yük|yuk|yükü|yuku|paket|paketi|medikal|cisim|nesne|al|alıp|alip|götür|gotur|taşı|tasi|teslim)\b",
-        m,
+    # 1) İşaret Bırakma (Waypoint): "buraya d işareti bırak", "işaret d bırak", "yeni işaret bırak"
+    kargo_kelimesi_var = bool(_KARGO_NESNE_RE.search(m)) or bool(
+        re.search(r"\b(al|alıp|alip|götür|gotur|taşı|tasi|teslim|naklet)\b", m)
     )
     if (
         not kargo_kelimesi_var
-        and re.search(r"\b(işaret|isaret|işareti|isareti|işaretle|isaretle|nokta|pin|bayrak)\b", m)
-        and re.search(r"\b(bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet)\b", m)
+        and re.search(r"\b(işaret\w*|isaret\w*|nokta\w*|pin\w*|bayrak\w*|bayrağ\w*)\b", m)
+        and re.search(r"\b(bırak\w*|birak\w*|koy\w*|ekle\w*|işaretle\w*|isaretle\w*|yap\w*|kaydet\w*)\b", m)
     ):
         temiz_ad = re.sub(
-            r"\b(buraya|burayı|burayi|şuraya|suraya|burada|bu\s+noktaya|bu\s+noktayı|mevcut\s+konuma|yeni|bir|tane|adet|hemen|şimdi|ekstra|başka|baska|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrağı|bayragi|bayrak|pin|konumu)\b",
+            r"\b(buraya|burayı|burayi|şuraya|suraya|burada|bu\s+noktaya|bu\s+noktayı|mevcut\s+konuma|yeni|bir|tane|adet|hemen|şimdi|ekstra|başka|baska|olarak|diye|bırak\w*|birak\w*|koy\w*|ekle\w*|işaretle\w*|isaretle\w*|yap\w*|kaydet\w*|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrağı|bayragi|bayrak|pin|konumu)\b",
             " ",
             m,
         )
@@ -176,40 +237,39 @@ def kargo_komut_coz(metin, durum=None, hafiza_dosya=HAFIZA_DOSYASI):
             ad = next((f"işaret {h}" for h in ("d", "e", "f", "g", "h") if f"işaret {h}" not in isaretler), f"işaret {len(isaretler) + 1}")
         return {"eylem": "isaret_birak", "ad": ad}
 
-    # 2) Uçtan Uca Kargo Taşıma (Pick-and-Place):
-    # "kutu a'yı al ve b işaretine götür", "hedef a'yı a konumundan b konumuna götür", "medikal paketi alıp c noktasına bırak"
-    tasima_fiili = re.search(r"\b(götür|gotur|taşı|tasi|teslim\s+et|naklet)\b", m)
-    al_ve_birak = re.search(r"\b(al|alıp|alip|topla|yakala)\b", m) and re.search(r"\b(bırak|birak|götür|gotur|taşı|tasi|teslim)\b", m)
+    # 2) Uçtan Uca Kargo Taşıma (Pick-and-Place)
+    tasima_fiili = re.search(r"\b(götür\w*|gotur\w*|taşı\w*|tasi\w*|teslim\s+et\w*|naklet\w*|ulaştır\w*)\b", m)
+    al_ve_birak = re.search(r"\b(al|alıp|alip|topla\w*|yakala\w*|kavra\w*)\b", m) and re.search(
+        r"\b(bırak\w*|birak\w*|götür\w*|gotur\w*|taşı\w*|tasi\w*|teslim\w*|yerleştir\w*)\b", m
+    )
     if tasima_fiili or al_ve_birak:
         kargo = kargo_anahtari_bul(m, durum)
-        # Hedef işareti cümlenin ikinci yarısından (veya '...dan ...a' kalıbından) çıkar
-        hedef_parca = m
         ayir = re.search(r"(?:alıp|alip|al\s+ve|konumundan|noktasından|işaretinden|alıp\s+da)\s+(.+)$", m)
-        if ayir:
-            hedef_parca = ayir.group(1)
-        elif kargo:
-            pos = m.find(kargo.split()[-1])
-            if pos >= 0:
-                hedef_parca = m[pos + len(kargo.split()[-1]):]
-        hedef_parca = re.sub(r"\b(götür|gotur|taşı|tasi|bırak|birak|teslim\s+et|naklet|ve)\b", " ", hedef_parca)
-        hedef = isaret_anahtari_bul(hedef_parca, isaretler)
+        hedef_parca = ayir.group(1) if ayir else _kargo_adini_cikart(m)
+        hedef, bilinmeyen = isaret_anahtari_bul(hedef_parca, isaretler, bulunamayan_don=True)
         if kargo and hedef:
             return {"eylem": "kargo_tasi", "kargo": kargo, "hedef": hedef}
-        if kargo and not hedef and durum.get("tasinan_yuk") is None:
-            return {"eylem": "kargo_tasi", "kargo": kargo, "hedef": "işaret b"}
+        if kargo and bilinmeyen:
+            mevcut = ", ".join(isaretler.keys())
+            return {"eylem": "hata", "sebep": f"Hedef işaret ('{bilinmeyen}') bulunamadı. Mevcut işaretler: {mevcut}."}
+        if kargo:
+            return {"eylem": "hata", "sebep": f"'{durum['kargolar'][kargo]['ad']}' nereye götürülecek belirtilmedi. Mevcut işaretler: {', '.join(isaretler.keys())}."}
 
-    # 3) Tek Başına Kargo Alma (Pick): "kutu a'yı al", "hedef a'yı al", "medikal paketi topla"
-    if re.search(r"\b(al|topla|yakala|tut)\b", m) and re.search(r"\b(kutu|hedef|kargo|paket|medikal|cisim|nesne|yük|yuk)\b", m):
+    # 3) Tek Başına Kargo Alma (Pick): "kutu a'yı al", "medical paketi al", "paketi al"
+    if re.search(r"\b(al|alıver|topla\w*|yakala\w*|tut\w*|kavra\w*|yükle\w*)\b", m) and _KARGO_NESNE_RE.search(m):
         kargo = kargo_anahtari_bul(m, durum)
         if kargo:
             return {"eylem": "kargo_al", "kargo": kargo}
 
-    # 4) Tek Başına Kargo Bırakma (Drop / Place): "yükü bırak", "kutuyu bırak", "kargoyu b işaretine bırak"
-    if re.search(r"\b(bırak|birak|indir|sal|teslim\s+et)\b", m) and re.search(r"\b(yük|yuk|yükü|yuku|kutu|kutuyu|kargo|kargoyu|paket|paketi|cisim|nesne)\b", m):
-        hedef = None
-        if not re.search(r"\b(buraya|burada|olduğun\s+yere)\b", m):
-            hedef_parca = re.sub(r"\b(yük|yuk|yükü|yuku|kutu|kutuyu|kargo|kargoyu|paket|paketi|bırak|birak|teslim\s+et)\b", " ", m)
-            hedef = isaret_anahtari_bul(hedef_parca, isaretler)
+    # 4) Tek Başına Kargo Bırakma (Drop / Place): "yükü bırak", "kutu b'yi üsse bırak", "kutu b'yi a ya bırak"
+    if re.search(r"\b(bırak\w*|birak\w*|indir\w*|sal\w*|teslim\s+et\w*|boşalt\w*|yerleştir\w*)\b", m) and _KARGO_NESNE_RE.search(m):
+        if re.search(r"\b(buraya|burada|olduğun\s+yere)\b", m):
+            return {"eylem": "kargo_birak", "hedef": None}
+        hedef_parca = _kargo_adini_cikart(m)
+        hedef, bilinmeyen = isaret_anahtari_bul(hedef_parca, isaretler, bulunamayan_don=True)
+        if bilinmeyen and not hedef:
+            mevcut = ", ".join(isaretler.keys())
+            return {"eylem": "hata", "sebep": f"Hedef işaret ('{bilinmeyen}') bulunamadı. Mevcut işaretler: {mevcut}."}
         return {"eylem": "kargo_birak", "hedef": hedef}
 
     return None
@@ -236,6 +296,9 @@ def kargo_gorev_planla(
     isaretler = tum_isaretleri_getir(hafiza_dosya)
     eylem = komut["eylem"]
     tasinan = durum.get("tasinan_yuk")
+
+    if eylem == "hata":
+        return False, None, komut.get("sebep", "Geçersiz kargo/hedef komutu.")
 
     if eylem == "isaret_birak":
         return True, {"eylem": "isaret_birak", "ad": komut["ad"], "nokta": (round(mevcut_xy[0], 2), round(mevcut_xy[1], 2), round(irtifa, 2))}, f"İşaret kaydedilecek: '{komut['ad']}'"

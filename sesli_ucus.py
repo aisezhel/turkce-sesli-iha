@@ -128,6 +128,13 @@ def _kargo_sesli_yurut(b, metin, kargo_komut, args, tts_aktif, t_bas):
     ms = (time.perf_counter() - t_bas) * 1000.0
     durum = kargo_durumu_yukle()
 
+    if kargo_komut["eylem"] == "hata":
+        sebep = kargo_komut.get("sebep", "Geçersiz kargo/hedef komutu.")
+        print("  [KARGO HATASI]", sebep)
+        konus(sebep, aktif=tts_aktif)
+        kara_kutu_yaz("KARGO_GOREV", metin, "hata", 1.0, ms, "-", sebep, False)
+        return
+
     if kargo_komut["eylem"] == "isaret_birak":
         anahtar, kayit = hafiza_kaydet_nokta(kargo_komut["ad"], xy[0], xy[1], h)
         print(f"  [İşaret Bırakıldı] '{anahtar}' -> ({kayit['x']}, {kayit['y']}, {kayit['irtifa']} m)")

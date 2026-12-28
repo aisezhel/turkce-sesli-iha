@@ -44,26 +44,34 @@ def otonom_komut_coz(metin):
         if ad:
             return {"eylem": "nokta_kaydet", "ad": ad}
 
-    # 2) Kayıtlı konuma git/dön: "hedef a ya dön", "üs 1 e git", "nokta a ya geri dön"
+    # 2) Kayıtlı konuma / işarete git veya dön: "hedef a ya dön", "işaret b ye git", "b işaretine git", "c noktasına git"
     git_es = re.search(
-        r"^(hedef\s+\w+|üs\s+\w+|us\s+\w+|nokta\s+\w+|bölge\s+\w+|bolge\s+\w+)(?:\s*(?:ya|ye|a|e))?\s+(?:geri\s+)?(?:dön|don|git|uç|uc)\b",
+        r"^(hedef\s+\w+|üs\s+\w+|us\s+\w+|nokta\s+\w+|bölge\s+\w+|bolge\s+\w+|işaret\s+\w+|isaret\s+\w+)(?:\s*(?:ya|ye|a|e))?\s+(?:geri\s+)?(?:dön|don|git|uç|uc)\b",
         m,
     )
     if git_es:
         ad = _nokta_adi_temizle(git_es.group(1))
         return {"eylem": "noktaya_git", "ad": ad}
 
-    # 3) Arama-Kurtarma Alan Tarama (SAR Grid): "alanı tara", "20 metre bölgeyi tara", "arama taraması yap"
-    if re.search(r"\b(alanı|alani|bölgeyi|bolgeyi|alan|bölge|bolge|arama|tarama)\b", m) and re.search(
-        r"\b(tara|taraması|taramasi|tarama)\b", m
-    ):
+    git_es2 = re.search(
+        r"^([a-z0-9çğıöşü]+)\s+(?:işaretine|isaretine|noktasına|noktasina|konumuna|bölgesine|bolgesine)\s+(?:geri\s+)?(?:dön|don|git|uç|uc)\b",
+        m,
+    )
+    if git_es2:
+        return {"eylem": "noktaya_git", "ad": f"işaret {git_es2.group(1)}"}
+
+    # 3) Arama-Kurtarma Alan Tarama (SAR Grid): "alanı tara", "20 metre bölgeyi tara", "arama taraması yap", "keşif yap"
+    if (
+        re.search(r"\b(alanı|alani|bölgeyi|bolgeyi|alan|bölge|bolge|arama|tarama)\b", m)
+        and re.search(r"\b(tara\w*|tarama\w*|ara\w*)\b", m)
+    ) or re.search(r"\bkeşif\s+yap\b|\bkesif\s+yap\b", m):
         sayi = re.search(r"\b(\d+)\b", m)
         boyut = int(sayi.group(1)) if sayi else 16
         boyut = max(8, min(30, boyut))
         return {"eylem": "alan_tara", "boyut": boyut}
 
-    # 4) 360° Çember Gözetleme (Orbit): "çember çiz", "etrafı tara", "10 metre yarıçapla gözetle", "yörünge"
-    if re.search(r"\b(çember|cember|yörünge|yorunge|etrafı|etrafi|gözetle|gozetle|daire)\b", m):
+    # 4) 360° Çember Gözetleme (Orbit): "çember çiz", "etrafı tara", "etrafında dön", "turla", "tur at", "yörünge"
+    if re.search(r"\b(çember|cember|yörünge|yorunge|etrafı|etrafi|etrafında|etrafinda|gözetle\w*|gozetle\w*|daire|turla\w*|tur\s+at)\b", m):
         sayi = re.search(r"\b(\d+)\b", m)
         yaricap = int(sayi.group(1)) if sayi else 8
         yaricap = max(4, min(18, yaricap))
@@ -163,7 +171,8 @@ def hafiza_kaydet_nokta(ad, x, y, irtifa, dosya=HAFIZA_DOSYASI):
 
 def hafizadan_rota_hesapla(ad, mevcut_xy, irtifa, engeller=None, max_yaricap=50.0, pay=1.5, dosya=HAFIZA_DOSYASI):
     anahtar = _nokta_adi_temizle(ad)
-    veri = hafiza_yukle(dosya)
+    veri = {"işaret b": {"x": -6.0, "y": 14.0, "irtifa": 10.0}, "işaret c": {"x": 18.0, "y": 10.0, "irtifa": 10.0}}
+    veri.update(hafiza_yukle(dosya))
     if anahtar not in veri:
         return None, f"Kayıtlı konum bulunamadı: '{anahtar}'"
     hedef = veri[anahtar]

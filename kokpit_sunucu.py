@@ -474,6 +474,14 @@ class CanliIhaKopru:
             self.durum["plan_iz"] = []
 
         durum_k = kargo_durumu_yukle()
+        if kargo_komut["eylem"] == "hata":
+            msg = kargo_komut.get("sebep", "Geçersiz kargo/hedef komutu.")
+            with self.kilit:
+                self.durum["son_durum"] = msg
+            self._kayit_ekle("KARGO_GOREV", metin, "hata", 1.0, 1.0, msg, False)
+            self.ucus_kilidi.release()
+            return {"ok": False, "mesaj": msg}
+
         if kargo_komut["eylem"] == "isaret_birak":
             anahtar, kayit = hafiza_kaydet_nokta(kargo_komut["ad"], d["x"], d["y"], d["alt"])
             ms = (time.perf_counter() - t0) * 1000.0

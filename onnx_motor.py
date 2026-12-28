@@ -107,8 +107,29 @@ def duzelt(metin):
         else:
             cikti.append(k); i += 1
     sonuc = " ".join(cikti).strip()
-    sonuc = re.sub(r"\btam\s+tur\b", "360 derece", sonuc)
-    if hiz_baglami:
+    # Kibar / günlük Türkçe konuşma ve eşanlamlı sadeleştirme
+    sonuc = re.sub(r"\b(lütfen|lutfen|acaba|bir\s+zahmet|hemen|şimdi|simdi)\b", " ", sonuc)
+    sonuc = re.sub(r"\b(gider|gidebilir)\s+(misin|misiniz|mi)\b|\b(gitsene|gidiver|hareket\s+et)\b", "git", sonuc)
+    sonuc = re.sub(r"\b(ilerler|ilerleyebilir)\s+(misin|misiniz|mi)\b", "ilerle", sonuc)
+    sonuc = re.sub(r"\b(kalkar|kalkabilir|havalanır|havalanabilir)\s+(mısın|mısınız|misin|misiniz|mı|mi)\b", "kalk", sonuc)
+    sonuc = re.sub(r"\b(döner|dönebilir|çevirir|çevirebilir)\s+(misin|misiniz|mi)\b", "dön", sonuc)
+    sonuc = re.sub(r"\b(iner|inebilir)\s+(misin|misiniz|mi)\b", "in", sonuc)
+    sonuc = re.sub(r"\b(yükselir|yükselebilir|çıkabilir)\s+(misin|misiniz|mi)\b", "yüksel", sonuc)
+    sonuc = re.sub(r"\b(alçalır|alçalabilir)\s+(mısın|mısınız|misin|misiniz)\b", "alçal", sonuc)
+    sonuc = re.sub(r"\b(yapar|yapabilir)\s+(mısın|mısınız|misin|misiniz)\b", "yap", sonuc)
+    sonuc = re.sub(r"\b(sürati|süratini|sürat|surati|surat)\b", "hızı", sonuc)
+    sonuc = re.sub(r"\bdaha\s+yavaş(?:\s+git)?\b", "yavaşla", sonuc)
+    sonuc = re.sub(r"\bdaha\s+hızlı(?:\s+git)?\b", "hızlan", sonuc)
+    sonuc = re.sub(r"\b(evine|merkeze|yuvasına)\s+(dön|don)\b", "eve dön", sonuc)
+    sonuc = re.sub(r"\b(havada\s+kal|asılı\s+kal|kıpırdama|yerinde\s+kal)\b", "bekle", sonuc)
+    sonuc = re.sub(r"\b(tam\s+tur|tam\s+daire)\b", "360 derece", sonuc)
+    sonuc = re.sub(r"\b(düz|duz|öne|one)\s+(git|ilerle|uç|uc)\b", r"ileri \2", sonuc)
+    sonuc = re.sub(r"\s+", " ", sonuc).strip()
+    if re.fullmatch(r"(?:yüzünü\s+|yuzunu\s+)?(sağa|sağ|sag|saga)\s+(dön|don|çevir|cevir)", sonuc):
+        sonuc = "90 derece sağa dön"
+    elif re.fullmatch(r"(?:yüzünü\s+|yuzunu\s+)?(sola|sol)\s+(dön|don|çevir|cevir)", sonuc):
+        sonuc = "90 derece sola dön"
+    if hiz_baglami or "hızı" in sonuc or "hız" in sonuc:
         sonuc = re.sub(
             r"\b(hızı|hızını|hız)\s+(\d+)(?:\s+(?:a|e|ya|ye))?\s+(çıkar|çıkart|düşür|indir|ayarla|getir)\b",
             r"\1 \2 yap",
@@ -149,13 +170,18 @@ def _sayisal_sadakat_duzelt(norm_girdi, ham_cikti):
             t[1] = "sol"
         else:
             t[1] = "ileri"
-    elif e == "don" and len(t) == 3:
+    elif e == "don" and len(t) >= 2:
+        if len(t) == 2:
+            t.append("180" if re.search(r"\b(ters|tersine|geri|arkana|arkaya)\b", norm_girdi) else "90")
         if re.search(r"\b(sol|sola)\b", norm_girdi):
             t[1] = "sol"
         elif re.search(r"\b(sağ|sağa|sag|saga)\b", norm_girdi):
             t[1] = "sag"
-        if not sayilar and re.search(r"\b(ters|tersine|geri|arkana|arkaya)\b", norm_girdi):
-            t[2] = "180"
+        if not sayilar:
+            if re.search(r"\b(ters|tersine|geri|arkana|arkaya)\b", norm_girdi):
+                t[2] = "180"
+            elif re.search(r"\b(sağa|sağ|sag|saga|sola|sol)\b", norm_girdi):
+                t[2] = "90"
 
     return " ".join(t)
 

@@ -100,9 +100,13 @@ flowchart TB
 | :---: | :---: |
 | ![Gönüllü Türkçe İHA Ses Toplama Arayüzü](gorseller/ses_toplama_ui.png) | ![WebAssembly Demo ve Ön-Uçuş Geofence](gorseller/web_demo_geofence.png) |
 
-| 3B İnteraktif Kara Kutu Uçuş Tekrar Oynatıcısı (v5.0 · 0.25x-2x Hız) | Kara Kutu Gecikme, Güven ve Güvenlik Karar Grafiği |
+| 3B İnteraktif Kara Kutu Uçuş Tekrar Oynatıcısı (v5.0 · 0.25x-2x Hız) | Çoklu İHA Dinamik Sürü, Paralel Kargo ve SAR Demosu (v6.0) |
 | :---: | :---: |
-| ![3B İnteraktif Kara Kutu Uçuş Tekrar Oynatıcısı](gorseller/kara_kutu_3b_replay.png) | ![Kara Kutu Uçuş Denetim Özeti](gorseller/kara_kutu_rapor.png) |
+| ![3B İnteraktif Kara Kutu Uçuş Tekrar Oynatıcısı](gorseller/kara_kutu_3b_replay.png) | ![Çoklu İHA Sürü Paralel Kargo ve SAR Demosu](gorseller/suru_canli_demo.png) |
+
+| Kara Kutu Gecikme, Güven ve Güvenlik Karar Grafiği |
+| :---: |
+| ![Kara Kutu Uçuş Denetim Özeti](gorseller/kara_kutu_rapor.png) |
 
 ---
 

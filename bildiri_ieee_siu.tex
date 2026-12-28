@@ -10,6 +10,7 @@
 \usepackage{array}
 \usepackage{hyperref}
 \usepackage{cite}
+\renewcommand\IEEEkeywordsname{Anahtar Kelimeler}
 
 \hypersetup{
   colorlinks=true,
@@ -86,7 +87,7 @@ Sabit spektral gürültü bastırmanın~\cite{boll1979suppression} gürültülü
 Eğer $\widehat{\mathrm{SNR}}_{\mathrm{dB}} < 15.0$~dB ve $\sqrt{P_{05}} \ge 0.002$ koşulu sağlanıyorsa, 175~Hz yumuşak yüksek geçiren filtre ve uyarlamalı Wiener spektral çıkarma ($\alpha = 1.35$, taban $0.18$) otomatik devreye alınmakta; aksi hâlde ses kaydı bozulma olmadan doğrudan geçirilmektedir.
 
 \subsection{Altı Katmanlı Güvenlik, 3B Kaçınma ve Otonom Görevler}
-Her komut uçuş kontrolcüsüne ulaşmadan önce şu altı katmandan geçirilir: (1)~güven eşiği ve hibrit sesli onay (Model~C + \texttt{whisper.cpp} çift kontrol); (2)~mesafe (1--20~m), irtifa (2--30~m) ve hız (1--10~m/s) sınırları; (3)~başlangıç merkezine göre $R_{\max} = 50$~m coğrafi sınır ($\sqrt{x^2+y^2} \le 50$~m); (4)~\texttt{MAV\_TYPE\_GCS} kalp atışı süzgeçli yer istasyonu pilot devralma kilidi; (5)~batarya $<\%25$ acil kısıtı ve GPS 3D~Fix ($\ge 6$~uydu) denetimi; (6)~gerçek donanım (\texttt{--gercek-iha}) profilinde sesle motor \texttt{arm} yasağı.
+Her komut uçuş kontrolcüsüne ulaşmadan önce şu altı katmandan geçirilir: (1)~güven eşiği ve hibrit sesli onay (Model~C + \texttt{whisper.cpp} çift kontrol); (2)~mesafe (1--20~m), irtifa (2--30~m) ve hız (1--10~m/s) sınırları; (3)~başlangıç merkezine göre $R_{\max} = 50$~m coğrafi sınır ($\sqrt{x^2+y^2} \le 50$~m); (4)~\texttt{MAV\_TYPE\_GCS} kalp atışı süzgeçli yer istasyonu pilot devralma kilidi; (5)~batarya $<\%25$ acil kısıtı ve GPS 3D~Fix ($\ge 6$~uydu) denetimi; (6)~gerçek donanım (\texttt{-{}-gercek-iha}) profilinde sesle motor \texttt{arm} yasağı.
 
 Çoklu zincirleme komutlarda (\textit{"ve"}, \textit{"sonra"}, \textit{"ardından"}) drone kalkmadan tüm adımların konum, irtifa ve mod geçişlerini simüle eden atomik ön-uçuş doğrulayıcısı çalışır. Silindirik 3B yasaklı bölgeler ($x_i, y_i, r_i, h_{\max,i}$) için mevcut irtifa $h \le h_{\max,i} + 1$~m iken uçuş doğru parçasının kule merkezine en kısa uzaklığı $d_{\min} < r_i + \delta_{\text{pay}}$ ($\delta_{\text{pay}} = 1.5$~m) ise çarpışma saptanır ve kulenin güvenli yanından teğet ara nokta rotası üretilir. Eve dönüş (\texttt{eve\_don}) komutu da standart \texttt{RTL} yerine kule etrafından teğet dönüş + \texttt{LAND} uygulayacak biçimde tasarlanmıştır. Aynı geometrik kaçınma motoru üzerine Arama-Kurtarma (SAR) zikzak alan tarama, 360$^\circ$ çember gözetleme ve kalıcı anlamsal konum hafızası eklenmiştir.
 
@@ -102,6 +103,9 @@ Tablo~\ref{tab:nlp}, klasik makine öğrenmesi referansları (\texttt{TF-IDF cha
 \centering
 \caption{Komut Çözümleme Modellerinin Karşılaştırmalı Başarımı}
 \label{tab:nlp}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lccc}
 \toprule
 \textbf{Model} & \textbf{Şablon (840)} & \textbf{Doğal (38)} & \textbf{CPU Hızı} \\
@@ -113,7 +117,8 @@ Model B1 v2.0 (1.4M INT8) & \%97.4 & \%71.1 & 13.2~ms \\
 \textbf{Model B1 v2.4 (Damıtmalı)} & \textbf{\%96.7} & \textbf{\%76.3} & \textbf{13.5~ms} \\
 Model B2 (\texttt{BERTurk} 110M) & \%97.5 & \%94.7 & GPU (T4) \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \texttt{TF-IDF + Linear SVM}, sabit sınıf etiketlemede yüksek doğruluk sunmakla birlikte yalnızca sınıf tahmini yapabilmekte ve sayısal parametreler için harici kural tabanlı ayrıştırıcıya bağımlı kalmaktadır. 1.69~MB boyutundaki Model~B1 v2.4 ise eylem, yön ve sayıyı tek geçişte üretmekte, bilgi damıtmasıyla v1.0 üzerine +21.0~puan artış sağlamakta ve Sayısal Sadakat Koruması ile eğitim dışı serbest açılarda basamak hatasını ortadan kaldırmaktadır. Güven eşiği 0.95 olarak seçildiğinde \texttt{test.tsv} üzerindeki yanlış kabul oranı \%2.3'ten \%0.0'a (0/87) düşmüştür.
@@ -125,6 +130,9 @@ Tablo~\ref{tab:audio}, 24 gerçek Türkçe ses kaydı üzerinde sessiz, orta per
 \centering
 \caption{24 Gerçek Türkçe Kayıtta Gürültü ve Akustik Kapı Deneyi}
 \label{tab:audio}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lccc}
 \toprule
 \textbf{Model / Akustik Hat} & \textbf{Sessiz} & \textbf{15 dB} & \textbf{5 dB} \\
@@ -136,7 +144,8 @@ A+B v2.4 (Filtresiz) & \%87.5 & \%83.3 & \%75.0 \\
 A+B v2.4 + Sabit Filtre (21.7~ms) & \%75.0 & \%87.5 & \%75.0 \\
 \textbf{A+B v2.4 + Uyarlamalı SNR (8.7~ms)} & \textbf{\%83.3} & \textbf{\%87.5} & \textbf{\%75.0} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Kısıtlı Kaynak, Görev Başarımı ve Arıza Enjeksiyon Testleri}
@@ -146,6 +155,9 @@ Tablo~\ref{tab:sys}, canlı sistem bellek ve hız ölçümleri ile simülasyon g
 \centering
 \caption{Kısıtlı Kaynak, Görev Başarımı ve Stres Testi Özeti}
 \label{tab:sys}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lcc}
 \toprule
 \textbf{Ölçüt / Doğrulama Testi} & \textbf{Hedef} & \textbf{Elde Edilen} \\
@@ -159,7 +171,8 @@ Zincirleme Ön-Uçuş / Sim-to-Real & Tam Geçiş & \textbf{5/5 ve 7/7} \\
 8.0~m/s Rüzgâr + Arıza Stres Testi & 4/4 & \textbf{4/4 (0.21~m sapma)} \\
 Otomatik CI Birim Testleri (\texttt{PyTorch=False}) & Tam Geçiş & \textbf{31/31 ($<1$~sn)} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \begin{figure}[!t]
@@ -182,7 +195,7 @@ Otomatik CI Birim Testleri (\texttt{PyTorch=False}) & Tam Geçiş & \textbf{31/3
 \section{Sonuç ve Gelecek Çalışmalar}
 Bu çalışmada, çevrimdışı çalışan, düşük bellekli, 3B engelden kaçınmalı ve altı katmanlı güvenlik doğrulamasına sahip bir Türkçe sesli İHA kontrol sistemi başarıyla geliştirilmiş ve tüm teknik hedefler aşılmıştır. Saf NumPy + 8-bit ONNX motoru ile 184.9~MB RAM tüketimi, bilgi damıtması ve Sayısal Sadakat Koruması ile kararlı doğal dil çözümleme, kör SNR uyarlamalı kapısı ile 15~dB pervane gürültüsünde \%87.5 doğruluk, 20/20 tekrarlı görev başarımı ve 8.0~m/s yan rüzgârda 0.21~m kaçınma hassasiyeti kanıtlanmıştır.
 
-Gelecek çalışmalarda; kurulan kitle kaynaklı karantina platformu üzerinden 15--25 farklı konuşmacıdan çok ortamlı Türkçe ses verisi toplanarak Model~A ve Model~C'nin yeniden eğitilmesi, Model~C'ye çok görevli sayısal parametre tahmin başlığı eklenmesi ve Pixhawk tabanlı gerçek İHA donanımı üzerinde \texttt{--gercek-iha} güvenlik profiliyle açık saha testlerinin gerçekleştirilmesi planlanmaktadır.
+Gelecek çalışmalarda; kurulan kitle kaynaklı karantina platformu üzerinden 15--25 farklı konuşmacıdan çok ortamlı Türkçe ses verisi toplanarak Model~A ve Model~C'nin yeniden eğitilmesi, Model~C'ye çok görevli sayısal parametre tahmin başlığı eklenmesi ve Pixhawk tabanlı gerçek İHA donanımı üzerinde \texttt{-{}-gercek-iha} güvenlik profiliyle açık saha testlerinin gerçekleştirilmesi planlanmaktadır.
 
 %-------------------------------------------------------------------------------
 \begin{thebibliography}{10}

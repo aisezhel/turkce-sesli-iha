@@ -275,7 +275,7 @@
       <li><a href="#ozet" class="active">Özet</a></li>
       <li><a href="#mimari">Mimari</a></li>
       <li><a href="#modeller">Modeller</a></li>
-      <li><a href="#guvenlik">Güvenlik ve 3B Kaçınma</a></li>
+      <li><a href="#guvenlik">7 Katmanlı Güvenlik ve Sürü</a></li>
       <li><a href="#deneyler">Deneysel Sonuçlar</a></li>
       <li><a href="#sorunlar">Mühendislik Çözümleri</a></li>
       <li><a href="#gorseller">Doğrulama Görselleri</a></li>
@@ -286,6 +286,7 @@
       <button class="pill-btn primary" onclick="window.print()">PDF Olarak Yazdır</button>
       <a class="pill-btn" href="bildiri_ieee_siu.pdf" target="_blank">IEEE SİU Bildiri (PDF)</a>
       <a class="pill-btn" href="index.html">Canlı Web Demo</a>
+      <a class="pill-btn" href="suru_demo.html">Sürü İHA Demo</a>
       <a class="pill-btn" href="ses_toplama.html">Ses Katkısı</a>
       <a class="pill-btn" href="https://github.com/aisezhel/turkce-sesli-iha" target="_blank">GitHub Deposu</a>
     </div>
@@ -294,12 +295,12 @@
   <main>
     <div class="eyebrow">Ankara Üniversitesi · Yapay Zekâ ve Veri Mühendisliği</div>
     <h1>Küçük Transformer Modelleriyle Türkçe Sesli Komutla İHA Kontrolü</h1>
-    <p class="lead">İnternet bağlantısı olmadan çalışan, 8-bit ONNX nicemlemeli, 3B engelden kaçınmalı ve altı katmanlı güvenlik doğrulamalı insansız hava aracı kontrol sistemi teknik raporu.</p>
+    <p class="lead">İnternet bağlantısı olmadan çalışan, 8-bit ONNX nicemlemeli, 3B engelden kaçınmalı, çevrimdışı ses biyometrili ve yedi katmanlı güvenlik doğrulamalı insansız hava aracı kontrol sistemi teknik raporu.</p>
 
     <div class="meta-strip">
       <span><b>Geliştirici:</b> Murat Can Tiken</span>
       <span><b>Danışman:</b> Doç. Dr. Savaş Takan</span>
-      <span><b>Sürüm:</b> v4.0 (Sim-to-Real + Otonom Görev)</span>
+      <span><b>Sürüm:</b> v5.0 (7 Katmanlı Güvenlik + Sürü İHA + 3B Tekrar Oynatıcı)</span>
       <span><b>Lisans:</b> MIT Açık Kaynak</span>
     </div>
 
@@ -307,24 +308,24 @@
       <div class="kpi"><div class="k">Canlı Tepe RAM</div><div class="v">184.9 MB</div><div class="d">Hedef &le; 400 MB (5.1x düşüş)</div></div>
       <div class="kpi"><div class="k">Tek Çekirdek Hız</div><div class="v">13.5 ms</div><div class="d">Model B1 · C: 348.4 ms</div></div>
       <div class="kpi"><div class="k">Görev Başarımı</div><div class="v">20 / 20</div><div class="d">200/200 komut (%100.0)</div></div>
-      <div class="kpi"><div class="k">Yanlış Kabul</div><div class="v">%0.0</div><div class="d">0.95 eşiği (0/87)</div></div>
-      <div class="kpi"><div class="k">15 dB Gürültü</div><div class="v">%87.5</div><div class="d">Pervane filtresi (+4.2 puan)</div></div>
-      <div class="kpi"><div class="k">Otomatik CI Test</div><div class="v">31 / 31</div><div class="d">PyTorch olmadan &lt; 1 sn</div></div>
+      <div class="kpi"><div class="k">Ses Biyometrisi</div><div class="v">%96.0</div><div class="d">TAR/TRR · EER %4.0 · 5.0 ms</div></div>
+      <div class="kpi"><div class="k">15 dB Gürültü</div><div class="v">%87.5</div><div class="d">Uyarlamalı SNR (8.7 ms)</div></div>
+      <div class="kpi"><div class="k">Otomatik CI Test</div><div class="v">35 / 35</div><div class="d">PyTorch olmadan &lt; 1 sn</div></div>
     </div>
 
     <section id="ozet">
       <h2>1. Özet</h2>
-      <p>Bu çalışmada, dört pervaneli bir insansız hava aracının (İHA) internet bağlantısı olmaksızın Türkçe sesli komutlarla güvenli biçimde yönetilmesini sağlayan uçtan uca bir kontrol sistemi geliştirilmiştir. Sistem; ön-tamponlu akıllı ses algılama (VAD) ve eller serbest uyanma kelimesi modu, 8-bit <code>whisper.cpp</code> konuşma tanıma katmanı (Model A), sıfırdan eğitilmiş 1.4M parametreli harf bazlı Encoder-Decoder Transformer ve Nöral-Sembolik Sayısal Sadakat Koruması (Model B1), ön-eğitimli Türkçe BERTurk öğretmen modeli (Model B2) ve doğrudan ses dalgasından komut üreten tek aşamalı sınıflandırıcıdan (Model C) oluşmaktadır.</p>
-      <p>Canlı çıkarım hattında PyTorch ve Transformers bağımlılıkları tamamen kaldırılarak saf NumPy + 8-bit ONNX Runtime motoruna geçilmiş ve iki model birlikte <code>184.9 MB</code> tepe RAM kullanımına indirilmiştir. Sistem; ArduPilot SITL, Mission Planner, Canlı Web Yer Kontrol Kokpiti ve 3D Gazebo Jetty kırmızı yasaklı kule parkuru üzerinde doğrulanmıştır.</p>
+      <p>Bu çalışmada, dört pervaneli bir insansız hava aracının (İHA) internet bağlantısı olmaksızın Türkçe sesli komutlarla güvenli biçimde yönetilmesini sağlayan uçtan uca bir kontrol sistemi geliştirilmiştir. Sistem; ön-tamponlu akıllı ses algılama (VAD) ve eller serbest uyanma kelimesi modu, saf NumPy çevrimdışı yetkili pilot ses biyometrisi (7. Katman), 8-bit <code>whisper.cpp</code> konuşma tanıma katmanı (Model A), sıfırdan eğitilmiş 1.4M parametreli harf bazlı Encoder-Decoder Transformer ve Nöral-Sembolik Sayısal Sadakat Koruması (Model B1), ön-eğitimli Türkçe BERTurk öğretmen modeli (Model B2) ve doğrudan ses dalgasından komut üreten tek aşamalı sınıflandırıcıdan (Model C) oluşmaktadır.</p>
+      <p>Canlı çıkarım hattında PyTorch ve Transformers bağımlılıkları tamamen kaldırılarak saf NumPy + 8-bit ONNX Runtime motoruna geçilmiş ve iki model birlikte <code>184.9 MB</code> tepe RAM kullanımına indirilmiştir. Sistem; ArduPilot SITL, Mission Planner, Canlı Web Yer Kontrol Kokpiti, Çoklu İHA Sürü Formasyon Demosu, 3B İnteraktif Kara Kutu Tekrar Oynatıcısı ve 3D Gazebo Jetty kırmızı yasaklı kule parkuru üzerinde doğrulanmıştır.</p>
     </section>
 
     <section id="mimari">
       <h2>2. Sistem Mimarisi</h2>
       <ul>
-        <li><b>Ses Girişi ve Uyanma:</b> 16 kHz tek kanal mikrofon kaydı, 0.5 sn ön-tamponlu VAD (<code>ses_test.py</code>) ve cümle başı uyanma kelimesi (<code>komut / asistan / iha / drone / pilot</code>) destekli eller serbest dinleme (<code>--eller-serbest</code>).</li>
-        <li><b>Çift Yollu Saf ONNX 8-bit Motoru:</b> Acil komutlarda (<code>in</code>, <code>bekle</code>, <code>eve_don</code>) Model C ~200 ms içinde doğrudan sesten karar verir; diğer tekli ve zincirleme komutlarda <code>whisper.cpp</code> + Türkçe Sayı Normalizer + Model B1 + Sayısal Sadakat Koruması (<code>onnx_motor.py</code>) çalışır.</li>
-        <li><b>Ön-Uçuş Simülasyonu ve 3B Kaçınma:</b> Çoklu komutlar (<code>planlayici.py</code>) drone kalkmadan önce irtifa, mod, 50 m geofence ve 3B silindirik yasaklı bölge çarpışmasına karşı atomik olarak doğrulanır; kule varsa teğet ara nokta rotası (<code>engel.py</code>) üretilir.</li>
-        <li><b>Konuşan Kokpit, Kontrol ve Kara Kutu:</b> Çevrimdışı Piper Nöral Türkçe TTS (<code>sesli_yanit.py</code>) hoparlör yankı korumasıyla sesli onay alır; onaylanan komutlar <code>pymavlink</code> ile kapalı döngü yürütülür ve <code>ucus_kaydi.csv</code> kara kutusuna işlenir.</li>
+        <li><b>Ses Girişi, Biyometri ve Uyanma:</b> 16 kHz tek kanal mikrofon kaydı, 0.5 sn ön-tamponlu VAD (<code>ses_test.py</code>), 56 boyutlu saf NumPy yetkili pilot ses biyometrisi (<code>ses_kimlik.py</code>, <code>5.0 ms</code>) ve cümle başı uyanma kelimesi destekli eller serbest dinleme (<code>--eller-serbest</code>).</li>
+        <li><b>Çift Yollu Saf ONNX 8-bit Motoru:</b> Acil komutlarda (<code>in</code>, <code>bekle</code>, <code>eve_don</code>) Model C ~200 ms içinde doğrudan sesten karar verir; diğer tekli, zincirleme ve sürü komutlarında <code>whisper.cpp</code> + Türkçe Sayı Normalizer + Model B1 + Sayısal Sadakat Koruması (<code>onnx_motor.py</code>) çalışır.</li>
+        <li><b>Ön-Uçuş Simülasyonu, 3B Kaçınma ve Dinamik Enerji Bütçesi:</b> Çoklu komutlar (<code>planlayici.py</code>) drone kalkmadan önce irtifa, mod, 50 m geofence, 3B silindirik yasaklı bölge çarpışması (<code>engel.py</code>) ve 3B kule dolanma mesafesini hesaba katan dinamik akıllı dönüş enerji bütçesine (<code>enerji_butce.py</code>) karşı atomik olarak doğrulanır.</li>
+        <li><b>Konuşan Kokpit, Sürü Kontrolü ve 3B Kara Kutu:</b> Çevrimdışı Piper Nöral Türkçe TTS (<code>sesli_yanit.py</code>) hoparlör yankı korumasıyla sesli onay alır; onaylanan komutlar <code>pymavlink</code> ile kapalı döngü yürütülür ve <code>ucus_kaydi.csv</code> kara kutusundan <code>0.25x-2x</code> hız kontrollü 3B etkileşimli tekrar oynatıcıya (<code>kara_kutu_ozet.py</code>) aktarılır.</li>
       </ul>
     </section>
 
@@ -333,19 +334,18 @@
       <h3>Model Karşılaştırması ve Nöral-Sembolik Sayısal Sadakat</h3>
       <p>Serbest Türkçe sözcük sırası ve konuşma tanıma bozulmalarıyla üretilen 8.400 cümlelik şablon kümesi ve 38 cümlelik dış-dağılım doğal konuşma sınavı (<code>elle_test_son.tsv</code>) üzerinde klasik ML (<code>TF-IDF + Linear SVM</code>), sıfırdan 1.4M Transformer (<code>Model B1</code>) ve ön-eğitimli <code>BERTurk</code> (110M) kıyaslanmıştır. Dizi düzeyinde bilgi damıtması ile Model B1'in doğal konuşma başarısı aynı <code>1.69 MB</code> boyutta <code>%55.3</code>'ten <code>%76.3</code>'e çıkarılmıştır. Eğitim dışı serbest sayılarda (<code>37 derece sağa dönün</code>, <code>17 metre ileri git</code>) basamak kaybını sıfırlayan deterministik <code>_sayisal_sadakat_duzelt</code> katmanı eklenmiştir.</p>
 
-      <h3>Gürültüye Duyarlı Model C ve Uyarlamalı SNR Pervane Filtresi</h3>
-      <p>Model C (<code>8.26M</code>, <code>9.67 MB</code> ONNX INT8), 90-160 Hz değişken pervane harmonikleri ve 3-20 dB rüzgâr gürültüsü ile eğitilerek 5 dB ağır gürültüde <code>%37.5</code>'ten <code>%75.0</code>'a çıkmıştır. Saf NumPy kör SNR akustik kapısı (<code>gurultu_filtre.py</code>, <code>8.7 ms</code>, <code>123.4 MB</code> RAM), sessiz ortamda (<code>ort. 20.3 dB</code>) sabit filtrenin kaybını <code>+8.3 puan</code> geri kazanırken (<code>%83.3</code>) 15 dB gürültüde (<code>ort. 8.9 dB</code>) <code>%87.5</code> başarısını (<code>+4.2 puan</code>) korumuştur.</p>
+      <h3>Gürültüye Duyarlı Model C, Uyarlamalı SNR Kapısı ve Ses Biyometrisi</h3>
+      <p>Model C (<code>8.26M</code>, <code>9.67 MB</code> ONNX INT8), 90-160 Hz değişken pervane harmonikleri ve 3-20 dB rüzgâr gürültüsü ile eğitilerek 5 dB ağır gürültüde <code>%37.5</code>'ten <code>%75.0</code>'a çıkmıştır. Saf NumPy kör SNR akustik kapısı (<code>gurultu_filtre.py</code>, <code>8.7 ms</code>, <code>123.4 MB</code> RAM), sessiz ortamda (<code>ort. 20.3 dB</code>) sabit filtrenin kaybını <code>+8.3 puan</code> geri kazanırken (<code>%83.3</code>) 15 dB gürültüde (<code>ort. 8.9 dB</code>) <code>%87.5</code> başarısını (<code>+4.2 puan</code>) korumuştur. Ek model ağırlığı gerektirmeyen 56 boyutlu saf NumPy ses biyometrisi (<code>ses_kimlik.py</code>) ise iki gerçek konuşmacı üzerinde <code>%96.0</code> yetkili kabul (TAR), <code>%96.0</code> yabancı reddi (TRR), <code>%4.0</code> EER ve <code>5.0 ms</code> hız vermiştir.</p>
     </section>
 
     <section id="guvenlik">
-      <h2>4. Altı Katmanlı Sim-to-Real Güvenlik ve 3B Kaçınma</h2>
+      <h2>4. Yedi Katmanlı Sim-to-Real Güvenlik, 3B Kaçınma ve Çoklu İHA Sürü</h2>
       <ul>
-        <li><b>Güven Eşiği ve Hibrit Onay:</b> 0.95 eşiğinde <code>%0.0</code> (0/87) yanlış kabul; Model C + <code>whisper.cpp</code> çift doğrulamalı sesli onay.</li>
-        <li><b>Uçuş Sınırları ve 50 m Geofence:</b> Mesafe <code>1-20 m</code>, irtifa <code>2-30 m</code>, hız <code>1-10 m/s</code> ve merkezden en fazla <code>50 m</code> yarıçap sınırı.</li>
-        <li><b>3B Yasaklı Bölge ve Güvenli Dönüş:</b> <code>Kuzey Kulesi (11, 0, r=3 m, h=25 m)</code> ve <code>Doğu Yasaklı Bölge (0, 12, r=3 m, h=25 m)</code> için <code>1.5 m</code> emniyet paylı teğet geçiş ve kuleye çarpmadan eve dönüş (<code>eve_don</code>).</li>
-        <li><b>Donanım Fail-Safe Kilitleri:</b> <code>MAV_TYPE_GCS</code> süzgeçli pilot devralma kilidi, batarya <code>&lt; %25</code> acil kısıtı, GPS 3D Fix (<code>&ge; 6</code> uydu) zorunluluğu ve <code>--gercek-iha</code> profilinde sesle motor <code>arm</code> yasağı.</li>
-        <li><b>Otonom Görev Şablonları ve Konum Hafızası (<code>otonom_gorev.py</code>):</b> 3B kırmızı yasaklı kulelerin etrafından otomatik dolanan Arama-Kurtarma (SAR) zikzak alan tarama, 360° çember gözetleme ve kalıcı anlamsal konum hafızası (<code>"burayı hedef a olarak kaydet"</code> &rarr; <code>"hedef a'ya dön"</code>) canlı kokpit, sesli uçuş ve web demosuna entegre edilmiştir.</li>
-        <li><b>Kitle Kaynaklı Veri ve Anti-Troll QA:</b> Mobil ses toplama sayfası (<code>ses_toplama.html</code>), sunucusuz karantina alıcısı, 3 katmanlı troll filtresi (<code>ses_denetle.py</code>) ve tek komutla otomatik Drive senkronizasyonu (<code>drive_senkron.py</code>).</li>
+        <li><b>Katman 1-3 (Güven Eşiği, Sınırlar ve 50 m Geofence):</b> 0.95 eşiğinde <code>%0.0</code> (0/87) yanlış kabul; Model C + <code>whisper.cpp</code> çift doğrulamalı sesli onay; mesafe <code>1-20 m</code>, irtifa <code>2-30 m</code>, hız <code>1-10 m/s</code> ve <code>50 m</code> yarıçap sınırı.</li>
+        <li><b>Katman 4-6 (3B Kaçınma, Pilot Devralma, GPS/Arm ve Dinamik Smart RTH):</b> <code>Kuzey Kulesi</code> ve <code>Doğu Yasaklı Bölge</code> için <code>1.5 m</code> emniyet paylı teğet kaçınma ve kuleye çarpmadan eve dönüş; <code>MAV_TYPE_GCS</code> süzgeçli pilot kilidi; GPS 3D Fix (<code>&ge; 6</code> uydu); <code>--gercek-iha</code> arm yasağı; kule etrafından eve dönüş enerjisini dinamik hesaplayan Akıllı RTH bütçesi (<code>enerji_butce.py</code>).</li>
+        <li><b>Katman 7 (Çevrimdışı Yetkili Pilot Ses Biyometrisi):</b> Yalnızca kayıtlı yetkili pilotun ses profiliyle uyuşan komutlar işleme alınır; yabancı sesler <code>5.0 ms</code> içinde reddedilir (<code>--ses-kimlik</code>).</li>
+        <li><b>Otonom Görevler, Konum Hafızası ve Çoklu İHA Sürü:</b> 3B kule kaçınmalı SAR alan tarama, 360° çember gözetleme ve konum hafızası (<code>otonom_gorev.py</code>) yanında <code>Alfa / Bravo / Charlie / Tüm sürü</code> çağrı kodlu, V / Üçgen / Çizgi formasyonlu ve <code>&ge; 3.5 m</code> İHA-arası çarpışma korumalı sürü motoru (<code>suru_kontrol.py</code>, <code>suru_demo.html</code>).</li>
+        <li><b>Kitle Kaynaklı Veri, Sıfır Çöplü Karantina ve Şüpheli İnceleme:</b> Mobil ses toplama (<code>ses_toplama.html</code>), otomatik Drive senkronizasyonu (<code>drive_senkron.py</code>), işlenen ZIP arşivlerinin anında temizlenmesi ve yalnızca şüpheli kayıtların <code>supheliler/</code> klasöründen dinlenip onaylanması (<code>--supheli-incele</code>).</li>
       </ul>
     </section>
 
@@ -361,11 +361,13 @@
             <tr><td>Model A (<code>whisper-tiny</code> İnce Ayar WER)</td><td>%91.7 &rarr; %41.7</td><td>63 kayıt ile 50.0 puan düşüş</td></tr>
             <tr><td>Model C v2 (Sessiz / 15 dB / 5 dB)</td><td>%83.3 / %83.3 / %75.0</td><td>Gürültülü eğitimle 5 dB'de +37.5 puan artış</td></tr>
             <tr><td><code>A+B</code> v2.4 + Uyarlamalı SNR Kapısı (Sessiz / 15 dB / 5 dB)</td><td>%83.3 / %87.5 / %75.0</td><td>8.7 ms, 123.4 MB RAM; sabit filtreye göre sessizde +8.3p, 15 dB'de +4.2p</td></tr>
+            <tr><td>7. Katman: Çevrimdışı Ses Biyometrisi (Gerçek 2 Konuşmacı)</td><td>%96.0 TAR / %96.0 TRR</td><td>EER %4.0 · 5.0 ms/komut · 0 MB ek model · PyTorch: False</td></tr>
             <tr><td>Saf ONNX + NumPy Canlı Motor Tepe RAM</td><td>184.9 MB</td><td>PyTorch: False, Transformers: False (940.5 MB'tan 5.1x düşüş)</td></tr>
+            <tr><td>Güven Eşiği (0.95) Yanlış Kabul Oranı</td><td>%0.0 (0/87)</td><td>Eşiksiz %2.3; hedef &le; %1.0 sağlandı</td></tr>
             <tr><td>Resmi 20 Tekrarlı Görev Başarımı</td><td>20 / 20 (%100.0)</td><td>200/200 komut, 105.0 MB RAM</td></tr>
-            <tr><td>Zincirleme Ön-Uçuş ve 3B Kule Kaçınma</td><td>5 / 5 ve 4 / 4 + Canlı OK</td><td>60 m Geofence, 100 m ve kule çarpışma koruması</td></tr>
+            <tr><td>Zincirleme Ön-Uçuş, 3B Kaçınma, Smart RTH ve Sürü</td><td>5/5, 4/4 ve &ge; 3.5 m</td><td>60 m Geofence, kule dolanmalı enerji bütçesi ve 3 İHA V-formasyonu</td></tr>
             <tr><td>Rüzgâr (8 m/s) ve Sensör Arıza Stres Testi</td><td>4 / 4 (Sapma: 0.21 m)</td><td>29 km/sa yan rüzgârda kule kaçınma + LOITER (499.7 ms) + pil + GPS kilidi</td></tr>
-            <tr><td>Sim-to-Real Fail-Safe ve Otomatik CI</td><td>7 / 7 ve 31 / 31 (&lt; 1 sn)</td><td>GitHub Actions üzerinde her commit ile doğrulama</td></tr>
+            <tr><td>Sim-to-Real Fail-Safe ve Otomatik CI</td><td>7 / 7 ve 35 / 35 (&lt; 1 sn)</td><td>GitHub Actions üzerinde her commit ile doğrulama</td></tr>
           </tbody>
         </table>
       </div>
@@ -376,7 +378,7 @@
       <div class="callout"><b>MAVLink Kalp Atışı Karışması (<code>MAV_TYPE_GCS</code>):</b> Yer istasyonu paketlerinin uçuş modu gibi okunması sahte pilot kilidi üretmiştir. Sistem kimliği ve tip süzgeciyle 20/20 başarıma ulaşılmıştır.</div>
       <div class="callout"><b>Eğitim Dışı Sayı Kırpılması (<code>37 &rarr; 3</code>):</b> Eğitim kümesindeki sabit açılar dışındaki sayılarda basamak düşmesi kara kutu kaydından tespit edilerek deterministik <code>_sayisal_sadakat_duzelt</code> katmanıyla giderilmiştir.</div>
       <div class="callout"><b>Gazebo ENU-NED Eşleşmesi ve <code>RTL</code> Kule Çarpışması:</b> Gazebo <code>gazeboXYZToNED (180, 0, 90)</code> matrisiyle birebir uyumlu silindir yerleşimi sağlanmış, dönüşte kuleye çarpmamak için <code>eve_don</code> teğet kaçınmalı olarak yenilenmiştir.</div>
-      <div class="callout"><b>Hoparlör Yankısı ve Piper JSON Onarımı:</b> Çift karakterli <code>"aɪ"</code> fonemi otomatik onarılmış, hoparlör sesinin mikrofona geri dönmesi tam WAV süresi beklemesiyle (<code>+0.35 sn</code>) engellenmiştir.</div>
+      <div class="callout"><b>Hoparlör Yankısı, Piper JSON Onarımı ve Sıfır Çöplü Karantina:</b> Çift karakterli <code>"aɪ"</code> fonemi otomatik onarılmış, hoparlör yankısı tam WAV süresi beklemesiyle (<code>+0.35 sn</code>) giderilmiş, gönüllü ses ZIP'leri işlenince silinerek yalnızca şüpheli kayıtların <code>supheliler/</code> altında tutulması sağlanmıştır.</div>
     </section>
 
     <section id="gorseller">
@@ -391,6 +393,10 @@
           <figcaption>3D Gazebo Jetty: 25 m kırmızı yasaklı kule yanından 10 m irtifada canlı kaçınma uçuşu.</figcaption>
         </figure>
         <figure>
+          <img src="gorseller/kara_kutu_3b_replay.png" alt="3B İnteraktif Kara Kutu Tekrar Oynatıcısı" />
+          <figcaption>3B İnteraktif Kara Kutu Tekrar Oynatıcısı: 50 m geofence, 25 m yasaklı kuleler ve 0.25x-2x hız kontrollü uçuş izi.</figcaption>
+        </figure>
+        <figure>
           <img src="gorseller/mission_planner_demo.jpg" alt="Mission Planner" />
           <figcaption>Mission Planner yer istasyonu (UDP 14550) ve sunum menüsü canlı gösterimi.</figcaption>
         </figure>
@@ -398,16 +404,16 @@
           <img src="gorseller/ses_toplama_ui.png" alt="Ses Toplama Arayüzü" />
           <figcaption>Kitle kaynaklı 16 kHz Türkçe gönüllü ses toplama ve karantina arayüzü.</figcaption>
         </figure>
+        <figure>
+          <img src="gorseller/kara_kutu_rapor.png" alt="Kara Kutu Özeti" />
+          <figcaption>Kara kutu uçuş denetim grafiği: çıkarım gecikmesi, model güveni ve güvenlik karar dağılımı.</figcaption>
+        </figure>
       </div>
-      <figure style="margin-top:18px;">
-        <img src="gorseller/kara_kutu_rapor.png" alt="Kara Kutu Özeti" />
-        <figcaption>Kara kutu uçuş denetim grafiği: çıkarım gecikmesi, model güveni ve güvenlik karar dağılımı.</figcaption>
-      </figure>
     </section>
 
     <section id="sunum">
       <h2>8. Tek Komutla Sunum Menüsü (<code>demo_menu.py</code>)</h2>
-      <p>Tüm simülatörsüz testler, kısıtlı kaynak ölçümleri, 3B kaçınma, otonom görevler, 8 m/s rüzgâr ve arıza enjeksiyon stres testi, canlı kokpit, eller serbest sesli uçuş ve otomatik Google Drive senkronizasyonu <code>python demo_menu.py</code> üzerinden 1'den 21'e kadar tek ekrandan başlatılabilir.</p>
+      <p>Tüm simülatörsüz testler, kısıtlı kaynak ölçümleri, 7. katman ses biyometrisi deneyi, dinamik enerji bütçesi ve çoklu sürü doğrulaması, 3B kaçınma, 8 m/s rüzgâr stres testi, normal ve <code>--pil-sinirsiz</code> canlı kokpit, eller serbest sesli uçuş, 3B kara kutu üretimi, otomatik Google Drive senkronizasyonu ve şüpheli ses inceleme ekranı <code>python demo_menu.py</code> üzerinden 1'den 24'e kadar tek ekrandan başlatılabilir.</p>
     </section>
 
     <footer>

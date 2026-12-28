@@ -19,7 +19,7 @@
   urlcolor=blue
 }
 
-\title{Küçük Transformer Modelleri ve Altı Katmanlı Güvenlik Mimarisi ile Çevrimdışı Türkçe Sesli İHA Kontrol Sistemi}
+\title{Küçük Transformer Modelleri ve Yedi Katmanlı Güvenlik Mimarisi ile Çevrimdışı Türkçe Sesli İHA Kontrol Sistemi}
 
 \author{
   \IEEEauthorblockN{Murat Can Tiken\IEEEauthorrefmark{1} ve Savaş Takan\IEEEauthorrefmark{2}}
@@ -35,69 +35,70 @@
 
 %-------------------------------------------------------------------------------
 \begin{abstract}
-Bu çalışmada, internet bağlantısına ihtiyaç duymadan çalışan, düşük bellek tüketimli (8-bit ONNX) ve çok katmanlı güvenlik doğrulamalı bir Türkçe sesli insansız hava aracı (İHA) kontrol sistemi tasarlanmış ve doğrulanmıştır. Sistem; ön-tamponlu akıllı ses algılama (VAD) ve eller serbest uyanma kelimesi mekanizması, 8-bit \texttt{whisper.cpp} konuşma tanıma katmanı (Model~A), sıfırdan eğitilmiş 1.4M parametreli harf bazlı Encoder-Decoder Transformer ve deterministik Sayısal Sadakat Koruması (Model~B1), doğrudan ses dalgasından komut sınıflandıran gürültüye duyarlı Model~C (8.26M) ile saf NumPy tabanlı kör SNR uyarlamalı pervane gürültü kapısından oluşmaktadır. \texttt{BERTurk} (110M) öğretmen modelinden uygulanan dizi düzeyinde bilgi damıtması ve Türkçe Sayı Normalizer ön-işleyicisi ile 1.69~MB boyutundaki Model~B1'in dış-dağılım doğal konuşma başarımı \%55.3 seviyesinden \%76.3 seviyesine çıkarılmıştır. Canlı çıkarım hattından PyTorch ve Transformers bağımlılıklarının tamamen çıkarılmasıyla tepe RAM tüketimi 940.5~MB seviyesinden 184.9~MB seviyesine (5.1~kat azalma) indirilmiş; tek işlemci çekirdeğinde Model~B1 13.5~ms, Model~C 348.4~ms gecikme ile çalışmıştır. Kör SNR akustik kapısı (8.7~ms), 15~dB pervane gürültüsünde \%87.5 doğruluğa ulaşırken sessiz ortamda sabit filtrenin kaybını +8.3~puan geri kazanmıştır. Altı katmanlı Sim-to-Real güvenlik doğrulayıcısı (0.95 eşiğinde \%0.0 yanlış kabul), atomik ön-uçuş durum simülasyonu, 3B silindirik yasaklı bölge teğet kaçınması ve otonom arama-kurtarma görevleriyle ArduPilot SITL ve 3D Gazebo üzerinde 20/20 (\%100.0, 200/200 komut) görev başarımı ile 8.0~m/s yan rüzgârda 0.21~m hedef sapması elde edilmiştir.
+Bu çalışmada, internet bağlantısına ihtiyaç duymadan çalışan, düşük bellek tüketimli (8-bit ONNX) ve yedi katmanlı güvenlik doğrulamalı bir Türkçe sesli insansız hava aracı (İHA) kontrol sistemi tasarlanmış ve doğrulanmıştır. Sistem; ön-tamponlu akıllı ses algılama (VAD) ve eller serbest uyanma kelimesi, saf NumPy çevrimdışı yetkili pilot ses biyometrisi, 8-bit \texttt{whisper.cpp} konuşma tanıma (Model~A), sıfırdan eğitilmiş 1.4M harf bazlı Encoder-Decoder Transformer ve deterministik Sayısal Sadakat Koruması (Model~B1), gürültüye duyarlı tek aşamalı sınıflandırıcı (Model~C, 8.26M) ile kör SNR uyarlamalı pervane gürültü kapısından oluşmaktadır. \texttt{BERTurk} (110M) öğretmen modelinden dizi düzeyinde bilgi damıtması ile 1.69~MB Model~B1'in dış-dağılım doğal konuşma doğruluğu \%55.3'ten \%76.3'e çıkarılmıştır. Canlı çıkarımdan PyTorch ve Transformers çıkarılarak tepe RAM tüketimi 940.5~MB'tan 184.9~MB'a (5.1~kat azalma) indirilmiş; tek çekirdekte Model~B1 13.5~ms, Model~C 348.4~ms gecikme ile çalışmıştır. Kör SNR kapısı (8.7~ms), 15~dB pervane gürültüsünde \%87.5 doğruluğa ulaşırken sessizde sabit filtrenin kaybını +8.3~puan geri kazanmıştır. 56 boyutlu saf NumPy ses biyometrisi gerçek iki konuşmacıda \%96.0 TAR, \%96.0 TRR ve \%4.0 EER değerlerini 5.0~ms sürede sağlamıştır. Dinamik akıllı eve dönüş (Smart~RTH) enerji bütçesi, 3B silindirik kule kaçınması ve çoklu İHA sürü formasyonlarıyla ArduPilot SITL ve 3D Gazebo üzerinde 20/20 (\%100.0) görev başarımı ile 8.0~m/s yan rüzgârda 0.21~m sapma elde edilmiştir.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Türkçe sesli İHA kontrolü, küçük Transformer modelleri, bilgi damıtma, 8-bit ONNX nicemleme, pervane gürültü bastırma, 3B engelden kaçınma, ArduPilot MAVLink.
+Türkçe sesli İHA kontrolü, küçük Transformer modelleri, bilgi damıtma, 8-bit ONNX, ses biyometrisi, pervane gürültü bastırma, 3B engelden kaçınma, ArduPilot MAVLink.
 \end{IEEEkeywords}
 
-\vspace{4pt}
-\noindent\textbf{\textit{Abstract---In this study, an offline, low-memory (8-bit ONNX) Turkish voice-controlled unmanned aerial vehicle (UAV) control system with a six-layer safety architecture is designed and validated. The pipeline integrates pre-buffered voice activity detection (VAD) with hands-free wake-word control, 8-bit \texttt{whisper.cpp} automatic speech recognition (Model~A), a from-scratch 1.4M-parameter character-level Encoder-Decoder Transformer augmented with a deterministic Numeric Faithfulness Guard (Model~B1), a noise-aware end-to-end audio-to-command classifier (Model~C, 8.26M), and a pure-NumPy blind-SNR adaptive propeller noise gate. Through sequence-level knowledge distillation from a \texttt{BERTurk} (110M) teacher and a Turkish number normalizer, out-of-distribution natural speech accuracy of the 1.69~MB Model~B1 rises from 55.3\% to 76.3\%. Removing PyTorch and Transformers from live inference via pure-NumPy Slaney Mel-spectrograms reduces peak RAM usage 5.1$\times$ from 940.5~MB to 184.9~MB, achieving 13.5~ms (Model~B1) and 348.4~ms (Model~C) single-core CPU latency. The adaptive SNR gate (8.7~ms) reaches 87.5\% accuracy under 15~dB propeller noise while recovering +8.3 percentage points over an always-on filter in quiet conditions. With six-layer Sim-to-Real safety validation (0.0\% false-accept rate at 0.95), atomic pre-flight simulation, 3D cylindrical obstacle avoidance, and autonomous search patterns, the system achieves 20/20 (100.0\%, 200/200 commands) mission success on ArduPilot SITL and 0.21~m target deviation under 8.0~m/s crosswind fault-injection testing.}}
+\vspace{3pt}
+\noindent\textbf{\textit{Abstract---This study presents an offline, low-memory (8-bit ONNX) Turkish voice-controlled unmanned aerial vehicle (UAV) system with a seven-layer safety architecture. The pipeline integrates pre-buffered VAD with wake-word control, pure-NumPy offline speaker voice biometrics, 8-bit \texttt{whisper.cpp} ASR (Model~A), a from-scratch 1.4M character-level Transformer with a deterministic Numeric Faithfulness Guard (Model~B1), a noise-aware audio-to-command classifier (Model~C, 8.26M), and a blind-SNR adaptive propeller noise gate. Sequence-level distillation from \texttt{BERTurk} (110M) lifts out-of-distribution natural speech accuracy of the 1.69~MB Model~B1 from 55.3\% to 76.3\%. Pure-NumPy Slaney Mel inference eliminates PyTorch and Transformers at runtime, cutting peak RAM 5.1$\times$ from 940.5~MB to 184.9~MB with 13.5~ms (B1) and 348.4~ms (C) single-core latency. The adaptive SNR gate (8.7~ms) reaches 87.5\% at 15~dB while recovering +8.3~pts in quiet audio. Offline 56-D voice biometrics achieves 96.0\% TAR, 96.0\% TRR, and 4.0\% EER in 5.0~ms without extra neural weights. Combined with dynamic Smart-RTH energy budgeting, 3D obstacle avoidance, and multi-UAV swarm formation, the system achieves 20/20 (100.0\%) mission success and 0.21~m target deviation under 8.0~m/s crosswind testing.}}
 
-\vspace{4pt}
-\noindent\textbf{\textit{Keywords---Turkish voice-controlled UAV, small Transformer models, knowledge distillation, 8-bit ONNX quantization, propeller noise suppression, 3D obstacle avoidance, ArduPilot MAVLink.}}
+\vspace{3pt}
+\noindent\textbf{\textit{Keywords---Turkish voice-controlled UAV, small Transformer models, knowledge distillation, 8-bit ONNX, voice biometrics, propeller noise suppression, 3D obstacle avoidance, MAVLink.}}
 
 %-------------------------------------------------------------------------------
 \section{Giriş}
-İnsansız hava araçlarının (İHA) arama-kurtarma, tarımsal izleme ve saha denetimi gibi görevlerde operatörün bilişsel ve fiziksel yükünü azaltmak için doğal dil tabanlı insan-robot etkileşimi giderek önem kazanmaktadır. Buna karşın bulut tabanlı büyük dil modelleri (LLM) ve çevrimiçi konuşma tanıma servisleri; internet kesintisi, yüksek ağ gecikmesi, gizlilik kısıtları ve yüksek bellek gereksinimleri nedeniyle uçuş güvenliği kritik gömülü İHA sistemlerinde doğrudan kullanılamamaktadır. Ayrıca Türkçenin sondan eklemeli morfolojisi, serbest sözcük dizilimi ve çok pervaneli İHA ortamlarındaki güçlü motor harmonikleri, çevrimdışı sesli uçuş kontrolünü hem doğal dil işleme hem de akustik sinyal işleme açısından zorlu bir problem hâline getirmektedir.
+İnsansız hava araçlarının (İHA) arama-kurtarma, tarımsal izleme ve saha denetimi görevlerinde doğal dil tabanlı insan-robot etkileşimi operatör yükünü azaltmaktadır. Buna karşın bulut tabanlı büyük dil modelleri (LLM); internet kesintisi, yüksek ağ gecikmesi, yetkisiz erişim riskleri ve yüksek bellek gereksinimleri nedeniyle uçuş güvenliği kritik gömülü İHA sistemlerinde doğrudan kullanılamamaktadır. Ayrıca Türkçenin sondan eklemeli morfolojisi, serbest sözcük dizilimi ve çok pervaneli İHA ortamlarındaki güçlü motor harmonikleri, çevrimdışı sesli kontrolü hem doğal dil hem de akustik sinyal işleme açısından zorlu kılmaktadır.
 
-Bu çalışmanın temel mühendislik hedefleri; tamamen çevrimdışı çalışma, $\le 400$~MB tepe bellek tüketimi, $\le 2$~sn toplam karar gecikmesi, $\le \%1$ yanlış kabul oranı, gürültülü ortamda $\ge \%85$ komut doğruluğu ve tekrarlı simülasyon görevlerinde $\ge 18/20$ görev başarımı olarak belirlenmiştir. Çalışmanın literatüre ve uygulamaya başlıca katkıları şunlardır:
+Bu çalışmanın temel hedefleri; tamamen çevrimdışı çalışma, $\le 400$~MB tepe RAM, $\le 2$~sn karar gecikmesi, $\le \%1$ yanlış kabul, gürültülü ortamda $\ge \%85$ doğruluk ve tekrarlı görevlerde $\ge 18/20$ başarım olarak belirlenmiştir. Başlıca katkılar şunlardır:
 \begin{enumerate}
-  \item \textbf{Saf NumPy + 8-bit ONNX Hibrit Motoru:} Canlı uçuşta PyTorch ve Transformers kütüphaneleri tamamen kaldırılarak iki model birlikte 184.9~MB RAM tüketimine indirilmiştir.
-  \item \textbf{Nöral-Sembolik Küçük Transformer:} \texttt{BERTurk} bilgi damıtması, Türkçe Sayı Normalizer ve deterministik Sayısal Sadakat Koruması ile 1.69~MB boyutunda yüksek doğruluk ve serbest sayı güvenilirliği sağlanmıştır.
-  \item \textbf{Kör SNR Uyarlamalı Pervane Kapısı:} Saf NumPy ile 8.7~ms gecikmede çalışan uyarlamalı kapı, sessiz ortamda temiz konuşmayı korurken 15~dB pervane gürültüsünde \%87.5 doğruluğa ulaşmıştır.
-  \item \textbf{Altı Katmanlı Sim-to-Real Güvenlik ve 3B Kaçınma:} 50~m coğrafi sınır (geofence), 3B silindirik yasaklı bölge teğet kaçınması, atomik ön-uçuş durum simülasyonu, batarya/GPS/pilot/arm kilitleri ve otonom arama-kurtarma görevleri tek mimaride birleştirilmiştir.
-  \item \textbf{Uçtan Uca Doğrulama ve Açık Veri Hattı:} 20 tekrarlı (200 komut) görev testi, 8.0~m/s rüzgâr ve sensör arıza enjeksiyon stres testi, 31 testlik sürekli entegrasyon (CI) ve 3 katmanlı Anti-Troll kitle kaynaklı ses toplama hattı geliştirilmiştir.
+  \item \textbf{Saf NumPy + 8-bit ONNX Motoru:} Canlı uçuşta PyTorch ve Transformers kaldırılarak tepe RAM 184.9~MB'a indirilmiştir.
+  \item \textbf{Nöral-Sembolik Küçük Transformer:} \texttt{BERTurk} bilgi damıtması ve deterministik Sayısal Sadakat Koruması ile 1.69~MB boyutta yüksek doğruluk ve serbest sayı güvenilirliği sağlanmıştır.
+  \item \textbf{Kör SNR Akustik Kapı ve Çevrimdışı Ses Biyometrisi:} 8.7~ms uyarlamalı pervane kapısı 15~dB'de \%87.5 doğruluğa ulaşırken, 56 boyutlu saf NumPy ses izi 5.0~ms sürede \%96.0 TAR / \%96.0 TRR doğrulama sunmuştur.
+  \item \textbf{Yedi Katmanlı Güvenlik, Smart RTH ve Çoklu İHA Sürü:} 50~m geofence, 3B silindirik kule kaçınması, dinamik geri dönüş enerji bütçesi, otonom arama-kurtarma ve $\ge 3.5$~m ayırmalı çoklu İHA sürü formasyonları tek mimaride birleştirilmiştir.
+  \item \textbf{Uçtan Uca Doğrulama:} 20/20 tekrarlı görev testi, 8.0~m/s rüzgâr/arıza stres testi, 35 testlik sürekli entegrasyon (CI), 3B tekrar oynatıcı kara kutu ve Anti-Troll kitle kaynaklı ses toplama hattı kurulmuştur.
 \end{enumerate}
 
 %-------------------------------------------------------------------------------
 \section{Sistem Mimarisi ve Yöntem}
 
-Sistem dört ana katmandan oluşmaktadır: (i)~ses girişi, eller serbest uyanma ve uyarlamalı akustik ön-işleme; (ii)~çift yollu 8-bit ONNX yapay zekâ motoru; (iii)~atomik ön-uçuş simülasyonu, 3B engelden kaçınma, çevrimdışı Türkçe sesli onay ve altı katmanlı güvenlik doğrulayıcısı; (iv)~MAVLink kapalı döngü uçuş kontrolü, canlı web yer kontrol kokpiti ve kara kutu denetimi.
+Sistem dört ana katmandan oluşmaktadır: (i)~ses girişi, ses biyometrisi ve uyarlamalı akustik ön-işleme; (ii)~çift yollu 8-bit ONNX yapay zekâ motoru; (iii)~ön-uçuş simülasyonu, 3B kaçınma, dinamik enerji bütçesi, Türkçe sesli onay ve yedi katmanlı güvenlik doğrulayıcısı; (iv)~MAVLink uçuş kontrolü, canlı kokpit, çoklu sürü ve 3B kara kutu denetimi.
 
 \subsection{Veri Kümeleri ve Karantina Destekli Kitle Kaynaklı Veri Hattı}
-Komut çözümleme modellerinin eğitimi için Türkçe serbest sözcük sırası ve konuşma tanıma kaynaklı \%15 karakter bozulması içeren 8.400 cümlelik şablon veri kümesi (\texttt{train/val/test.tsv}, 840 test örneği) ile 120 doğal ek ifade üretilmiştir. Genelleme başarımını dürüst biçimde ölçmek amacıyla şablon üretiminden tamamen bağımsız 38 cümlelik dış-dağılım (out-of-distribution) doğal konuşma sınav kümesi (\texttt{elle\_test\_son.tsv}) oluşturulmuştur. Ses deneyleri için iki konuşmacıdan 16~kHz tek kanal 119 Türkçe ses kaydı (95 eğitim, 24 test) toplanmıştır. Veri kümesinin çok konuşmacılı genişletilmesi için mobil uyumlu gönüllü kayıt sayfası, sunucusuz karantina alıcısı ve 3 katmanlı (akustik fizik denetimi, \texttt{whisper.cpp} benzerlik eşiği ve konuşmacı güven puanı) otomatik Anti-Troll denetçisi geliştirilmiştir.
+Komut çözümleme eğitimi için Türkçe serbest sözcük sırası ve \%15 karakter gürültüsü içeren 8.400 cümlelik şablon kümesi (\texttt{train/val/test.tsv}, 840 test), 120 doğal ek ifade ve şablonlardan bağımsız 38 cümlelik dış-dağılım sınav kümesi (\texttt{elle\_test\_son.tsv}) oluşturulmuştur. Ses deneyleri için 16~kHz tek kanal Türkçe kayıtlar toplanmış; çok konuşmacılı genişletme için mobil kayıt arayüzü, Google Drive karantina alıcısı, 3 katmanlı otomatik Anti-Troll süzgeci ve şüpheli kayıtlar için insan onay ekranı geliştirilmiştir.
 
 \subsection{Çift Yollu Yapay Zekâ Motoru ve Nöral-Sembolik Koruma}
-Canlı sistemde acil komutlar (\texttt{in}, \texttt{bekle}, \texttt{eve\_don}) ve sesli onay (\texttt{onay}/\texttt{iptal}) için doğrudan 16~kHz ses dalgasından karar veren \textbf{Model~C}~\cite{radford2023whisper}, karmaşık sayısal ve zincirleme komutlar için ise iki aşamalı \textbf{Model~A + Model~B1} hattı kullanılmaktadır:
+Acil komutlar (\texttt{in}, \texttt{bekle}, \texttt{eve\_don}) ve sesli onay için doğrudan ses dalgasından karar veren \textbf{Model~C}~\cite{radford2023whisper}, diğer komutlar için \textbf{Model~A + Model~B1} hattı çalışmaktadır:
 \begin{itemize}
-  \item \textbf{Model~A (Konuşma Tanıma):} \texttt{openai/whisper-tiny} modeli 63 Türkçe uçuş kaydıyla ince ayarlanarak Kelime Hata Oranı (WER) \%91.7'den \%41.7'ye düşürülmüştür. Canlı uçuşta düşük gecikme için C++ 8-bit \texttt{whisper.cpp} (\texttt{ggml-small-q8\_0}) kullanılmaktadır.
-  \item \textbf{Model~B1 (Sıfırdan 1.4M Transformer):} Türkçenin eklemeli yapısı nedeniyle 44 karakterlik harf bazlı sözlükle sıfırdan bir Encoder-Decoder Transformer~\cite{vaswani2017attention} eğitilmiştir. 110M parametreli ön-eğitimli \texttt{BERTurk}~\cite{schweter2020berturk} öğretmen modelinden (Model~B2) 1.164 etiketsiz Türkçe cümle üzerinde dizi düzeyinde bilgi damıtması~\cite{hinton2015distilling,kim2016sequence} uygulanmış ve Türkçe Sayı Normalizer ön-işleyicisi eklenmiştir.
-  \item \textbf{Nöral-Sembolik Sayısal Sadakat Koruması:} Canlı kara kutu kayıtlarında eğitimde geçmeyen açılarda (örn. \textit{"37 derece sağa dönün"} $\rightarrow$ \texttt{don sag 3}) küçük modelin ikinci rakamı düşürebildiği gözlemlenmiştir. Girdide tek açık tam sayı bulunduğunda modelin eylem/yön kararını koruyup sayısal değeri deterministik olarak doğrulayan bir koruma katmanı eklenerek serbest sayılarda basamak kaybı sıfırlanmıştır.
-  \item \textbf{Model~C (Gürültüye Duyarlı Tek Aşamalı Sınıflandırıcı):} Whisper kodlayıcısının yalnızca konuşmayı içeren ilk 150 çerçevesi (3~sn) üzerine Dikkatli Havuzlama (Attention Pooling) eklenerek 8.26M parametreli sınıflandırıcı kurulmuştur. Eğitimde 90--160~Hz değişken pervane harmonikleri, 3--20~dB rüzgâr gürültüsü ve \%90--110 hız çoğaltması uygulanmıştır.
-  \item \textbf{Saf NumPy + 8-bit ONNX Motoru:} Whisper uyumlu 80 bantlı Slaney Mel-spektrogramı saf NumPy ile yazılarak canlı çıkarımdan PyTorch ve Transformers tamamen kaldırılmış, modeller dinamik INT8 nicemleme~\cite{onnxruntime} ile \texttt{1.69~MB} (B1) ve \texttt{9.67~MB} (C) boyutlarına indirilmiştir.
+  \item \textbf{Model~A (Konuşma Tanıma):} \texttt{openai/whisper-tiny} 63 Türkçe uçuş kaydıyla ince ayarlanarak WER \%91.7'den \%41.7'ye düşürülmüştür; canlı uçuşta 8-bit \texttt{whisper.cpp} (\texttt{ggml-small-q8\_0}) kullanılmaktadır.
+  \item \textbf{Model~B1 (1.4M Transformer + Sayısal Sadakat):} 44 karakterlik harf bazlı Encoder-Decoder Transformer~\cite{vaswani2017attention} sıfırdan eğitilmiş, \texttt{BERTurk}~\cite{schweter2020berturk} öğretmen modelinden 1.164 etiketsiz cümle üzerinde dizi düzeyinde bilgi damıtması~\cite{hinton2015distilling,kim2016sequence} ve Sayısal Sadakat Koruması eklenerek serbest sayılarda (\textit{"37 derece"} $\rightarrow$ \texttt{don sag 37}) basamak kaybı sıfırlanmıştır.
+  \item \textbf{Model~C (Gürültüye Duyarlı Sınıflandırıcı):} Whisper kodlayıcısının ilk 150 çerçevesi (3~sn) + Dikkatli Havuzlama (8.26M) üzerine 90--160~Hz pervane harmonikleri, 3--20~dB rüzgâr gürültüsü ve \%90--110 hız çoğaltması uygulanmıştır.
+  \item \textbf{Saf NumPy + 8-bit ONNX:} 80 bantlı Slaney Mel-spektrogramı saf NumPy ile yazılarak canlı çıkarımdan PyTorch/Transformers çıkarılmış, INT8 nicemleme~\cite{onnxruntime} ile modeller 1.69~MB (B1) ve 9.67~MB (C) boyutlarına indirilmiştir.
 \end{itemize}
 
-\subsection{Kör SNR Uyarlamalı Pervane Gürültü Kapısı}
-Sabit spektral gürültü bastırmanın~\cite{boll1979suppression} gürültülü ortamlarda başarımı artırmasına karşın sessiz ortamlarda konuşma harmoniklerini zayıflattığı deneysel olarak gözlemlenmiştir. Bu ödünleşimi çözmek amacıyla her kaydın kısa zamanlı çerçeve enerjilerinden en sessiz \%5 taban ($P_{05}$, $\approx 100$~ms) ile aktif konuşma düzeyi ($P_{80}$) üzerinden ses seviyesinden bağımsız kör sinyal-gürültü oranı tahmin edilmektedir:
+\subsection{Kör SNR Akustik Kapısı ve 7. Katman Ses Biyometrisi}
+Sabit spektral bastırmanın~\cite{boll1979suppression} sessiz ortamdaki kaybını gidermek için en sessiz \%5 taban ($P_{05}$) ile aktif konuşma düzeyi ($P_{80}$) üzerinden kör SNR hesaplanmaktadır:
 \begin{equation}
   \widehat{\mathrm{SNR}}_{\mathrm{dB}} = 10 \log_{10}\!\left(\frac{\max(P_{80} - P_{05},\, \epsilon)}{\max(P_{05},\, \epsilon)}\right)
 \end{equation}
-Eğer $\widehat{\mathrm{SNR}}_{\mathrm{dB}} < 15.0$~dB ve $\sqrt{P_{05}} \ge 0.002$ koşulu sağlanıyorsa, 175~Hz yumuşak yüksek geçiren filtre ve uyarlamalı Wiener spektral çıkarma ($\alpha = 1.35$, taban $0.18$) otomatik devreye alınmakta; aksi hâlde ses kaydı bozulma olmadan doğrudan geçirilmektedir.
+Yalnızca $\widehat{\mathrm{SNR}}_{\mathrm{dB}} < 15.0$~dB ve $\sqrt{P_{05}} \ge 0.002$ iken 175~Hz yüksek geçiren + Wiener spektral çıkarma ($\alpha=1.35$, taban $0.18$) devreye alınmaktadır.
 
-\subsection{Altı Katmanlı Güvenlik, 3B Kaçınma ve Otonom Görevler}
-Her komut uçuş kontrolcüsüne ulaşmadan önce şu altı katmandan geçirilir: (1)~güven eşiği ve hibrit sesli onay (Model~C + \texttt{whisper.cpp} çift kontrol); (2)~mesafe (1--20~m), irtifa (2--30~m) ve hız (1--10~m/s) sınırları; (3)~başlangıç merkezine göre $R_{\max} = 50$~m coğrafi sınır ($\sqrt{x^2+y^2} \le 50$~m); (4)~\texttt{MAV\_TYPE\_GCS} kalp atışı süzgeçli yer istasyonu pilot devralma kilidi; (5)~batarya $<\%25$ acil kısıtı ve GPS 3D~Fix ($\ge 6$~uydu) denetimi; (6)~gerçek donanım (\texttt{-{}-gercek-iha}) profilinde sesle motor \texttt{arm} yasağı.
+Yetkisiz kişilerin sesli komut vermesini önleyen \textbf{7. Katman Ses Biyometrisi}, ek derin öğrenme modeli olmadan yalnızca konuşma çerçevelerinden 56 boyutlu saf NumPy ses izi (20 MFCC ortalaması, 20 MFCC standart sapması, 12 $\Delta$-MFCC, temel frekans $F_0$ ve spektral merkez) çıkarıp kayıtlı pilot profiliyle kosinüs benzerliği ölçer; eşik (0.72) altındaki komutlar 5.0~ms içinde reddedilir.
 
-Çoklu zincirleme komutlarda (\textit{"ve"}, \textit{"sonra"}, \textit{"ardından"}) drone kalkmadan tüm adımların konum, irtifa ve mod geçişlerini simüle eden atomik ön-uçuş doğrulayıcısı çalışır. Silindirik 3B yasaklı bölgeler ($x_i, y_i, r_i, h_{\max,i}$) için mevcut irtifa $h \le h_{\max,i} + 1$~m iken uçuş doğru parçasının kule merkezine en kısa uzaklığı $d_{\min} < r_i + \delta_{\text{pay}}$ ($\delta_{\text{pay}} = 1.5$~m) ise çarpışma saptanır ve kulenin güvenli yanından teğet ara nokta rotası üretilir. Eve dönüş (\texttt{eve\_don}) komutu da standart \texttt{RTL} yerine kule etrafından teğet dönüş + \texttt{LAND} uygulayacak biçimde tasarlanmıştır. Aynı geometrik kaçınma motoru üzerine Arama-Kurtarma (SAR) zikzak alan tarama, 360$^\circ$ çember gözetleme ve kalıcı anlamsal konum hafızası eklenmiştir.
+\subsection{Yedi Katmanlı Güvenlik, Smart RTH, 3B Kaçınma ve Sürü}
+Her komut şu yedi katmandan geçer: (1)~güven eşiği ve hibrit sesli onay; (2)~mesafe (1--20~m), irtifa (2--30~m) ve hız (1--10~m/s) sınırları; (3)~$R_{\max}=50$~m geofence; (4)~\texttt{MAV\_TYPE\_GCS} süzgeçli pilot devralma kilidi; (5)~GPS 3D~Fix ($\ge 6$~uydu) ve \textbf{Dinamik Akıllı Eve Dönüş (Smart~RTH)} enerji bütçesi (mevcut konumdan 3B kulelerin etrafından dolanarak üsse dönüş + iniş + rüzgâr yedeği); (6)~\texttt{-{}-gercek-iha} profilinde sesle motor \texttt{arm} yasağı; (7)~yetkili pilot ses biyometrisi.
+
+Silindirik 3B yasaklı bölgelerde ($x_i, y_i, r_i, h_{\max,i}$) $d_{\min} < r_i + 1.5$~m ise teğet ara nokta rotası üretilir; \texttt{eve\_don}, SAR alan tarama, 360$^\circ$ çember gözetleme ve konum hafızası aynı motoru kullanır. Çoklu İHA sürü katmanı ise \textit{Alfa}, \textit{Bravo}, \textit{Charlie} ve \textit{Tüm sürü} çağrı kodlarıyla V, Üçgen ve Çizgi formasyonlarını $\ge 3.5$~m İHA-arası ayırma ve 3B kule kaçınmasıyla planlar.
 
 %-------------------------------------------------------------------------------
 \section{Deneysel Sonuçlar ve Tartışma}
 
 Deneyler; ArduPilot SITL~\cite{ardupilot}, Mission Planner, 3D Gazebo Jetty~\cite{gazebo} ve tek işlemci çekirdeğine sabitlenmiş (\texttt{taskset -c 0}) Linux ortamında yürütülmüştür.
 
-\subsection{Doğal Dil Komut Çözümleme Karşılaştırması}
-Tablo~\ref{tab:nlp}, klasik makine öğrenmesi referansları (\texttt{TF-IDF char 2-5 + Linear SVM / Logistic Regression}), sıfırdan eğitilmiş küçük Transformer (Model~B1 sürümleri) ve ön-eğitimli \texttt{BERTurk} (Model~B2) sonuçlarını özetlemektedir.
+\subsection{Doğal Dil, Pervane Gürültüsü ve Ses Biyometrisi}
+Tablo~\ref{tab:nlp}, klasik ML (\texttt{TF-IDF + Linear SVM / LogReg}), küçük Transformer (Model~B1) ve \texttt{BERTurk} (Model~B2) sonuçlarını özetlemektedir. \texttt{TF-IDF + SVM} yalnızca sınıf etiketi üretirken, 1.69~MB Model~B1 v2.4 eylem, yön ve sayıyı tek geçişte üretmekte (+21.0~puan damıtma kazancı) ve 0.95 eşiğinde \%0.0 (0/87) yanlış kabul vermektedir.
 
 \begin{table}[!t]
 \centering
@@ -121,10 +122,7 @@ Model B2 (\texttt{BERTurk} 110M) & \%97.5 & \%94.7 & GPU (T4) \\
 }
 \end{table}
 
-\texttt{TF-IDF + Linear SVM}, sabit sınıf etiketlemede yüksek doğruluk sunmakla birlikte yalnızca sınıf tahmini yapabilmekte ve sayısal parametreler için harici kural tabanlı ayrıştırıcıya bağımlı kalmaktadır. 1.69~MB boyutundaki Model~B1 v2.4 ise eylem, yön ve sayıyı tek geçişte üretmekte, bilgi damıtmasıyla v1.0 üzerine +21.0~puan artış sağlamakta ve Sayısal Sadakat Koruması ile eğitim dışı serbest açılarda basamak hatasını ortadan kaldırmaktadır. Güven eşiği 0.95 olarak seçildiğinde \texttt{test.tsv} üzerindeki yanlış kabul oranı \%2.3'ten \%0.0'a (0/87) düşmüştür.
-
-\subsection{Pervane Gürültüsü ve Uyarlamalı SNR Kapısı Deneyi}
-Tablo~\ref{tab:audio}, 24 gerçek Türkçe ses kaydı üzerinde sessiz, orta pervane gürültüsü (15~dB) ve ağır pervane gürültüsü (5~dB) koşullarındaki başarımı göstermektedir. Gürültülü eğitim (Model~C v2) ek veri toplamadan 5~dB başarısını \%37.5'ten \%75.0'a (+37.5~puan) iki katına çıkarmıştır. Kör SNR analizi sessiz kayıtlar (ort.~20.3~dB) ile 15~dB gürültülü kayıtlar (ort.~8.9~dB) arasında 11.4~dB net ayrım yakalamış; Uyarlamalı SNR Kapısı 8.7~ms sürede ve 123.4~MB RAM ile sessiz ortamda sabit filtrenin kaybını +8.3~puan telafi ederken 15~dB'de \%87.5 (+4.2~puan) başarısını korumuştur.
+Tablo~\ref{tab:audio}, 24 gerçek Türkçe kayıtta pervane gürültüsü sonuçlarını göstermektedir. Gürültülü eğitim (Model~C v2) 5~dB doğruluğunu \%37.5'ten \%75.0'a (+37.5~puan) iki katına çıkarmıştır. Kör SNR kapısı (8.7~ms, 123.4~MB RAM), sessiz kayıtlar (20.3~dB) ile 15~dB gürültü (8.9~dB) arasında 11.4~dB ayrım yakalayarak sessizde +8.3~puan geri kazanırken 15~dB'de \%87.5 (+4.2~puan) başarısını korumuştur. Gerçek iki konuşmacılı ses biyometrisi deneyinde (10 kayıt, 25 yetkili + 25 yabancı test) yetkili ortalama \%87.4, yabancı ortalama \%56.9 elde edilerek \textbf{\%96.0 TAR}, \textbf{\%96.0 TRR} ve \textbf{\%4.0 EER} değerlerine 5.0~ms sürede ulaşılmıştır.
 
 \begin{table}[!t]
 \centering
@@ -149,11 +147,11 @@ A+B v2.4 + Sabit Filtre (21.7~ms) & \%75.0 & \%87.5 & \%75.0 \\
 \end{table}
 
 \subsection{Kısıtlı Kaynak, Görev Başarımı ve Arıza Enjeksiyon Testleri}
-Tablo~\ref{tab:sys}, canlı sistem bellek ve hız ölçümleri ile simülasyon görev sonuçlarını özetlemektedir. İlk 20 tekrarlı görev testinde MAVProxy yer istasyonunun ağa gönderdiği \texttt{MAV\_TYPE\_GCS} kalp atışı paketlerinin sahte pilot devralma alarmı ürettiği tespit edilmiş; paket tip/sistem kimliği süzgeci sonrasında görev başarımı 20/20 (\%100.0, 200/200 komut, 105.0~MB RAM) seviyesine ulaşmıştır. Ayrıca ArduPilot SITL üzerinde MAVLink \texttt{PARAM\_SET} ile enjekte edilen 8.0~m/s (29~km/sa) yan rüzgâr ve türbülans altında 3B kule kaçınma uçuşu hedefe 0.21~m sapma ile tamamlanmış; uçuş ortası ani \texttt{LOITER} müdahalesi (499.7~ms), düşük batarya (\%18) ve GPS kopması (\texttt{Fix=0}) 4/4 engellenmiştir.
+Tablo~\ref{tab:sys} canlı bellek, hız, biyometri ve görev ölçümlerini özetlemektedir. \texttt{MAV\_TYPE\_GCS} kalp atışı süzgeci sonrasında 20 tekrarlı görev başarımı 20/20 (\%100.0, 200/200 komut, 105.0~MB RAM) olmuştur. ArduPilot SITL'de \texttt{PARAM\_SET} ile enjekte edilen 8.0~m/s (29~km/sa) yan rüzgârda 3B kule kaçınma 0.21~m sapma ile tamamlanmış; ani \texttt{LOITER} (499.7~ms), düşük batarya (\%18) ve GPS kopması (\texttt{Fix=0}) 4/4 engellenmiştir.
 
 \begin{table}[!t]
 \centering
-\caption{Kısıtlı Kaynak, Görev Başarımı ve Stres Testi Özeti}
+\caption{Kısıtlı Kaynak, Biyometri, Görev ve Stres Testi Özeti}
 \label{tab:sys}
 \setlength{\tabcolsep}{3.5pt}
 \footnotesize
@@ -166,10 +164,10 @@ Canlı Tepe RAM (B1 + C, Saf ONNX) & $\le 400$~MB & \textbf{184.9~MB} \\
 Tek Çekirdek (1 CPU) Gecikme & $\le 2000$~ms & \textbf{13.5 / 348.4~ms} \\
 Güven Eşiği (0.95) Yanlış Kabul & $\le \%1.0$ & \textbf{\%0.0 (0/87)} \\
 15~dB Gürültülü Komut Doğruluğu & $\ge \%85.0$ & \textbf{\%87.5 (21/24)} \\
+7. Katman Ses Biyometrisi (TAR/TRR/EER) & $\ge \%90$ & \textbf{\%96.0 / \%96.0 / \%4.0 (5~ms)} \\
 Resmi 20 Tekrarlı Görev Başarımı & $\ge 18/20$ & \textbf{20/20 (\%100.0)} \\
-Zincirleme Ön-Uçuş / Sim-to-Real & Tam Geçiş & \textbf{5/5 ve 7/7} \\
 8.0~m/s Rüzgâr + Arıza Stres Testi & 4/4 & \textbf{4/4 (0.21~m sapma)} \\
-Otomatik CI Birim Testleri (\texttt{PyTorch=False}) & Tam Geçiş & \textbf{31/31 ($<1$~sn)} \\
+Smart RTH + Sürü + CI (\texttt{PyTorch=False}) & Tam Geçiş & \textbf{35/35 ($<1$~sn)} \\
 \bottomrule
 \end{tabular}%
 }
@@ -177,25 +175,23 @@ Otomatik CI Birim Testleri (\texttt{PyTorch=False}) & Tam Geçiş & \textbf{31/3
 
 \begin{figure}[!t]
   \centering
-  \includegraphics[width=0.96\linewidth]{gorseller/kokpit_canli_kacinma.png}
+  \includegraphics[width=0.95\linewidth]{gorseller/kokpit_canli_kacinma.png}
   \caption{Canlı Web Yer Kontrol Kokpiti üzerinde ArduPilot telemetrisi ve 25~m yüksekliğindeki Kuzey Kulesi etrafından teğet kaçınma uçuş izi.}
   \label{fig:kokpit}
 \end{figure}
 
 \begin{figure}[!t]
   \centering
-  \includegraphics[width=0.96\linewidth]{gorseller/gazebo_3d_kule_kacinma.jpg}
+  \includegraphics[width=0.95\linewidth]{gorseller/gazebo_3d_kule_kacinma.jpg}
   \caption{3D Gazebo Jetty ortamında 10~m irtifada kırmızı yasaklı kule yanından gerçekleşen canlı kaçınma uçuşu.}
   \label{fig:gazebo}
 \end{figure}
 
-Şekil~\ref{fig:kokpit} ve Şekil~\ref{fig:gazebo}, 25~m yüksekliğindeki silindirik yasaklı bölge çevresinde üretilen teğet kaçınma rotasını hem canlı web radarında hem de 3D Gazebo fizik simülasyonunda doğrulamaktadır. Çevrimdışı Piper Nöral ONNX Türkçe sesli geri bildirim modülü~\cite{piper} ile pilotun ekran bağımlılığı azaltılmış, hoparlör yankısı tam WAV süresi beklemesiyle giderilmiştir. Canlı gürültülü kafe ortamında test edilen kitle kaynaklı ses toplama ve Anti-Troll karantina hattında 15 kayıttan 13 temiz kayıt onaylanmış, 2 sahte kayıt otomatik elenmiştir (\%86.7 konuşmacı güveni).
+Şekil~\ref{fig:kokpit} ve Şekil~\ref{fig:gazebo}, 25~m silindirik yasaklı bölge çevresindeki teğet kaçınma rotasını canlı kokpit ve 3D Gazebo'da doğrulamaktadır. Çevrimdışı Piper Türkçe TTS~\cite{piper} ile pilotun ekran bağımlılığı azaltılmış, kara kutu kayıtları 0.25x--2x hız kontrollü 3B tekrar oynatıcıya aktarılmıştır.
 
 %-------------------------------------------------------------------------------
 \section{Sonuç ve Gelecek Çalışmalar}
-Bu çalışmada, çevrimdışı çalışan, düşük bellekli, 3B engelden kaçınmalı ve altı katmanlı güvenlik doğrulamasına sahip bir Türkçe sesli İHA kontrol sistemi başarıyla geliştirilmiş ve tüm teknik hedefler aşılmıştır. Saf NumPy + 8-bit ONNX motoru ile 184.9~MB RAM tüketimi, bilgi damıtması ve Sayısal Sadakat Koruması ile kararlı doğal dil çözümleme, kör SNR uyarlamalı kapısı ile 15~dB pervane gürültüsünde \%87.5 doğruluk, 20/20 tekrarlı görev başarımı ve 8.0~m/s yan rüzgârda 0.21~m kaçınma hassasiyeti kanıtlanmıştır.
-
-Gelecek çalışmalarda; kurulan kitle kaynaklı karantina platformu üzerinden 15--25 farklı konuşmacıdan çok ortamlı Türkçe ses verisi toplanarak Model~A ve Model~C'nin yeniden eğitilmesi, Model~C'ye çok görevli sayısal parametre tahmin başlığı eklenmesi ve Pixhawk tabanlı gerçek İHA donanımı üzerinde \texttt{-{}-gercek-iha} güvenlik profiliyle açık saha testlerinin gerçekleştirilmesi planlanmaktadır.
+Bu çalışmada, çevrimdışı çalışan, 184.9~MB bellekli, 3B engelden kaçınmalı, çevrimdışı ses biyometrili ve yedi katmanlı güvenlik doğrulamasına sahip bir Türkçe sesli İHA kontrol sistemi geliştirilmiş ve tüm hedefler aşılmıştır. Gelecek çalışmalarda; kurulan karantina platformundan 15--25 konuşmacı ile Model~A ve Model~C'nin yeniden eğitilmesi, Model~C'ye çok görevli sayısal parametre başlığı eklenmesi ve Pixhawk tabanlı gerçek İHA üzerinde \texttt{-{}-gercek-iha} profiliyle açık saha testleri planlanmaktadır.
 
 %-------------------------------------------------------------------------------
 \begin{thebibliography}{10}

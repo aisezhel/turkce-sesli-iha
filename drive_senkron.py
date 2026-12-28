@@ -99,6 +99,7 @@ def senkron_calistir(
         "guvenilir_paket": 0,
         "troll_paket": 0,
         "eklenen_wav": 0,
+        "supheli_wav": 0,
         "drive_silinen": 0,
         "detay": [],
     }
@@ -127,6 +128,8 @@ def senkron_calistir(
         if birlestir and ad in islenen:
             if yazdir:
                 print(f"  [ATLANDI] {ad} daha önce işlenmiş.")
+            if os.path.exists(yerel_yol):
+                os.remove(yerel_yol)
             if drive_sil:
                 kopru.sil(dosya_id)
                 rapor["drive_silinen"] += 1
@@ -137,15 +140,15 @@ def senkron_calistir(
             cevirici=cevirici,
             birlestir=birlestir,
             hedef_klasor=hedef_klasor,
+            supheli_klasor=os.path.join(karantina_klasor, "supheliler"),
         )
         if "hata" in ozet:
             if yazdir:
                 print(f"  [BOZUK PAKET] {ad}: {ozet['hata']}")
             rapor["troll_paket"] += 1
             if birlestir:
-                cop_dizin = os.path.join(karantina_klasor, "cop_troll")
-                os.makedirs(cop_dizin, exist_ok=True)
-                shutil.move(yerel_yol, os.path.join(cop_dizin, ad))
+                if os.path.exists(yerel_yol):
+                    os.remove(yerel_yol)
                 if drive_sil:
                     kopru.sil(dosya_id)
                     rapor["drive_silinen"] += 1
@@ -163,21 +166,23 @@ def senkron_calistir(
         if ozet["guvenilir"]:
             rapor["guvenilir_paket"] += 1
             rapor["eklenen_wav"] += ozet["eklenen"]
+            rapor["supheli_wav"] += ozet.get("supheli_ayrilan", 0)
             if birlestir:
                 islenen.add(ad)
-                arsiv = os.path.join(karantina_klasor, "islenenler")
-                os.makedirs(arsiv, exist_ok=True)
-                shutil.move(yerel_yol, os.path.join(arsiv, ad))
+                if os.path.exists(yerel_yol):
+                    os.remove(yerel_yol)
                 if yazdir:
-                    print(f"      -> {ozet['eklenen']} temiz ses '{hedef_klasor}/' klasörüne eklendi; ZIP arşivlendi.")
+                    print(
+                        f"      -> +{ozet['eklenen']} temiz ses '{hedef_klasor}/' klasörüne eklendi, "
+                        f"{ozet.get('supheli_ayrilan', 0)} şüpheli 'supheliler/' içine ayrıldı; ZIP silindi."
+                    )
         else:
             rapor["troll_paket"] += 1
             if birlestir:
-                cop_dizin = os.path.join(karantina_klasor, "cop_troll")
-                os.makedirs(cop_dizin, exist_ok=True)
-                shutil.move(yerel_yol, os.path.join(cop_dizin, ad))
+                if os.path.exists(yerel_yol):
+                    os.remove(yerel_yol)
                 if yazdir:
-                    print("      -> Troll/düşük kalite nedeniyle reddedildi; ZIP 'cop_troll/' içine taşındı.")
+                    print("      -> Troll/düşük kalite nedeniyle reddedildi ve ZIP silindi.")
 
         if birlestir and drive_sil:
             kopru.sil(dosya_id)
@@ -198,6 +203,7 @@ def senkron_calistir(
         print(f"  Drive'dan çekilen paket  : {rapor['indirilen']}")
         print(f"  Güvenilir / Troll paket  : {rapor['guvenilir_paket']} / {rapor['troll_paket']}")
         print(f"  Veri setine eklenen WAV  : +{rapor['eklenen_wav']} (Toplam: {toplam_wav} kayıt)")
+        print(f"  Şüpheliler klasörüne     : +{rapor['supheli_wav']} (incelemek için: python ses_denetle.py --supheli-incele)")
         print(f"  Drive'dan temizlenen ZIP : {rapor['drive_silinen']}")
 
     return rapor

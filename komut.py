@@ -2,6 +2,7 @@ import math
 import time
 from ucus import *
 from engel import rota_carpismasi, kacinma_rotasi_hesapla
+from enerji_butce import dinamik_enerji_kontrol
 
 _AYAR = ayar_yukle()
 _GUV = _AYAR.get("guvenlik", {})
@@ -98,8 +99,15 @@ def dogrula(
         if math.hypot(yeni_x, yeni_y) > MAX_YARICAP:
             return False, f"Coğrafi sınır ({MAX_YARICAP} m) aşılır (hedef: {math.hypot(yeni_x, yeni_y):.1f} m)"
 
-        # 6) 3D Yasaklı Bölge (No-Fly Zone) & Çarpışma Önleme Kontrolü
+        # 5b) Dinamik Enerji Bütçesi (Smart RTH): Pil kule etrafından eve dönüşe yetiyor mu?
         aktif_engeller = YASAKLI_BOLGELER if engeller is None else engeller
+        enerji_ok, enerji_sebep = dinamik_enerji_kontrol(
+            xy, (yeni_x, yeni_y), yukseklik, batarya_yuzde, engeller=aktif_engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI
+        )
+        if not enerji_ok:
+            return False, enerji_sebep
+
+        # 6) 3D Yasaklı Bölge (No-Fly Zone) & Çarpışma Önleme Kontrolü
         kacinma = OTOMATIK_KACINMA if otomatik_kacinma is None else otomatik_kacinma
         if aktif_engeller:
             carpti, engel, mes = rota_carpismasi(xy, (yeni_x, yeni_y), yukseklik, aktif_engeller, pay=ENGEL_PAYI)
@@ -132,7 +140,7 @@ def dogrula(
     return True, ""
 
 
-def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False):
+def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False, pil_sinirsiz=False):
     h = yukseklik(b)
     if h is None:
         h = 0
@@ -141,14 +149,14 @@ def calistir(b, komut, detay_don=False, yazdir=True, gercek_iha=False):
     aci = yon_acisi(b)
     bat = batarya(b)
     gps = gps_durumu(b)
-    bat_yuzde = bat["yuzde"] if bat else None
+    bat_yuzde = None if (pil_sinirsiz and not gercek_iha) else (bat["yuzde"] if bat else None)
     gps_fix = gps["fix"] if gps else None
     gps_uydu = gps["uydu"] if gps else None
     armed = motor_acik_mi(b) if gercek_iha else None
 
     if bat_yuzde is not None and 0 <= bat_yuzde < KRITIK_BATARYA and h >= 1 and komut.get("eylem") not in ("in", "eve_don"):
         if yazdir:
-            print(f"  ⚠️ KRİTİK BATARYA (%{bat_yuzde})! Acil 'eve dön' veya 'in' önerilir!")
+            print(f"  [UYARI] Kritik batarya (%{bat_yuzde}). Acil 'eve dön' veya 'in' önerilir.")
 
     ok, sebep = dogrula(
         komut, h, mod=mod, xy=xy, aci_deg=aci,

@@ -28,16 +28,19 @@ from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi
 class CanliIhaKopru:
     """ArduPilot SITL/Pixhawk ile tek soket üzerinden iş parçacığı güvenli canlı telemetri ve komut köprüsü."""
 
-    def __init__(self, adres=None, baud=None, gercek_iha=False):
+    def __init__(self, adres=None, baud=None, gercek_iha=False, pil_sinirsiz=False):
         self.ayar = ayar_yukle()
         self.adres = adres or self.ayar.get("baglanti", "tcp:127.0.0.1:5762")
         self.baud = baud or self.ayar.get("baud", 57600)
         self.gercek_iha = gercek_iha
+        self.pil_sinirsiz = pil_sinirsiz and (not gercek_iha)
         self.otomatik_kacinma = self.ayar.get("otomatik_kacinma", True)
         self.tts_aktif = self.ayar.get("sesli_geribildirim", True) and tts_hazir_mi()
         self.engeller = self.ayar.get("yasakli_bolgeler", YASAKLI_BOLGELER)
 
         self.b = baglan(adres=self.adres, baud=self.baud)
+        if self.pil_sinirsiz:
+            self.b.mav.param_set_send(self.b.target_system, self.b.target_component, b"BATT_MONITOR", 0.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
         self.kilit = threading.Lock()
         self.ucus_kilidi = threading.Lock()
         self.durum = {
@@ -269,9 +272,10 @@ class CanliIhaKopru:
                 self.durum["hayalet_iz"] = []
                 self.durum["plan_iz"] = []
 
+            bat_kontrol = None if self.pil_sinirsiz else d["bat_yuzde"]
             ok, hata_no, sebep = on_ucus_dogrula(
                 adimlar, d["alt"], mod=d["mod"], xy=(d["x"], d["y"]), aci_deg=d["yaw"],
-                batarya_yuzde=d["bat_yuzde"], gps_fix=d["gps_fix"], gps_uydu=d["gps_uydu"],
+                batarya_yuzde=bat_kontrol, gps_fix=d["gps_fix"], gps_uydu=d["gps_uydu"],
                 gercek_iha=self.gercek_iha, motor_acik=d["armed"],
             )
             # Katı mod seçiliyse (otomatik_kacinma=False) engel çarpışmasını ayrıca denetle
@@ -376,7 +380,7 @@ class CanliIhaKopru:
             self._kayit_ekle("OTONOM_GOREV", metin, e, 1.0, 1.0, msg, False)
             self.ucus_kilidi.release()
             return {"ok": False, "mesaj": msg}
-        if d["bat_yuzde"] is not None and d["bat_yuzde"] < 25:
+        if (not self.pil_sinirsiz) and d["bat_yuzde"] is not None and d["bat_yuzde"] < 25:
             msg = f"Düşük batarya (%{d['bat_yuzde']} < %25): Otonom görev kilitlendi."
             self._kayit_ekle("OTONOM_GOREV", metin, e, 1.0, 1.0, msg, False)
             self.ucus_kilidi.release()
@@ -841,6 +845,7 @@ if __name__ == "__main__":
     p.add_argument("--port", type=int, default=8080)
     p.add_argument("--baglanti", default=None)
     p.add_argument("--gercek-iha", action="store_true")
+    p.add_argument("--pil-sinirsiz", action="store_true", help="Uzun simülasyon sunumlarında pil düşüşü kilidini kapatır (gerçek İHA'da yasaktır)")
     args = p.parse_args()
-    kopru = CanliIhaKopru(adres=args.baglanti, gercek_iha=args.gercek_iha)
+    kopru = CanliIhaKopru(adres=args.baglanti, gercek_iha=args.gercek_iha, pil_sinirsiz=args.pil_sinirsiz)
     sunucu_baslat(kopru, port=args.port)

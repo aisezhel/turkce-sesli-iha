@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Türkçe Sesli Sürü İHA Kontrolü — 3 İHA Formasyon ve 3B Kaçınma</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:#F5F5F7; --card:#FFFFFF; --sub:#FBFBFD; --btn:#F5F5F7; --btn-h:#EAEAEF;
+      --border:#E8E8ED; --border-s:#D2D2D7; --text:#1D1D1F; --muted:#6E6E73; --accent:#0071E3;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; min-height:100vh; background:var(--bg); color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",sans-serif;
+      -webkit-font-smoothing:antialiased; padding:26px 16px; display:flex; justify-content:center; align-items:flex-start;
+    }
+    .shell { width:100%; max-width:1120px; background:var(--card); border:1px solid var(--border); border-radius:24px; padding:30px 32px; box-shadow:0 4px 28px rgba(0,0,0,0.04); }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:18px; margin-bottom:20px; }
+    h1 { margin:0; font-size:1.6rem; font-weight:700; letter-spacing:-0.03em; color:#000000; }
+    .sub { color:var(--muted); font-size:0.88rem; margin-top:4px; }
+    .grid { display:grid; grid-template-columns:1.02fr 1.15fr; gap:20px; }
+    @media (max-width:880px) { .grid { grid-template-columns:1fr; } }
+    .panel { background:var(--sub); border:1px solid var(--border); border-radius:20px; padding:20px; }
+    .ptitle { font-size:0.95rem; font-weight:700; letter-spacing:-0.02em; color:#000000; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; }
+    .row { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+    input { flex:1; min-width:180px; background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:10px 16px; border-radius:9999px; font-family:inherit; font-size:0.9rem; outline:none; }
+    input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,113,227,0.12); }
+    button { border:1px solid var(--border-s); border-radius:9999px; padding:9px 15px; font-family:inherit; font-weight:600; font-size:0.82rem; cursor:pointer; background:#FFFFFF; color:var(--text); }
+    button:hover { background:var(--btn-h); }
+    .btn-p { background:#1D1D1F; color:#FFFFFF; border-color:#1D1D1F; }
+    .btn-p:hover { background:#000000; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+    .chip { background:#FFFFFF; border:1px solid var(--border-s); color:var(--text); padding:6px 12px; border-radius:9999px; font-size:0.79rem; font-weight:500; cursor:pointer; }
+    .chip:hover { background:var(--btn-h); }
+    .status { padding:11px 14px; border-radius:14px; background:#FFFFFF; border:1px solid var(--border); font-size:0.84rem; font-weight:600; margin-bottom:12px; }
+    .uav-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+    .uav { background:#FFFFFF; border:1px solid var(--border); border-radius:14px; padding:10px; font-size:0.78rem; }
+    .uav b { display:block; font-size:0.86rem; margin-bottom:4px; }
+    canvas { width:100%; height:380px; background:#FFFFFF; border:1px solid var(--border); border-radius:16px; display:block; }
+    footer { margin-top:20px; padding-top:14px; border-top:1px solid var(--border); text-align:center; color:var(--muted); font-size:0.79rem; }
+    footer a { color:var(--accent); text-decoration:none; font-weight:500; }
+    html[data-theme="dark"] { --bg:#000000; --card:#161618; --sub:#1C1C1E; --btn:#242426; --btn-h:#2E2E30; --border:#2C2C2E; --border-s:#3A3A3C; --text:#F5F5F7; --muted:#8E8E93; --accent:#0A84FF; }
+    html[data-theme="dark"] h1, html[data-theme="dark"] .ptitle { color:#FFFFFF; }
+    html[data-theme="dark"] input, html[data-theme="dark"] button, html[data-theme="dark"] .chip, html[data-theme="dark"] .status, html[data-theme="dark"] .uav { background:#242426; color:#F5F5F7; border-color:#3A3A3C; }
+    html[data-theme="dark"] .btn-p { background:#FFFFFF; color:#000000; border-color:#FFFFFF; }
+    html[data-theme="dark"] canvas { background:#0A0A0C; border-color:#2C2C2E; }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <h1>Türkçe Sesli Çoklu İHA Sürü Kontrolü</h1>
+      <div class="sub">Çağrı kodlu 3 İHA (Alfa · Bravo · Charlie), V/Üçgen/Çizgi formasyonları, 3.5 m İHA-arası ayırma ve 3B kule kaçınma</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button onclick="sifirla()">Sürüyü Sıfırla</button>
+      <button id="themeBtn" onclick="toggleTheme()">Koyu Tema</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="ptitle"><span>Sürü Komut Merkezi</span></div>
+      <div class="row">
+        <input id="cmd" placeholder="Örnek: tüm sürü v formasyonu al, alfa 20 metre ileri git..." onkeydown="if(event.key==='Enter') calistir()" />
+        <button id="micBtn" onclick="toggleMic()">Mikrofon</button>
+        <button class="btn-p" onclick="calistir()">Gönder</button>
+      </div>
+      <div class="chips">
+        <span class="chip" onclick="hizli('tüm sürü on metre kalk')">Tüm Sürü Kalk 10 m</span>
+        <span class="chip" onclick="hizli('tüm sürü v formasyonu al')">V Formasyonu</span>
+        <span class="chip" onclick="hizli('tüm sürü üçgen formasyon al')">Üçgen Formasyon</span>
+        <span class="chip" onclick="hizli('tüm sürü çizgi formasyonu al')">Çizgi Formasyonu</span>
+        <span class="chip" onclick="hizli('tüm sürü yirmi metre ileri git')">Sürü Kule Kaçınma (20 m)</span>
+        <span class="chip" onclick="hizli('alfa on metre sağa git')">Alfa 10 m Sağa</span>
+        <span class="chip" onclick="hizli('bravo on metre sola git')">Bravo 10 m Sola</span>
+        <span class="chip" onclick="hizli('tüm sürü eve dön')">Tüm Sürü Eve Dön</span>
+      </div>
+      <div id="statusBox" class="status">Sürü hazır. Önce "Tüm Sürü Kalk 10 m" komutuyla başlayabilirsiniz.</div>
+      <div class="uav-cards" id="uavCards"></div>
+      <div id="sepInfo" style="font-size:0.8rem;color:var(--muted);">İHA-arası en yakın mesafe: hesaplanıyor...</div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle"><span>Canlı Sürü Radarı · 50 m Geofence · 3B Kuleler</span></div>
+      <canvas id="radar" width="560" height="380"></canvas>
+    </div>
+  </div>
+
+  <footer>
+    Ankara Üniversitesi Yapay Zekâ ve Veri Mühendisliği ·
+    <a href="index.html">Tekli İHA Demosu</a> ·
+    <a href="proje_raporu.html">Proje Raporu</a> ·
+    <a href="https://github.com/aisezhel/turkce-sesli-iha" target="_blank">GitHub Deposu</a>
+  </footer>
+</div>
+
+<script>
+const ENGELLER = [
+  { ad: "Kuzey Kulesi", x: 11.0, y: 0.0, r: 3.0, maxH: 25.0 },
+  { ad: "Doğu Yasaklı", x: 0.0, y: 12.0, r: 3.0, maxH: 25.0 }
+];
+const MAX_R = 50, PAY = 1.5, MIN_SEP = 3.5;
+let suru = {}, busy = false, recog = null;
+
+function sifirla() {
+  suru = {
+    alfa:    { ad:"Alfa",    renk:"#0071E3", x:0,  y:0,  alt:0, path:[{x:0,y:0}] },
+    bravo:   { ad:"Bravo",   renk:"#1E8E3E", x:-4, y:-5, alt:0, path:[{x:-4,y:-5}] },
+    charlie: { ad:"Charlie", renk:"#AF52DE", x:-4, y:5,  alt:0, path:[{x:-4,y:5}] }
+  };
+  document.getElementById("statusBox").textContent = "Sürü başlangıç konumuna sıfırlandı.";
+  ciz();
+}
+
+function hizli(t) { document.getElementById("cmd").value = t; calistir(); }
+
+function kuleKacin(p1, p2, alt) {
+  for (const e of ENGELLER) {
+    if (alt > e.maxH + 1) continue;
+    const dx = p2.x - p1.x, dy = p2.y - p1.y, l2 = dx*dx + dy*dy || 1;
+    const t = Math.max(0, Math.min(1, ((e.x - p1.x)*dx + (e.y - p1.y)*dy) / l2));
+    const d = Math.hypot(e.x - (p1.x + t*dx), e.y - (p1.y + t*dy));
+    if (d < e.r + PAY) {
+      const len = Math.hypot(dx, dy) || 1, nx = -dy/len, ny = dx/len, off = e.r + PAY + 1.8;
+      const w1 = { x: e.x + nx*off, y: e.y + ny*off }, w2 = { x: e.x - nx*off, y: e.y - ny*off };
+      const best = Math.hypot(w1.x - p1.x, w1.y - p1.y) < Math.hypot(w2.x - p1.x, w2.y - p1.y) ? w1 : w2;
+      return [best, p2];
+    }
+  }
+  return [p2];
+}
+
+async function calistir() {
+  if (busy) return;
+  const ham = document.getElementById("cmd").value.trim().toLowerCase().replace(/İ/g,"i");
+  if (!ham) return;
+  busy = true;
+  try {
+    let hedefler = [];
+    if (/\b(tüm|tum|sürü|suru|hepsi)\b/.test(ham)) hedefler = ["alfa","bravo","charlie"];
+    else {
+      ["alfa","bravo","charlie"].forEach(k => { if (ham.includes(k)) hedefler.push(k); });
+      if (!hedefler.length) hedefler = ["alfa","bravo","charlie"];
+    }
+
+    const sb = document.getElementById("statusBox");
+    if (ham.includes("kalk")) {
+      hedefler.forEach(k => { suru[k].alt = 10; });
+      sb.textContent = `${hedefler.map(k => suru[k].ad).join(", ")} 10 m irtifaya kalktı.`;
+      ciz(); return;
+    }
+    if (hedefler.some(k => suru[k].alt < 1)) {
+      sb.textContent = "Önce seçili İHA'ları kaldırın (Tüm Sürü Kalk 10 m)."; return;
+    }
+
+    const hedeflerXY = {};
+    if (ham.includes("eve dön") || ham.includes("eve don")) {
+      hedeflerXY.alfa = {x:0, y:0}; hedeflerXY.bravo = {x:-4, y:-5}; hedeflerXY.charlie = {x:-4, y:5};
+      sb.textContent = "Sürü kule kaçınmalı güvenli dönüş rotasında üsse dönüyor.";
+    } else if (ham.includes("formasyon")) {
+      const cx = suru.alfa.x, cy = suru.alfa.y;
+      if (ham.includes("üçgen") || ham.includes("ucgen")) {
+        hedeflerXY.alfa = {x:cx+4, y:cy}; hedeflerXY.bravo = {x:cx-3, y:cy-5}; hedeflerXY.charlie = {x:cx-3, y:cy+5};
+        sb.textContent = "Üçgen formasyon uygulandı (3.5 m+ ayırma güvenli).";
+      } else if (ham.includes("çizgi") || ham.includes("cizgi")) {
+        hedeflerXY.alfa = {x:cx, y:cy}; hedeflerXY.bravo = {x:cx, y:cy-6}; hedeflerXY.charlie = {x:cx, y:cy+6};
+        sb.textContent = "Çizgi (hat) formasyonu uygulandı.";
+      } else {
+        hedeflerXY.alfa = {x:cx+4, y:cy}; hedeflerXY.bravo = {x:cx-4, y:cy-6}; hedeflerXY.charlie = {x:cx-4, y:cy+6};
+        sb.textContent = "Havacılık V-Formasyonu uygulandı (3.5 m+ ayırma güvenli).";
+      }
+    } else {
+      const m = parseInt((ham.match(/\d+/) || ["10"])[0]);
+      const mes = ham.includes("yirmi") ? 20 : (ham.includes("on") && !/\d+/.test(ham) ? 10 : Math.min(20, m));
+      let dx = 0, dy = 0;
+      if (ham.includes("geri")) dx = -mes;
+      else if (ham.includes("sağa") || ham.includes("saga")) dy = mes;
+      else if (ham.includes("sola")) dy = -mes;
+      else dx = mes;
+      hedefler.forEach(k => {
+        const nx = suru[k].x + dx, ny = suru[k].y + dy;
+        if (Math.hypot(nx, ny) <= MAX_R) hedeflerXY[k] = {x: nx, y: ny};
+      });
+      sb.textContent = `${hedefler.map(k => suru[k].ad).join(", ")} 3B kule kaçınmalı ilerledi.`;
+    }
+
+    const plan = {};
+    for (const k of hedefler) {
+      if (!hedeflerXY[k]) continue;
+      plan[k] = kuleKacin({x:suru[k].x, y:suru[k].y}, hedeflerXY[k], suru[k].alt);
+    }
+    const maksAdim = Math.max(...Object.values(plan).map(r => r.length), 0);
+    for (let s = 0; s < maksAdim; s++) {
+      for (const k of Object.keys(plan)) {
+        const pt = plan[k][Math.min(s, plan[k].length - 1)];
+        suru[k].x = Number(pt.x.toFixed(1)); suru[k].y = Number(pt.y.toFixed(1));
+        suru[k].path.push({x:suru[k].x, y:suru[k].y});
+      }
+      ciz(); await new Promise(r => setTimeout(r, 320));
+    }
+    if (ham.includes("eve dön") || ham.includes("eve don")) hedefler.forEach(k => suru[k].alt = 0);
+    ciz();
+  } finally { busy = false; }
+}
+
+function ciz() {
+  const keys = Object.keys(suru);
+  document.getElementById("uavCards").innerHTML = keys.map(k => {
+    const u = suru[k];
+    return `<div class="uav"><b style="color:${u.renk}">${u.ad}</b>İrtifa: ${u.alt} m<br/>Konum: (${u.x}, ${u.y})</div>`;
+  }).join("");
+
+  let minD = 999;
+  for (let i = 0; i < keys.length; i++) for (let j = i+1; j < keys.length; j++) {
+    const a = suru[keys[i]], b = suru[keys[j]];
+    minD = Math.min(minD, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+  document.getElementById("sepInfo").textContent = `İHA-arası en yakın mesafe: ${minD.toFixed(1)} m (Güvenlik sınırı >= ${MIN_SEP} m · ${minD >= MIN_SEP ? "GÜVENLİ" : "UYARI"})`;
+
+  const c = document.getElementById("radar"), ctx = c.getContext("2d");
+  const W = c.width, H = c.height, cx = W/2, cy = H/2, scale = 2.7;
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = dark ? "#2C2C2E" : "#E5E5EA"; ctx.lineWidth = 1;
+  [20, 40].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r*scale, 0, Math.PI*2); ctx.stroke(); });
+  ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.setLineDash([5,4]); ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.arc(cx, cy, MAX_R*scale, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.font = "600 10px -apple-system, Inter, sans-serif"; ctx.fillText("Kuzey (N)", cx - 22, 16);
+
+  for (const e of ENGELLER) {
+    const ex = cx + e.y*scale, ey = cy - e.x*scale;
+    ctx.fillStyle = dark ? "rgba(255,69,58,0.20)" : "rgba(217,48,37,0.12)";
+    ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(ex, ey, e.r*scale, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = dark ? "#FCA5A5" : "#C5221F"; ctx.fillText(e.ad, ex + e.r*scale + 5, ey + 3);
+  }
+
+  for (const k of keys) {
+    const u = suru[k];
+    if (u.path.length > 1) {
+      ctx.strokeStyle = u.renk; ctx.lineWidth = 1.9; ctx.beginPath();
+      u.path.forEach((p, i) => { const px = cx + p.y*scale, py = cy - p.x*scale; if (!i) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+      ctx.stroke();
+    }
+    const dx = cx + u.y*scale, dy = cy - u.x*scale;
+    ctx.fillStyle = u.renk;
+    ctx.beginPath(); ctx.arc(dx, dy, 6.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = dark ? "#FFFFFF" : "#1D1D1F";
+    ctx.font = "700 10px -apple-system, Inter, sans-serif";
+    ctx.fillText(u.ad, dx + 9, dy + 3);
+  }
+}
+
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert("Tarayıcı ses tanıma desteklemiyor."); return; }
+  const btn = document.getElementById("micBtn");
+  if (recog) { recog.stop(); recog = null; btn.textContent = "Mikrofon"; return; }
+  recog = new SR(); recog.lang = "tr-TR"; btn.textContent = "Dinleniyor...";
+  recog.onresult = (e) => { document.getElementById("cmd").value = e.results[0][0].transcript; calistir(); };
+  recog.onend = () => { recog = null; btn.textContent = "Mikrofon"; };
+  recog.start();
+}
+
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  document.getElementById("themeBtn").textContent = t === "dark" ? "Açık Tema" : "Koyu Tema";
+  ciz();
+}
+function toggleTheme() {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  localStorage.setItem("iha_tema", next); applyTheme(next);
+}
+sifirla();
+applyTheme(localStorage.getItem("iha_tema") || "light");
+</script>
+</body>
+</html>

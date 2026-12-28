@@ -12,6 +12,7 @@ from otonom_gorev import otonom_komut_coz, alan_tarama_rotasi, cember_gozetleme_
 from ses_test import akilli_kaydet, yaziya_cevir
 from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi, tts_motoru
 from gurultu_filtre import wav_uyarlamali_filtrele
+from ses_kimlik import pilot_dogrula, PROFIL_DOSYASI
 
 SAYI_IPUCU = "bir, iki, üç, dört, beş, altı, yedi, sekiz, dokuz, on, on beş, yirmi, 5, 10, 15, 20 metre."
 ONAY_IPUCU = "onayla, onaylıyorum, evet, tamam, iptal, hayır."
@@ -98,6 +99,17 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
     if t_bas is None:
         t_bas = time.perf_counter()
 
+    # 7. Güvenlik Katmanı: Yetkili Pilot Ses Biyometrisi (--ses-kimlik aktifse)
+    if getattr(args, "ses_kimlik", False) and os.path.exists("komut.wav"):
+        yetkili, kimlik_skor, kimlik_ms = pilot_dogrula("komut.wav")
+        if not yetkili:
+            msg = f"YETKISIZ KONUSMACI RED (Benzerlik: %{kimlik_skor*100:.1f}, {kimlik_ms:.1f} ms)"
+            print("  [7. KATMAN - BİYOMETRİK KİLİT]", msg)
+            konus("Yetkisiz konuşmacı tespit edildi. Komut reddedildi.", aktif=tts_aktif)
+            kara_kutu_yaz("SES_KIMLIK", "-", "yetkisiz_red", kimlik_skor, kimlik_ms, "-", msg, False)
+            return
+        print(f"  [Ses Biyometrisi] Yetkili pilot doğrulandı (%{kimlik_skor*100:.1f}, {kimlik_ms:.1f} ms)")
+
     if hazir_fast_c is not None:
         c_sinif, c_guven, c_ms = hazir_fast_c
         print(f"  [HIZLI YOL - Model C ONNX] {c_sinif} (güven: %{c_guven * 100:.1f}, {c_ms:.0f} ms)")
@@ -157,9 +169,10 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
     aci = yon_acisi(b)
     bat = batarya(b)
     gps = gps_durumu(b)
+    bat_yuzde_kontrol = None if getattr(args, "pil_sinirsiz", False) else (bat["yuzde"] if bat else None)
     plan_ok, hata_no, plan_sebep = on_ucus_dogrula(
         adimlar, h, mod=mod, xy=xy, aci_deg=aci,
-        batarya_yuzde=(bat["yuzde"] if bat else None),
+        batarya_yuzde=bat_yuzde_kontrol,
         gps_fix=(gps["fix"] if gps else None),
         gps_uydu=(gps["uydu"] if gps else None),
         gercek_iha=args.gercek_iha,
@@ -198,7 +211,10 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
         for a in adimlar:
             if len(adimlar) > 1:
                 print(f"  >> Adım {a['no']}/{len(adimlar)} uygulanıyor: {a['komut']}")
-            ok, sebep = calistir(b, a["komut"], detay_don=True, gercek_iha=args.gercek_iha)
+            ok, sebep = calistir(
+                b, a["komut"], detay_don=True, gercek_iha=args.gercek_iha,
+                pil_sinirsiz=getattr(args, "pil_sinirsiz", False),
+            )
             kara_kutu_yaz(yol, a["metin"], a["ham"], a["guven"], a["ms"] if len(adimlar) > 1 else gecikme_ms, onay_etiket, sebep, ok)
             if not ok:
                 tamam_mi = False
@@ -285,11 +301,21 @@ if __name__ == "__main__":
                    help="Gerçek İHA güvenlik profili: sesle motor arm kilidi etkin")
     p.add_argument("--eller-serbest", action="store_true",
                    help="Klavyesiz (wake-word) sürekli dinleme modu: 'komut / asistan / iha / drone' ile uyanır")
+    p.add_argument("--ses-kimlik", action="store_true",
+                   help="7. Güvenlik Katmanı: Yalnızca kayıtlı yetkili pilotun sesini kabul eder (pilot_ses_profili.json)")
+    p.add_argument("--pil-sinirsiz", action="store_true",
+                   help="Yalnızca uzun simülasyon sunumları için pil kilidini devre dışı bırakır (gerçek İHA'da yasaktır)")
     p.add_argument("--sessiz", action="store_true", help="Çevrimdışı Türkçe sesli geri bildirimi (TTS) kapatır")
     args = p.parse_args()
+    if args.gercek_iha and args.pil_sinirsiz:
+        print("GÜVENLİK KİLİDİ: Gerçek İHA profilinde --pil-sinirsiz kullanılamaz; pil koruması zorunlu olarak açık tutuldu.")
+        args.pil_sinirsiz = False
     tts_aktif = (not args.sessiz) and ayar.get("sesli_geribildirim", True) and tts_hazir_mi()
 
     b = baglan(adres=args.baglanti, baud=args.baud)
+    if args.pil_sinirsiz:
+        from pymavlink import mavutil
+        b.mav.param_set_send(b.target_system, b.target_component, b"BATT_MONITOR", 0.0, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
     bat = batarya(b)
     gps = gps_durumu(b)
     mod = mevcut_mod(b) or "?"
@@ -298,7 +324,11 @@ if __name__ == "__main__":
     gps_yazi = f"Fix={gps['fix']}, {gps['uydu']} uydu" if gps else "Bilinmiyor"
     dinleme_modu = f"ELLER SERBEST (Uyanma: {', '.join(UYANMA_KELIMELERI)})" if args.eller_serbest else "BAS-KONUŞ (Enter)"
 
-    print("\n=== SAF ONNX 8-BİT HİBRİT İHA KONTROLÜ (v3.3 Sim-to-Real + Eller Serbest) ===")
+    print("\n=== SAF ONNX 8-BİT HİBRİT İHA KONTROLÜ (v5.0 · 7 Katmanlı Güvenlik) ===")
+    if args.pil_sinirsiz:
+        print("  Pil Modu  : SINIRSIZ PIL UZUN SUNUM MODU (Yalnızca SITL)")
+    if args.ses_kimlik:
+        print(f"  Biyometri : 7. KATMAN AKTİF ({PROFIL_DOSYASI})")
     print(f"  Profil    : {profil_yazi}")
     print(f"  Dinleme   : {dinleme_modu}")
     print(f"  Bağlantı  : {args.baglanti}")

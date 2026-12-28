@@ -22,6 +22,9 @@ from otonom_gorev import (
     hafizadan_rota_hesapla,
 )
 from stres_testi import ariza_matrisi_dogrula
+from ses_kimlik import ses_izi_cikar, kosinus_benzerlik, pilot_profil_olustur, pilot_dogrula_ses
+from enerji_butce import gerekli_donus_pili, dinamik_enerji_kontrol
+from suru_kontrol import suru_komut_ayristir, formasyon_hedefleri, suru_carpisma_denetle, suru_guvenli_rotalar
 
 
 class TestTurkceNormalizer(unittest.TestCase):
@@ -360,8 +363,9 @@ class TestDriveSenkronizasyonu(unittest.TestCase):
             self.assertEqual(rapor["eklenen_wav"], 2)
             self.assertEqual(rapor["drive_silinen"], 2)
             self.assertEqual(set(kopru.silinenler), {"id_temiz", "id_troll"})
-            self.assertTrue(os.path.exists(os.path.join(kar, "islenenler", "ali_2026.zip")))
-            self.assertTrue(os.path.exists(os.path.join(kar, "cop_troll", "troll_2026.zip")))
+            # İşlenen ve troll ZIP'ler yerelde yer kaplamadan silinmiş olmalı
+            self.assertFalse(os.path.exists(os.path.join(kar, "ali_2026.zip")))
+            self.assertFalse(os.path.exists(os.path.join(kar, "troll_2026.zip")))
             self.assertTrue(os.path.exists(os.path.join(hedef, "kayit_0001.wav")))
             self.assertTrue(os.path.exists(os.path.join(hedef, "kayit_0002.wav")))
 
@@ -407,6 +411,81 @@ class TestOtonomGorevVeHafiza(unittest.TestCase):
         self.assertEqual(len(sonuclar), 3)
         for _, gecti in sonuclar:
             self.assertTrue(gecti)
+
+
+class TestSesBiyometrisi(unittest.TestCase):
+    def _konusmaci_sinyali(self, f0, formant, sure=1.5, sr=16000, faz=0.0):
+        t = np.arange(int(sr * sure), dtype=np.float32) / sr
+        zarf = np.zeros_like(t)
+        zarf[int(sr * 0.2):int(sr * (sure - 0.2))] = 1.0
+        ses = (
+            0.40 * np.sin(2 * np.pi * f0 * t + faz)
+            + 0.30 * np.sin(2 * np.pi * (2 * f0) * t)
+            + 0.25 * np.sin(2 * np.pi * formant * t)
+            + 0.15 * np.sin(2 * np.pi * (formant * 1.7) * t)
+        ) * zarf
+        return np.clip(ses, -1.0, 1.0).astype(np.float32)
+
+    def test_yetkili_pilot_kabul_ve_yabanci_red(self):
+        import wave
+        with tempfile.TemporaryDirectory() as tmp:
+            kayitlar = []
+            for i in range(3):
+                yol = os.path.join(tmp, f"pilot_{i}.wav")
+                s = self._konusmaci_sinyali(115.0 + i * 2.0, 650.0 + i * 10.0, faz=i * 0.4)
+                with wave.open(yol, "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+                    w.writeframes((s * 32767.0).astype(np.int16).tobytes())
+                kayitlar.append(yol)
+
+            profil = pilot_profil_olustur(kayitlar, pilot_adi="test_pilot", dosya=None, esik=0.80)
+            pilot_test = self._konusmaci_sinyali(118.0, 665.0, faz=1.1)
+            yabanci_test = self._konusmaci_sinyali(245.0, 1450.0, faz=0.3)
+
+            ok_p, skor_p, _ = pilot_dogrula_ses(pilot_test, profil=profil)
+            ok_y, skor_y, _ = pilot_dogrula_ses(yabanci_test, profil=profil)
+            self.assertTrue(ok_p)
+            self.assertFalse(ok_y)
+            self.assertGreater(skor_p, skor_y + 0.15)
+
+
+class TestDinamikEnerjiButcesi(unittest.TestCase):
+    ENGEL = [{"ad": "Kuzey Kulesi", "x": 11.0, "y": 0.0, "yaricap": 3.0, "max_irtifa": 25.0}]
+
+    def test_uzaklasma_red_yaklasma_izin(self):
+        # 45 m uzakta %30 pil sabit %25'ten buyuk olsa da kule etrafindan donuse yetmez -> RED
+        ok_uzak, sebep = dinamik_enerji_kontrol((30.0, 0.0), (45.0, 0.0), 10.0, 30, engeller=self.ENGEL)
+        self.assertFalse(ok_uzak)
+        self.assertIn("enerji bütçesi", sebep.lower())
+
+        # Ayni pil ile usse yaklasan (geri) hareket -> IZIN
+        ok_yakin, _ = dinamik_enerji_kontrol((30.0, 0.0), (15.0, 0.0), 10.0, 30, engeller=self.ENGEL)
+        self.assertTrue(ok_yakin)
+
+        # Yeterli pil (%60) ile uzaklasma -> IZIN
+        ok_dolu, _ = dinamik_enerji_kontrol((30.0, 0.0), (45.0, 0.0), 10.0, 60, engeller=self.ENGEL)
+        self.assertTrue(ok_dolu)
+
+
+class TestSuruIhaKontrol(unittest.TestCase):
+    ENGEL = [{"ad": "Kuzey Kulesi", "x": 11.0, "y": 0.0, "yaricap": 3.0, "max_irtifa": 25.0}]
+
+    def test_cagri_kodu_ve_formasyon_ayristirma(self):
+        hedef1, k1 = suru_komut_ayristir("alfa on metre kalk")
+        self.assertEqual(hedef1, ["alfa"])
+        self.assertEqual(k1, {"tip": "komut", "metin": "10 metre kalk"})
+
+        hedef2, k2 = suru_komut_ayristir("tüm sürü v formasyonu al")
+        self.assertEqual(hedef2, ["alfa", "bravo", "charlie"])
+        self.assertEqual(k2, {"tip": "formasyon", "sekil": "v"})
+
+    def test_v_formasyonu_ayirma_ve_kule_kacinma(self):
+        bas = {"alfa": (0.0, 0.0), "bravo": (-4.0, -5.0), "charlie": (-4.0, 5.0)}
+        hedefler = formasyon_hedefleri((22.0, 0.0), sekil="v", aralik=6.0)
+        rotalar, guvenli, min_d = suru_guvenli_rotalar(bas, hedefler, irtifa=10.0, engeller=self.ENGEL)
+        self.assertTrue(guvenli)
+        self.assertGreaterEqual(min_d, 3.5)
+        self.assertIn("KACINMA", rotalar["alfa"]["bilgi"])
 
 
 if __name__ == "__main__":

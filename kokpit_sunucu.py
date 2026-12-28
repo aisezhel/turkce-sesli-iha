@@ -29,7 +29,7 @@ from kargo_gorev import (
     tum_isaretleri_getir,
     ALCALMA_IRTIFASI,
 )
-from planlayici import zincir_coz, on_ucus_dogrula
+from planlayici import zincir_coz, on_ucus_dogrula, cumleyi_bol
 from sesli_ucus import kara_kutu_yaz, LOG_DOSYASI
 from sesli_yanit import konus, plani_okunusa_cevir, tts_hazir_mi
 
@@ -275,13 +275,17 @@ class CanliIhaKopru:
             return {"ok": False, "mesaj": "Önceki uçuş görevi hâlâ sürüyor."}
 
         try:
-            kargo_k = kargo_komut_coz(metin)
-            if kargo_k is not None:
-                return self._kargo_gorev_baslat(metin, kargo_k)
+            parcalar = cumleyi_bol(metin)
+            if len(parcalar) == 1:
+                kargo_k = kargo_komut_coz(parcalar[0])
+                if kargo_k is not None:
+                    return self._kargo_gorev_baslat(metin, kargo_k)
 
-            otonom = otonom_komut_coz(metin)
-            if otonom is not None:
-                return self._otonom_gorev_baslat(metin, otonom)
+                otonom = otonom_komut_coz(parcalar[0])
+                if otonom is not None:
+                    return self._otonom_gorev_baslat(metin, otonom)
+            elif len(parcalar) > 1 and any(kargo_komut_coz(p) is not None or otonom_komut_coz(p) is not None for p in parcalar):
+                return self._karma_gorev_baslat(metin, parcalar)
 
             adimlar, hata = zincir_coz(metin, guven_esigi=0.85)
             yol = "ZINCIR_ONNX" if len(adimlar) > 1 else "A+B_ONNX"
@@ -376,6 +380,181 @@ class CanliIhaKopru:
             if self.ucus_kilidi.locked():
                 self.ucus_kilidi.release()
             return {"ok": False, "mesaj": str(e)}
+
+    def _karma_gorev_baslat(self, metin, parcalar):
+        """Standart uçuş + otonom SAR/işaret + fiziksel kargo komutlarını tek karma zincirde yürütür."""
+        planli = []
+        for idx, p in enumerate(parcalar, 1):
+            kk = kargo_komut_coz(p)
+            if kk is not None:
+                if kk["eylem"] == "hata":
+                    msg = f"Adım {idx}: {kk.get('sebep', 'Geçersiz kargo/hedef komutu.')}"
+                    self._kayit_ekle("KARMA_ZINCIR", metin, "hata", 1.0, 1.0, msg, False)
+                    self.ucus_kilidi.release()
+                    return {"ok": False, "mesaj": msg}
+                planli.append(("kargo", p, kk))
+                continue
+            ok_oto = otonom_komut_coz(p)
+            if ok_oto is not None:
+                planli.append(("otonom", p, ok_oto))
+                continue
+            ad, hata = zincir_coz(p, guven_esigi=0.85)
+            if hata or not ad:
+                msg = hata or f"Adım {idx} anlaşılamadı: '{p}'"
+                self._kayit_ekle("KARMA_ZINCIR", metin, p, 0.0, 1.0, msg, False)
+                self.ucus_kilidi.release()
+                return {"ok": False, "mesaj": msg}
+            for a in ad:
+                if a.get("eksik"):
+                    a["komut"][a["eksik"]] = 10 if a["komut"]["eylem"] == "kalk" else 5
+                    a["eksik"] = None
+                planli.append(("standart", a["metin"], a))
+
+        def _karma_ucur():
+            try:
+                with self.kilit:
+                    self.durum["mesgul"] = True
+                    self.durum["son_durum"] = f"Karma görev başlıyor ({len(planli)} adım)..."
+                konus(f"Karma görev başlıyor. {len(planli)} adım uygulanacak.", aktif=self.tts_aktif, yanki_bekle=0.05)
+                tamam = True
+                for idx, (tip, p_metin, veri) in enumerate(planli, 1):
+                    with self.kilit:
+                        d = dict(self.durum)
+                        self.durum["son_durum"] = f"Karma adım {idx}/{len(planli)}: {p_metin}"
+                    bat_k = None if self.pil_sinirsiz else d["bat_yuzde"]
+
+                    if tip == "standart":
+                        ok_d, seb_d = dogrula(
+                            veri["komut"], d["alt"], mod=d["mod"], xy=(d["x"], d["y"]), aci_deg=d["yaw"],
+                            batarya_yuzde=bat_k, gps_fix=d["gps_fix"], gps_uydu=d["gps_uydu"],
+                            gercek_iha=self.gercek_iha, motor_acik=d["armed"], engeller=self.engeller,
+                        )
+                        if not ok_d:
+                            self._kayit_ekle("KARMA_ZINCIR", p_metin, veri["ham"], veri["guven"], veri["ms"], seb_d, False)
+                            with self.kilit:
+                                self.durum["son_durum"] = f"Durduruldu (Adım {idx}): {seb_d}"
+                            tamam = False
+                            break
+                        a_ok, a_seb = self._tek_adim_ucur(veri["komut"])
+                        self._kayit_ekle("KARMA_ZINCIR", p_metin, veri["ham"], veri["guven"], veri["ms"], a_seb, a_ok)
+                        if not a_ok:
+                            tamam = False
+                            break
+                    elif tip == "otonom":
+                        e = veri["eylem"]
+                        if e == "nokta_kaydet":
+                            anahtar, _ = hafiza_kaydet_nokta(veri["ad"], d["x"], d["y"], d["alt"])
+                            self._kayit_ekle("KARMA_ZINCIR", p_metin, f"kaydet {anahtar}", 1.0, 1.0, "ONAYLANDI", True)
+                            continue
+                        if d["alt"] < 1.0 or d["mod"] != "GUIDED":
+                            tamam = False
+                            break
+                        xy = (d["x"], d["y"])
+                        if e == "alan_tara":
+                            rota, ozet = alan_tarama_rotasi(xy, boyut=veri["boyut"], irtifa=d["alt"], engeller=self.engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+                        elif e == "cember_tara":
+                            rota, ozet = cember_gozetleme_rotasi(xy, yaricap=veri["yaricap"], irtifa=d["alt"], engeller=self.engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+                        else:
+                            rota, ozet = hafizadan_rota_hesapla(veri["ad"], xy, d["alt"], engeller=self.engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI)
+                        if not rota:
+                            self._kayit_ekle("KARMA_ZINCIR", p_metin, e, 1.0, 1.0, ozet, False)
+                            tamam = False
+                            break
+                        hedef_h = abs(float(d["alt"]))
+                        for wx, wy in rota:
+                            self.b.mav.set_position_target_local_ned_send(
+                                0, self.b.target_system, self.b.target_component,
+                                mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                                float(wx), float(wy), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                            if not self._bekle_kosul(lambda s, gx=wx, gy=wy: math.hypot(s["x"] - gx, s["y"] - gy) <= 1.1, sure=25.0):
+                                tamam = False
+                                break
+                        self._kayit_ekle("KARMA_ZINCIR", p_metin, e, 1.0, 1.0, ozet if tamam else "KESILDI", tamam)
+                        if not tamam:
+                            break
+                    elif tip == "kargo":
+                        if veri["eylem"] == "isaret_birak":
+                            anahtar, _ = hafiza_kaydet_nokta(veri["ad"], d["x"], d["y"], d["alt"])
+                            self._kayit_ekle("KARMA_ZINCIR", p_metin, f"isaret {anahtar}", 1.0, 1.0, "ONAYLANDI", True)
+                            continue
+                        if d["alt"] < 1.0 or d["mod"] != "GUIDED":
+                            tamam = False
+                            break
+                        durum_k = kargo_durumu_yukle()
+                        ok_k, plan, ozet = kargo_gorev_planla(
+                            veri, (d["x"], d["y"]), d["alt"], batarya_yuzde=bat_k,
+                            engeller=self.engeller, max_yaricap=MAX_YARICAP, pay=ENGEL_PAYI, durum=durum_k,
+                        )
+                        if not ok_k:
+                            self._kayit_ekle("KARMA_ZINCIR", p_metin, veri["eylem"], 1.0, 1.0, ozet, False)
+                            with self.kilit:
+                                self.durum["son_durum"] = ozet
+                            tamam = False
+                            break
+                        hedef_h = abs(float(d["alt"]))
+                        if plan["eylem"] in ("kargo_al", "kargo_tasi"):
+                            for wx, wy in plan["rota_al"]:
+                                self.b.mav.set_position_target_local_ned_send(
+                                    0, self.b.target_system, self.b.target_component,
+                                    mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                                    float(wx), float(wy), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                                if not self._bekle_kosul(lambda s, gx=wx, gy=wy: math.hypot(s["x"] - gx, s["y"] - gy) <= 1.1, sure=25.0):
+                                    tamam = False
+                                    break
+                            if tamam:
+                                kx, ky = plan["kargo_bilgi"]["x"], plan["kargo_bilgi"]["y"]
+                                self.b.mav.set_position_target_local_ned_send(
+                                    0, self.b.target_system, self.b.target_component,
+                                    mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                                    float(kx), float(ky), -ALCALMA_IRTIFASI, 0, 0, 0, 0, 0, 0, 0, 0)
+                                self._bekle_kosul(lambda s: abs(s["alt"] - ALCALMA_IRTIFASI) <= 0.6, sure=15.0)
+                                kiskac_komutu(self.b, tut=True)
+                                time.sleep(0.5)
+                                kargo_durum_guncelle(durum_k, "al", kargo_ad=plan["kargo"])
+                                self.b.mav.set_position_target_local_ned_send(
+                                    0, self.b.target_system, self.b.target_component,
+                                    mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                                    float(kx), float(ky), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                                self._bekle_kosul(lambda s: abs(s["alt"] - hedef_h) <= 0.6, sure=15.0)
+                        if tamam and plan["eylem"] in ("kargo_birak", "kargo_tasi"):
+                            for wx, wy in plan["rota_birak"]:
+                                self.b.mav.set_position_target_local_ned_send(
+                                    0, self.b.target_system, self.b.target_component,
+                                    mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                                    float(wx), float(wy), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                                if not self._bekle_kosul(lambda s, gx=wx, gy=wy: math.hypot(s["x"] - gx, s["y"] - gy) <= 1.1, sure=25.0):
+                                    tamam = False
+                                    break
+                            if tamam:
+                                hx, hy = plan["hedef_xy"]
+                                self.b.mav.set_position_target_local_ned_send(
+                                    0, self.b.target_system, self.b.target_component,
+                                    mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                                    float(hx), float(hy), -ALCALMA_IRTIFASI, 0, 0, 0, 0, 0, 0, 0, 0)
+                                self._bekle_kosul(lambda s: abs(s["alt"] - ALCALMA_IRTIFASI) <= 0.6, sure=15.0)
+                                kiskac_komutu(self.b, tut=False)
+                                time.sleep(0.5)
+                                kargo_durum_guncelle(durum_k, "birak", yeni_xy=(hx, hy))
+                                self.b.mav.set_position_target_local_ned_send(
+                                    0, self.b.target_system, self.b.target_component,
+                                    mavutil.mavlink.MAV_FRAME_LOCAL_NED, 0b0000111111111000,
+                                    float(hx), float(hy), -hedef_h, 0, 0, 0, 0, 0, 0, 0, 0)
+                                self._bekle_kosul(lambda s: abs(s["alt"] - hedef_h) <= 0.6, sure=15.0)
+                        self._kayit_ekle("KARMA_ZINCIR", p_metin, veri["eylem"], 1.0, 1.0, ozet if tamam else "KESILDI", tamam)
+                        if not tamam:
+                            break
+                if tamam:
+                    with self.kilit:
+                        self.durum["son_durum"] = f"Karma görev tamamlandı ({len(planli)}/{len(planli)} adım)."
+                        self.durum["plan_iz"] = []
+                    konus("Karma görev tamamlandı.", aktif=self.tts_aktif, yanki_bekle=0.05)
+            finally:
+                with self.kilit:
+                    self.durum["mesgul"] = False
+                self.ucus_kilidi.release()
+
+        threading.Thread(target=_karma_ucur, daemon=True).start()
+        return {"ok": True, "mesaj": f"Karma görev onaylandı ({len(planli)} adım uygulanıyor)."}
 
     def _otonom_gorev_baslat(self, metin, otonom):
         t0 = time.perf_counter()

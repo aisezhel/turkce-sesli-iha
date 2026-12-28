@@ -8,10 +8,58 @@ UYANMA_ON_EKLERI = ("hey", "ey", "alo", "lütfen", "lutfen")
 MAX_TEKRAR = 10
 
 # Virgül tek başına ayırıcı değildir (Whisper'ın "Hızı, beş yap." duraksama virgülünü bozmamak için).
-# Bağlaç öncesi/sonrası virgüller (örn. "10 metre kalk, sonra 5 metre ileri git") otomatik temizlenir.
+# Bağlaç öncesi/sonrası virgüller veya yeni bir eylem/çağrı kodu başlatan virgüller ayrılır.
 _AYIRICI = re.compile(
-    r"[\s,]*(?:;|\bve\s+sonra\b|\bve\s+ardından\b|\bdaha\s+sonra\b|\bondan\s+sonra\b|\bardından\b|\bsonrasında\b|\bsonra\b|\ben\s+son\b|\bson\s+olarak\b|\bsonunda\b|\bve\b)[\s,]*"
+    r"[\s,]*(?:;|,\s*(?=\b(?:tüm|tum|sürü|suru|kalk\w*|havalan\w*|in\b|iniş|ileri|geri|sağ\w*|sol\w*|dön\w*|ters|yüksel\w*|alçal\w*|hız\w*|sürat\w*|yavaş\w*|bekle\w*|dur\b|eve|başlangıca|üsse|alan\w*|bölge\w*|keşif|çember|daire|etraf\w*|kutu\w*|medikal\w*|medical\w*|paket\w*|yükü|işaret\w*|buraya|burayı|formasyon|v\s|üçgen|çizgi|sırayla|önce|en\s+son|son\s+olarak|arka\s+arkaya|\d+\s*(?:metre|m|derece|defa|kez|kere)|[a-zçğıöşü]\s+(?:kutu\w*|işaret\w*|nokta\w*|hedef\w*))\b)|\bve\s+sonra\b|\bve\s+ardından\b|\bdaha\s+sonra\b|\bondan\s+sonra\b|\bardından\b|\bsonrasında\b|\bsonra\b|\ben\s+son\b|\bson\s+olarak\b|\bsonunda\b|\bve\b)[\s,]*",
+    re.IGNORECASE,
 )
+
+_ZARF_FIIL_KURALLARI = (
+    (r"\b(kalkıp|kalkip|kalktıktan\s+sonra|kalktiktan\s+sonra|kalktığında|kalktiginda)\b", "kalk sonra"),
+    (r"\b(havalanıp|havalanip|havalandıktan\s+sonra|havalandiktan\s+sonra)\b", "havalan sonra"),
+    (r"\b(yapıp|yapip|yaptıktan\s+sonra|yaptiktan\s+sonra)\b", "yap sonra"),
+    (r"\b(çıkarıp|cikarip|çıkardıktan\s+sonra|çıkartıp|çıkarttıktan\s+sonra)\b", "çıkar sonra"),
+    (r"\b(düşürüp|dusurup|düşürdükten\s+sonra|indirip|indirdikten\s+sonra)\b", "düşür sonra"),
+    (r"\b(gidip|gittikten\s+sonra|ulaştıktan\s+sonra|ulastiktan\s+sonra|vardıktan\s+sonra|vardiktan\s+sonra)\b", "git sonra"),
+    (r"\b(ilerleyip|ilerledikten\s+sonra)\b", "ilerle sonra"),
+    (r"\b(kaydıktan\s+sonra|kayıp)\b", "git sonra"),
+    (r"\b(uçup|ucup|uçtuktan\s+sonra|uctuktan\s+sonra)\b", "uç sonra"),
+    (r"\b(dönüp|donup|döndükten\s+sonra|dondukten\s+sonra|çevirip|cevirip|çevirdikten\s+sonra)\b", "dön sonra"),
+    (r"\b(yükselip|yukselip|yükseldikten\s+sonra|yukseldikten\s+sonra|çıkıp|cikip|çıktıktan\s+sonra|ciktiktan\s+sonra)\b", "yüksel sonra"),
+    (r"\b(alçalıp|alcalip|alçaldıktan\s+sonra|alcaldiktan\s+sonra)\b", "alçal sonra"),
+    (r"\b(yavaşlayıp|yavaslayip|yavaşladıktan\s+sonra|yavasladiktan\s+sonra)\b", "yavaşla sonra"),
+    (r"\b(hızlanıp|hizlanip|hızlandıktan\s+sonra|hizlandiktan\s+sonra)\b", "hızlan sonra"),
+    (r"\b(bekleyip|bekledikten\s+sonra|durup|durduktan\s+sonra)\b", "bekle sonra"),
+    (r"\b(inip|indikten\s+sonra)\b", "in sonra"),
+    (r"\b(tarayıp|tarayip|taradıktan\s+sonra|taradiktan\s+sonra)\b", "tara sonra"),
+    (r"\b(gözetleyip|gozetleyip|gözetledikten\s+sonra|çizip|cizip|çizdikten\s+sonra)\b", "çiz sonra"),
+    (r"\b(bırakıp|birakip|bıraktıktan\s+sonra|biraktiktan\s+sonra)\b", "bırak sonra"),
+    (r"\b(koyup|koyduktan\s+sonra)\b", "koy sonra"),
+    (r"\b(kaydedip|kaydettikten\s+sonra)\b", "kaydet sonra"),
+    (r"\b(götürüp|goturup|götürdükten\s+sonra|goturdukten\s+sonra)\b", "götür sonra"),
+    (r"\b(taşıyıp|tasiyip|taşıdıktan\s+sonra|tasidiktan\s+sonra)\b", "taşı sonra"),
+    (r"\b(teslim\s+edip|teslim\s+ettikten\s+sonra)\b", "teslim et sonra"),
+)
+
+
+def zarf_fiil_duzelt(metin):
+    """
+    Türkçe zarf-fiilleri ('yapıp', 'gittikten sonra', 'kalkıp', 'döndükten sonra')
+    standart sıralı cümle parçalarına çevirir; kargo taşıma içindeki 'alıp ... bırak/götür' kalıbını korur.
+    """
+    s = metin.replace("İ", "i").replace("I", "ı").lower().strip()
+    # Kargo alma + bırakma/götürme içindeki bağlacı tek atomik görev olarak koru
+    s = re.sub(
+        r"\b(alıp|alip|aldıktan\s+sonra|aldiktan\s+sonra|al\s+ve)\b(\s+[^,;]*?\b(?:bırak\w*|birak\w*|götür\w*|gotur\w*|taşı\w*|tasi\w*|teslim\s+et\w*|yerleştir\w*)\b)",
+        r"KARGOALIP \2",
+        s,
+        flags=re.IGNORECASE,
+    )
+    for desen, yedek in _ZARF_FIIL_KURALLARI:
+        s = re.sub(desen, yedek, s, flags=re.IGNORECASE)
+    # Kargo teslimi dışındaki 'alıp / aldıktan sonra' (örn. 'v formasyonu aldıktan sonra', 'kutu a yı alıp eve dön') bölünsün
+    s = re.sub(r"\b(alıp|alip|aldıktan\s+sonra|aldiktan\s+sonra|alınca|alinca)\b", "al sonra", s, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", s).strip()
 
 _SIRALAMA_ONEK = re.compile(
     r"^(?:(?:sırayla|sirayla|sırasıyla|sirasiyla|adım\s+adım|adim\s+adim|ilk\s+olarak|ilk\s+önce|ilk\s+once|öncelikle|oncelikle|önce|once|en\s+son|son\s+olarak|sonunda|başlangıçta|baslangicta)\s+)+",
@@ -78,11 +126,11 @@ def tekrar_coz(parca):
 
 def cumleyi_bol(metin):
     """
-    Türkçe zincirleme cümleyi sıralı alt komutlara böler; giriş/bitiş sıralama kalıplarını
+    Türkçe zincirleme cümleyi (zarf-fiiller dâhil) sıralı alt komutlara böler; giriş/bitiş sıralama kalıplarını
     ('sırayla', 'önce', 'en son') temizler ve tekrar ifadelerini ('2 defa ...') açık adımlara genişletir.
     """
-    temiz = metin.replace("İ", "i").replace("I", "ı").lower().strip()
-    ham_parcalar = [p.strip(" ,.!?") for p in _AYIRICI.split(temiz)]
+    temiz = zarf_fiil_duzelt(metin)
+    ham_parcalar = [p.replace("KARGOALIP", "alıp").strip(" ,.!?") for p in _AYIRICI.split(temiz)]
     sonuc = []
     for p in ham_parcalar:
         if not p:
@@ -98,12 +146,12 @@ def cumleyi_bol(metin):
 
 def zincir_coz(metin, guven_esigi=0.85):
     """
-    Cümledeki 1 veya daha fazla komutu (sıralama önekleri ve tekrar/döngü açılımları dâhil)
+    Cümledeki 1 veya daha fazla komutu (zarf-fiiller, sıralama önekleri ve tekrar/döngü açılımları dâhil)
     Model B1 (ONNX 8-bit) ile çözer.
     Döner: (adimlar, hata_sebebi)
     """
-    temiz = metin.replace("İ", "i").replace("I", "ı").lower().strip()
-    ham_parcalar = [p.strip(" ,.!?") for p in _AYIRICI.split(temiz) if p.strip(" ,.!?")]
+    temiz = zarf_fiil_duzelt(metin)
+    ham_parcalar = [p.replace("KARGOALIP", "alıp").strip(" ,.!?") for p in _AYIRICI.split(temiz) if p.strip(" ,.!?")]
     if not ham_parcalar:
         return [], "Boş komut"
 
@@ -152,6 +200,11 @@ def zincir_coz(metin, guven_esigi=0.85):
                 kayit["komut"] = dict(komut)
                 kayit["eksik"] = None
                 kayit["ham"] = "kalk 10"
+            elif komut["eylem"] in ("yuksel", "alcal", "git") and eksik == "mesafe":
+                komut["mesafe"] = 5
+                kayit["komut"] = dict(komut)
+                kayit["eksik"] = None
+                kayit["ham"] = f"{ham} 5"
             else:
                 return adimlar, f"Adım {i} eksik sayısal parametre ('{govde}' -> {eksik} belirtilmeli)"
 

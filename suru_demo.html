@@ -436,8 +436,9 @@ function kargoAdiniCikart(metin) {
   const cagriTemiz = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(k => VARYANT_HARITA[k] || k).join("|")})(?![\\p{L}\\p{N}])`, "giu");
   let t = metin.replace(cagriTemiz, " ");
   t = t.replace(/(?<![\p{L}\p{N}])(?:kutu|hedef|kargo|cisim|nesne|yük|yuk)\s+[a-z0-9çğıöşü]+(?:\s+(?:yı|yi|yu|yü|ı|i|u|ü|nı|ni))?(?![\p{L}\p{N}])/giu, " ");
+  t = t.replace(/(?<![\p{L}\p{N}])[a-z0-9çğıöşü]\s+(?:kutu\p{L}*|hedef\p{L}*|kargo\p{L}*|cisim\p{L}*|nesne\p{L}*)(?![\p{L}\p{N}])/giu, " ");
   t = t.replace(/(?<![\p{L}\p{N}])(?:medikal\p{L}*|medical\p{L}*|tıbbi\p{L}*|tibbi\p{L}*|sağlık\p{L}*|saglik\p{L}*|ilkyardım\p{L}*|ilaç\p{L}*|ilac\p{L}*)\s*(?:paket\p{L}*)?(?![\p{L}\p{N}])/giu, " ");
-  t = t.replace(/(?<![\p{L}\p{N}])(?:yükü|yükünü|yuku|yük|yuk|kutuyu|kutusunu|kutu|kargoyu|kargosunu|kargo|paketi|paketini|paket|cismi|nesneyi)(?![\p{L}\p{N}])/giu, " ");
+  t = t.replace(/(?<![\p{L}\p{N}])(?:yükü|yükünü|yuku|yük|yuk|kutuyu|kutusunu|kutu\p{L}*|kargoyu|kargosunu|kargo\p{L}*|paketi|paketini|paket\p{L}*|cismi|nesneyi)(?![\p{L}\p{N}])/giu, " ");
   return t.replace(/\s+/g, " ").trim();
 }
 
@@ -449,6 +450,8 @@ function kargoBul(s) {
     if (h.length >= 2 && /^(yı|yi|ya|ye|ı|i|a|e|nı|ni)$/.test(h.slice(1))) h = h[0];
     if (`kutu ${h}` in kargolar) return `kutu ${h}`;
   }
+  const esTers = s.match(/(?<![\p{L}\p{N}])([a-z0-9çğıöşü])\s+(?:kutu\p{L}*|hedef\p{L}*|kargo\p{L}*|cisim\p{L}*|nesne\p{L}*)(?![\p{L}\p{N}])/u);
+  if (esTers && `kutu ${esTers[1]}` in kargolar) return `kutu ${esTers[1]}`;
   return null;
 }
 
@@ -566,22 +569,52 @@ function ayirmaKoru(hedeflerXY) {
   return hedeflerXY;
 }
 
-function cokluGorevBol(norm) {
-  // 'kutu a yı al ve b işaretine götür' içindeki 've' bağlacını koru
-  const korumali = norm.replace(
-    /((?:al|alıp|alip|topla|yakala)\s+)ve(\s+[^,;]*?(?:götür|gotur|taşı|tasi|teslim|bırak|birak))/giu,
-    "$1KARGOBAGLACI$2"
+function zarfFiilDuzeltSuru(norm) {
+  let s = norm.replace(
+    /(?<![\p{L}\p{N}])(?:alıp|alip|aldıktan\s+sonra|aldiktan\s+sonra|al\s+ve)(?![\p{L}\p{N}])(\s+[^,;]*?(?<![\p{L}\p{N}])(?:bırak\p{L}*|birak\p{L}*|götür\p{L}*|gotur\p{L}*|taşı\p{L}*|tasi\p{L}*|teslim\s+et\p{L}*|yerleştir\p{L}*)(?![\p{L}\p{N}]))/giu,
+    "KARGOALIP $1"
   );
+  const kurallar = [
+    [/(?<![\p{L}\p{N}])(?:kalkıp|kalkip|kalktıktan\s+sonra|kalktiktan\s+sonra|kalktığında)(?![\p{L}\p{N}])/giu, "kalk sonra"],
+    [/(?<![\p{L}\p{N}])(?:havalanıp|havalanip|havalandıktan\s+sonra)(?![\p{L}\p{N}])/giu, "havalan sonra"],
+    [/(?<![\p{L}\p{N}])(?:yapıp|yapip|yaptıktan\s+sonra|yaptiktan\s+sonra)(?![\p{L}\p{N}])/giu, "yap sonra"],
+    [/(?<![\p{L}\p{N}])(?:çıkarıp|cikarip|çıkardıktan\s+sonra|çıkartıp)(?![\p{L}\p{N}])/giu, "çıkar sonra"],
+    [/(?<![\p{L}\p{N}])(?:düşürüp|dusurup|düşürdükten\s+sonra|indirip)(?![\p{L}\p{N}])/giu, "düşür sonra"],
+    [/(?<![\p{L}\p{N}])(?:gidip|gittikten\s+sonra|ulaştıktan\s+sonra|vardıktan\s+sonra)(?![\p{L}\p{N}])/giu, "git sonra"],
+    [/(?<![\p{L}\p{N}])(?:ilerleyip|ilerledikten\s+sonra)(?![\p{L}\p{N}])/giu, "ilerle sonra"],
+    [/(?<![\p{L}\p{N}])(?:kaydıktan\s+sonra|kayıp)(?![\p{L}\p{N}])/giu, "git sonra"],
+    [/(?<![\p{L}\p{N}])(?:uçup|ucup|uçtuktan\s+sonra)(?![\p{L}\p{N}])/giu, "uç sonra"],
+    [/(?<![\p{L}\p{N}])(?:dönüp|donup|döndükten\s+sonra|dondukten\s+sonra|çevirip)(?![\p{L}\p{N}])/giu, "dön sonra"],
+    [/(?<![\p{L}\p{N}])(?:yükselip|yukselip|yükseldikten\s+sonra|çıkıp|çıktıktan\s+sonra)(?![\p{L}\p{N}])/giu, "yüksel sonra"],
+    [/(?<![\p{L}\p{N}])(?:alçalıp|alcalip|alçaldıktan\s+sonra)(?![\p{L}\p{N}])/giu, "alçal sonra"],
+    [/(?<![\p{L}\p{N}])(?:yavaşlayıp|yavaslayip|yavaşladıktan\s+sonra)(?![\p{L}\p{N}])/giu, "yavaşla sonra"],
+    [/(?<![\p{L}\p{N}])(?:hızlanıp|hizlanip|hızlandıktan\s+sonra)(?![\p{L}\p{N}])/giu, "hızlan sonra"],
+    [/(?<![\p{L}\p{N}])(?:bekleyip|bekledikten\s+sonra|durup)(?![\p{L}\p{N}])/giu, "bekle sonra"],
+    [/(?<![\p{L}\p{N}])(?:inip|indikten\s+sonra)(?![\p{L}\p{N}])/giu, "in sonra"],
+    [/(?<![\p{L}\p{N}])(?:tarayıp|tarayip|taradıktan\s+sonra)(?![\p{L}\p{N}])/giu, "tara sonra"],
+    [/(?<![\p{L}\p{N}])(?:gözetleyip|çizip|çizdikten\s+sonra)(?![\p{L}\p{N}])/giu, "çiz sonra"],
+    [/(?<![\p{L}\p{N}])(?:bırakıp|birakip|bıraktıktan\s+sonra|biraktiktan\s+sonra)(?![\p{L}\p{N}])/giu, "bırak sonra"],
+    [/(?<![\p{L}\p{N}])(?:koyup|koyduktan\s+sonra)(?![\p{L}\p{N}])/giu, "koy sonra"],
+    [/(?<![\p{L}\p{N}])(?:götürüp|goturup|götürdükten\s+sonra|taşıyıp|taşıdıktan\s+sonra)(?![\p{L}\p{N}])/giu, "götür sonra"],
+    [/(?<![\p{L}\p{N}])(?:teslim\s+edip|teslim\s+ettikten\s+sonra)(?![\p{L}\p{N}])/giu, "teslim et sonra"],
+    [/(?<![\p{L}\p{N}])(?:alıp|alip|aldıktan\s+sonra|aldiktan\s+sonra|alınca)(?![\p{L}\p{N}])/giu, "al sonra"],
+  ];
+  for (const [re, rep] of kurallar) s = s.replace(re, rep);
+  return s.replace(/\s+/g, " ").trim();
+}
+
+function cokluGorevBol(norm) {
+  const korumali = zarfFiilDuzeltSuru(norm);
   const keys = Object.keys(suru);
   const cagriStr = keys.map(k => VARYANT_HARITA[k] || k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const eylemStr = "tüm|tum|sürü|suru|hepsi|kalk|havalan|in|iniş|ileri|geri|sağ|sol|dön|ters|arkana|arkaya|yüksel|alçal|hız|yavaş|bekle|eve|başlangıca|alan|çember|kutu|yükü|işaret|buraya|formasyon|v\\s|üçgen|çizgi|sırayla|önce|arka\\s+arkaya";
+  const eylemStr = "tüm|tum|sürü|suru|hepsi|kalk\\p{L}*|havalan\\p{L}*|in(?![\\p{L}\\p{N}])|iniş|ileri|geri|sağ\\p{L}*|sol\\p{L}*|dön\\p{L}*|ters|arkana|arkaya|yüksel\\p{L}*|alçal\\p{L}*|hız\\p{L}*|sürat\\p{L}*|yavaş\\p{L}*|bekle\\p{L}*|eve|başlangıca|üsse|alan\\p{L}*|keşif|çember|etraf\\p{L}*|kutu\\p{L}*|medikal\\p{L}*|medical\\p{L}*|paket\\p{L}*|yükü|işaret\\p{L}*|buraya|formasyon|v\\s|üçgen|çizgi|sırayla|önce|arka\\s+arkaya|[a-zçğıöşü]\\s+(?:kutu\\p{L}*|işaret\\p{L}*|nokta\\p{L}*)";
   const bolRe = new RegExp(
     `(?:;\\s*|,\\s*(?=(?:${cagriStr}|${eylemStr})(?![\\p{L}\\p{N}]))|[\\s,]*(?<![\\p{L}\\p{N}])(?:ve\\s+sonra|ve\\s+ardından|daha\\s+sonra|ondan\\s+sonra|ardından|ardindan|sonrasında|sonra|en\\s+son|son\\s+olarak|sonunda|ve)(?![\\p{L}\\p{N}])[\\s,]*)`,
     "giu"
   );
   return korumali
     .split(bolRe)
-    .map(p => p.replace(/KARGOBAGLACI/g, "ve").replace(/^[,\s;]+|[,\s;]+$/g, "").trim())
+    .map(p => p.replace(/KARGOALIP/g, "alıp").replace(/^[,\s;]+|[,\s;]+$/g, "").trim())
     .map(p => p.replace(/^(?:(?:sırayla|sirayla|sırasıyla|ilk\s+önce|öncelikle|önce|en\s+son|son\s+olarak|sonunda)\s+)+/iu, "").trim())
     .filter(Boolean);
 }
@@ -612,7 +645,9 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
 
   // İşaret bırakma ("işaret d bırak", "d işareti bırak", "buraya d işareti bırak", "yeni işaret bırak")
   const kargoKelimesiVar = KARGO_NESNE_RE.test(parca) || trRe("al|alıp|alip|götür\\p{L}*|gotur\\p{L}*|taşı\\p{L}*|tasi\\p{L}*|teslim|naklet").test(parca);
-  if (!kargoKelimesiVar && trRe("işaret\\p{L}*|isaret\\p{L}*|nokta\\p{L}*|pin\\p{L}*|bayrak\\p{L}*|bayrağ\\p{L}*").test(parca) && trRe("bırak\\p{L}*|birak\\p{L}*|koy\\p{L}*|ekle\\p{L}*|işaretle\\p{L}*|isaretle\\p{L}*|yap\\p{L}*|kaydet\\p{L}*").test(parca)) {
+  const yonelimVeyaHareket = trRe("işaretine|isaretine|noktasına|noktasina|konumuna|bölgesine|git\\p{L}*|ilerle\\p{L}*|uç\\p{L}*|dön\\p{L}*|hız\\p{L}*|sürat\\p{L}*|kalk\\p{L}*").test(parca);
+  const isaretFiil = trRe("bırak\\p{L}*|birak\\p{L}*|koy\\p{L}*|ekle\\p{L}*|işaretle\\p{L}*|isaretle\\p{L}*|kaydet\\p{L}*").test(parca) || (trRe("buraya|burayı|burayi").test(parca) && trRe("yap").test(parca));
+  if (!kargoKelimesiVar && !yonelimVeyaHareket && trRe("işaret|isaret|işareti|isareti|nokta|noktayı|pin|bayrak|bayrağı").test(parca) && isaretFiil) {
     const keys = Object.keys(suru);
     const cagriTemiz = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(k => VARYANT_HARITA[k] || k).join("|")}|buraya|burayı|burayi|şuraya|suraya|burada|bu\\s+noktaya|yeni|bir|tane|adet|hemen|şimdi|ekstra|başka|baska|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrak|pin)(?![\\p{L}\\p{N}])`, "giu");
     const temizAd = parca.replace(cagriTemiz, " ").replace(/\s+/g, " ").trim();
@@ -704,7 +739,8 @@ async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
   // Kargo Alma / Bırakma / Taşıma (Pick-and-Place)
   const kargoTasima = trRe("götür\\p{L}*|gotur\\p{L}*|taşı\\p{L}*|tasi\\p{L}*|teslim\\s+et\\p{L}*|naklet\\p{L}*").test(parca) || (trRe("al|alıp|alip|topla\\p{L}*|yakala\\p{L}*").test(parca) && trRe("bırak\\p{L}*|birak\\p{L}*|götür\\p{L}*|taşı\\p{L}*|teslim").test(parca));
   const kargoAl = trRe("al|alıver|topla\\p{L}*|yakala\\p{L}*|tut\\p{L}*|kavra\\p{L}*|yükle\\p{L}*").test(parca) && KARGO_NESNE_RE.test(parca);
-  const kargoBirak = trRe("bırak\\p{L}*|birak\\p{L}*|indir\\p{L}*|sal\\p{L}*|teslim\\s+et\\p{L}*|boşalt\\p{L}*|yerleştir\\p{L}*").test(parca) && KARGO_NESNE_RE.test(parca);
+  const hedefeBirak = trRe("işaretine|isaretine|noktasına|noktasina|konumuna|üsse|usse").test(parca);
+  const kargoBirak = trRe("bırak\\p{L}*|birak\\p{L}*|indir\\p{L}*|sal\\p{L}*|teslim\\s+et\\p{L}*|boşalt\\p{L}*|yerleştir\\p{L}*").test(parca) && (KARGO_NESNE_RE.test(parca) || hedefeBirak);
 
   if (kargoTasima || kargoAl || kargoBirak) {
     if (hedefler.length > 1) return { ok: false, msg: "Kargo görevleri çakışmayı önlemek için tek bir İHA'ya (örn. Alfa) atanmalıdır." };

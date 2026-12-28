@@ -11,7 +11,7 @@ from ucus import (
 )
 from komut import calistir, YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI
 from onnx_motor import tahmin_guvenli, ses_tahmin_c, ayristir, duzelt
-from planlayici import zincir_coz, on_ucus_dogrula, zincir_plan_yazdir, uyanma_kelimesi_coz, UYANMA_KELIMELERI
+from planlayici import zincir_coz, on_ucus_dogrula, zincir_plan_yazdir, uyanma_kelimesi_coz, cumleyi_bol, UYANMA_KELIMELERI
 from otonom_gorev import otonom_komut_coz, alan_tarama_rotasi, cember_gozetleme_rotasi, hafiza_kaydet_nokta, hafizadan_rota_hesapla
 from kargo_gorev import kargo_komut_coz, kargo_gorev_planla, kargo_durumu_yukle, kargo_durum_guncelle, ALCALMA_IRTIFASI
 from acil_kesici import AcilSesKesici
@@ -267,16 +267,51 @@ def _komut_isle_ve_ucur(b, args, tts_aktif, hazir_metin=None, hazir_fast_c=None,
             print("  Önce bir uçuş komutu söyle (onay kelimesi tek başına komut değildir).")
             return
 
-        # 1) İşaret (Waypoint) ve Fiziksel Kargo (Pick-and-Place) görevleri
-        kargo_k = kargo_komut_coz(metin)
-        if kargo_k is not None:
-            _kargo_sesli_yurut(b, metin, kargo_k, args, tts_aktif, t_bas)
-            return
-
-        # 2) Otonom SAR Tarama, 360° Çember ve Konum Hafızası görevleri
-        otonom = otonom_komut_coz(metin)
-        if otonom is not None:
-            _otonom_sesli_yurut(b, metin, otonom, args, tts_aktif, t_bas)
+        # Karma zincir (örn. '10 metre kalk ve hızı 2 yapıp c işaretine gittikten sonra a kutusunu alıp b işaretine bırak')
+        parcalar = cumleyi_bol(metin)
+        if len(parcalar) == 1:
+            kargo_k = kargo_komut_coz(parcalar[0])
+            if kargo_k is not None:
+                _kargo_sesli_yurut(b, metin, kargo_k, args, tts_aktif, t_bas)
+                return
+            otonom = otonom_komut_coz(parcalar[0])
+            if otonom is not None:
+                _otonom_sesli_yurut(b, metin, otonom, args, tts_aktif, t_bas)
+                return
+        elif len(parcalar) > 1 and any(kargo_komut_coz(p) is not None or otonom_komut_coz(p) is not None for p in parcalar):
+            print(f"  [KARMA GÖREV ZİNCİRİ — {len(parcalar)} ADIM]")
+            for idx, p_adim in enumerate(parcalar, 1):
+                print(f"    [{idx}/{len(parcalar)}] {p_adim}")
+            onay_ok, onay_etiket = sesli_onay(ozet=f"{len(parcalar)} adımlı karma görev", tts=tts_aktif)
+            if not onay_ok:
+                print("  Karma görev iptal edildi.")
+                konus("Karma görev iptal edildi.", aktif=tts_aktif)
+                return
+            for p_adim in parcalar:
+                kk = kargo_komut_coz(p_adim)
+                if kk is not None:
+                    _kargo_sesli_yurut(b, p_adim, kk, args, tts_aktif, time.perf_counter())
+                    continue
+                oo = otonom_komut_coz(p_adim)
+                if oo is not None:
+                    _otonom_sesli_yurut(b, p_adim, oo, args, tts_aktif, time.perf_counter())
+                    continue
+                ad, hata = zincir_coz(p_adim, guven_esigi=GUVEN_ESIGI)
+                if hata or not ad:
+                    print("  Karma adım reddedildi:", hata)
+                    break
+                aktif_engeller = [] if getattr(args, "engelsiz", False) else YASAKLI_BOLGELER
+                for a in ad:
+                    if a.get("eksik"):
+                        a["komut"][a["eksik"]] = 10 if a["komut"]["eylem"] == "kalk" else 5
+                    ok_a, seb_a = calistir(
+                        b, a["komut"], detay_don=True, gercek_iha=args.gercek_iha,
+                        pil_sinirsiz=getattr(args, "pil_sinirsiz", False), engeller=aktif_engeller,
+                    )
+                    kara_kutu_yaz("KARMA_ZINCIR", p_adim, a["ham"], a["guven"], a["ms"], onay_etiket, seb_a, ok_a)
+                    if not ok_a:
+                        return
+            konus("Karma görev tamamlandı.", aktif=tts_aktif, yanki_bekle=0.1)
             return
 
         adimlar, hata = zincir_coz(metin, guven_esigi=GUVEN_ESIGI)

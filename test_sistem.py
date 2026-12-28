@@ -551,6 +551,16 @@ class TestSuruIhaKontrol(unittest.TestCase):
         self.assertEqual(otonom_komut_coz("keşif yap")["eylem"], "alan_tara")
         self.assertEqual(otonom_komut_coz("etrafında dön")["eylem"], "cember_tara")
 
+        # v6.4: Zarf-fiiller ('yapıp', 'gittikten sonra', 'kalkıp'), ters tamlama ('a kutusunu') ve 4 adımlı karma zincir
+        mc_parca = cumleyi_bol("10 metre kalk ve hızı 2 yapıp c işaretine gittikten sonra a kutusunu alıp b işaretine bırak")
+        self.assertEqual(mc_parca, ["10 metre kalk", "hızı 2 yap", "c işaretine git", "a kutusunu alıp b işaretine bırak"])
+        self.assertEqual(
+            kargo_komut_coz("a kutusunu alıp b işaretine bırak"),
+            {"eylem": "kargo_tasi", "kargo": "kutu a", "hedef": "işaret b"},
+        )
+        self.assertEqual(kargo_komut_coz("b işaretine bırak"), {"eylem": "kargo_birak", "hedef": "işaret b"})
+        self.assertIsNone(kargo_komut_coz("hızı 2 yapıp c işaretine gittikten"))
+
         # Aynı kargo kutusunu iki İHA'ya atama -> çakışma reddi
         _, cakisma = suru_gorev_paylastir("alfa kutu a yı al, bravo kutu a yı al")
         self.assertIsNotNone(cakisma)

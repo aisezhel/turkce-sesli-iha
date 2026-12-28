@@ -14,6 +14,7 @@ from onnx_motor import duzelt
 from engel import kacinma_rotasi_hesapla, nokta_engel_icinde_mi
 from kargo_gorev import kargo_komut_coz
 from otonom_gorev import otonom_komut_coz
+from planlayici import zarf_fiil_duzelt
 
 CAGRI_KODLARI = ("alfa", "bravo", "charlie")
 CAGRI_VARYANT = {
@@ -76,24 +77,18 @@ def suru_gorev_paylastir(metin, filo=None):
     Döner: (gorevler_listesi, hata_veya_None)
     """
     aktif_filo = list(filo) if filo else list(CAGRI_KODLARI)
-    temiz = metin.replace("İ", "i").replace("I", "ı").lower().strip()
+    temiz = zarf_fiil_duzelt(metin)
     if not temiz:
         return [], "Boş sürü komutu"
 
-    # Kargo taşıma içindeki 'al ve ... götür' bağlacını koru
-    korumali = re.sub(
-        r"((?:al|alıp|alip|topla|yakala)\s+)ve(\s+[^,;]*?(?:götür|gotur|taşı|tasi|teslim|bırak|birak))",
-        r"\1KARGOBAGLACI\2",
-        temiz,
-        flags=re.IGNORECASE,
-    )
+    korumali = temiz
     cagri_desen = "|".join(CAGRI_VARYANT.get(k, rf"\b{re.escape(k)}\b") for k in aktif_filo)
     bol_re = re.compile(
-        rf"(?:;\s*|,\s*(?={cagri_desen}|\b(?:tüm|tum|sürü|suru|kalk|in|ileri|geri|sağ|sol|dön|ters|yüksel|alçal|hız|yavaşla|hızlan|bekle|eve|alan|çember|kutu|işaret|formasyon)\b)|[\s,]*(?:\b(?:ve\s+sonra|ve\s+ardından|daha\s+sonra|ardından|ardindan|sonra|en\s+son|son\s+olarak|sonunda|ve)\b)[\s,]*)",
+        rf"(?:;\s*|,\s*(?={cagri_desen}|\b(?:tüm|tum|sürü|suru|kalk\w*|in\b|ileri|geri|sağ\w*|sol\w*|dön\w*|ters|yüksel\w*|alçal\w*|hız\w*|sürat\w*|yavaş\w*|bekle\w*|eve|alan\w*|keşif|çember|etraf\w*|kutu\w*|medikal\w*|medical\w*|paket\w*|işaret\w*|formasyon|[a-zçğıöşü]\s+(?:kutu\w*|işaret\w*|nokta\w*))\b)|[\s,]*(?:\b(?:ve\s+sonra|ve\s+ardından|daha\s+sonra|ardından|ardindan|sonra|en\s+son|son\s+olarak|sonunda|ve)\b)[\s,]*)",
         re.IGNORECASE,
     )
     parcalar = [
-        p.replace("KARGOBAGLACI", "ve").strip(" ,.!?;")
+        p.replace("KARGOALIP", "alıp").strip(" ,.!?;")
         for p in bol_re.split(korumali)
         if p and p.strip(" ,.!?;")
     ]

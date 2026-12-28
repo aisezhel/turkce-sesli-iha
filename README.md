@@ -6,6 +6,7 @@
 
 [![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1%20Demo-Hugging%20Face%20Spaces-FFD21E?style=flat&logo=huggingface&logoColor=000)](https://huggingface.co/spaces/tekkenkazuya/turkce-sesli-iha)
 [![Proje Raporu](https://img.shields.io/badge/Proje%20Raporu-Web%20%2F%20PDF-1D1D1F?style=flat)](https://aisezhel.github.io/turkce-sesli-iha/proje_raporu.html)
+[![IEEE SİU Bildiri](https://img.shields.io/badge/IEEE%20S%C4%B0U%20Bildiri-PDF%20(4%20Sayfa)-B91C1C?style=flat)](https://aisezhel.github.io/turkce-sesli-iha/bildiri_ieee_siu.pdf)
 [![Ses Katkısı](https://img.shields.io/badge/Ses%20Katk%C4%B1s%C4%B1-G%C3%B6n%C3%BCll%C3%BC%2040%20Komut-0071E3?style=flat&logo=githubpages&logoColor=white)](https://aisezhel.github.io/turkce-sesli-iha/ses_toplama.html)
 [![CI Testleri](https://img.shields.io/github/actions/workflow/status/aisezhel/turkce-sesli-iha/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI%20Testleri)](https://github.com/aisezhel/turkce-sesli-iha/actions/workflows/ci.yml)
 [![Saf ONNX](https://img.shields.io/badge/ONNX%20INT8-184.9%20MB%20RAM-2563EB?style=flat&logo=onnx&logoColor=white)](#3-kısıtlı-donanım-1-cpu-saf-onnx-canlı-motor-ve-görev-başarımı)

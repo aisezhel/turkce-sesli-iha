@@ -24,7 +24,13 @@ from otonom_gorev import (
 from stres_testi import ariza_matrisi_dogrula
 from ses_kimlik import ses_izi_cikar, kosinus_benzerlik, pilot_profil_olustur, pilot_dogrula_ses
 from enerji_butce import gerekli_donus_pili, dinamik_enerji_kontrol
-from suru_kontrol import suru_komut_ayristir, formasyon_hedefleri, suru_carpisma_denetle, suru_guvenli_rotalar
+from suru_kontrol import (
+    suru_komut_ayristir,
+    suru_gorev_paylastir,
+    formasyon_hedefleri,
+    suru_carpisma_denetle,
+    suru_guvenli_rotalar,
+)
 from kargo_gorev import kargo_komut_coz, kargo_gorev_planla, kargo_durum_guncelle, VARSAYILAN_KARGOLAR
 from acil_kesici import AcilSesKesici
 
@@ -488,6 +494,31 @@ class TestSuruIhaKontrol(unittest.TestCase):
         self.assertTrue(guvenli)
         self.assertGreaterEqual(min_d, 3.5)
         self.assertIn("KACINMA", rotalar["alfa"]["bilgi"])
+
+    def test_coklu_gorev_paylasimi_ve_kargo_cakisma_kilidi(self):
+        gorevler, hata = suru_gorev_paylastir(
+            "alfa kutu a yı al ve b işaretine götür, bravo alanı tara, charlie 10 metre ileri git"
+        )
+        self.assertIsNone(hata)
+        self.assertEqual(len(gorevler), 3)
+        self.assertEqual(gorevler[0]["hedefler"], ["alfa"])
+        self.assertEqual(gorevler[0]["gorev"]["tip"], "kargo")
+        self.assertEqual(gorevler[1]["hedefler"], ["bravo"])
+        self.assertEqual(gorevler[1]["gorev"]["tip"], "otonom")
+        self.assertEqual(gorevler[2]["hedefler"], ["charlie"])
+
+        # Aynı kargo kutusunu iki İHA'ya atama -> çakışma reddi
+        _, cakisma = suru_gorev_paylastir("alfa kutu a yı al, bravo kutu a yı al")
+        self.assertIsNotNone(cakisma)
+        self.assertIn("Çakışma engeli", cakisma)
+
+    def test_dinamik_5_iha_formasyon_ayirma(self):
+        filo5 = ["alfa", "bravo", "charlie", "delta", "echo"]
+        hedefler = formasyon_hedefleri((15.0, 0.0), sekil="v", aralik=6.0, filo=filo5)
+        self.assertEqual(len(hedefler), 5)
+        guvenli, min_d, _ = suru_carpisma_denetle(hedefler)
+        self.assertTrue(guvenli)
+        self.assertGreaterEqual(min_d, 3.5)
 
 
 class TestSiralamaVeDonguPlanlayici(unittest.TestCase):

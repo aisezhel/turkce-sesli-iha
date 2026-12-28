@@ -276,6 +276,7 @@
       <li><a href="#mimari">Mimari</a></li>
       <li><a href="#modeller">Modeller</a></li>
       <li><a href="#guvenlik">7 Katmanlı Güvenlik ve Sürü</a></li>
+      <li><a href="#sinerji">Ekosistem ve Sinerji</a></li>
       <li><a href="#deneyler">Deneysel Sonuçlar</a></li>
       <li><a href="#sorunlar">Mühendislik Çözümleri</a></li>
       <li><a href="#gorseller">Doğrulama Görselleri</a></li>
@@ -300,7 +301,7 @@
     <div class="meta-strip">
       <span><b>Geliştirici:</b> Murat Can Tiken</span>
       <span><b>Danışman:</b> Doç. Dr. Savaş Takan</span>
-      <span><b>Sürüm:</b> v5.2 (7 Katmanlı Güvenlik + Dinamik Sürü + Kargo + Engelsiz Pist)</span>
+      <span><b>Sürüm:</b> v6.0 (Bütünleşik Ekosistem · Çoklu Görev Sürü · Çoklu SITL MAVLink)</span>
       <span><b>Lisans:</b> MIT Açık Kaynak</span>
     </div>
 
@@ -308,9 +309,9 @@
       <div class="kpi"><div class="k">Canlı Tepe RAM</div><div class="v">184.9 MB</div><div class="d">Hedef &le; 400 MB (5.1x düşüş)</div></div>
       <div class="kpi"><div class="k">Tek Çekirdek Hız</div><div class="v">13.5 ms</div><div class="d">Model B1 · C: 348.4 ms</div></div>
       <div class="kpi"><div class="k">Görev Başarımı</div><div class="v">20 / 20</div><div class="d">200/200 komut (%100.0)</div></div>
+      <div class="kpi"><div class="k">Çoklu SITL Sürü</div><div class="v">3 İHA · 4/4</div><div class="d">Min ayırma 8.48 m (&ge;3.5 m)</div></div>
       <div class="kpi"><div class="k">Ses Biyometrisi</div><div class="v">%96.0</div><div class="d">TAR/TRR · EER %4.0 · 5.0 ms</div></div>
-      <div class="kpi"><div class="k">15 dB Gürültü</div><div class="v">%87.5</div><div class="d">Uyarlamalı SNR (8.7 ms)</div></div>
-      <div class="kpi"><div class="k">Otomatik CI Test</div><div class="v">41 / 41</div><div class="d">PyTorch olmadan &lt; 1 sn</div></div>
+      <div class="kpi"><div class="k">Otomatik CI Test</div><div class="v">43 / 43</div><div class="d">+ 58/58 Web QA (&lt; 1 sn)</div></div>
     </div>
 
     <section id="ozet">
@@ -344,13 +345,22 @@
         <li><b>Katman 1-3 (Güven Eşiği, Sınırlar ve 50 m Geofence):</b> 0.95 eşiğinde <code>%0.0</code> (0/87) yanlış kabul; Model C + <code>whisper.cpp</code> çift doğrulamalı sesli onay; mesafe <code>1-20 m</code>, irtifa <code>2-30 m</code>, hız <code>1-10 m/s</code> ve <code>50 m</code> yarıçap sınırı.</li>
         <li><b>Katman 4-6 (3B Kaçınma, Pilot Devralma, GPS/Arm ve Dinamik Smart RTH):</b> <code>Kuzey Kulesi</code> ve <code>Doğu Yasaklı Bölge</code> için <code>1.5 m</code> emniyet paylı teğet kaçınma ve kuleye çarpmadan eve dönüş; <code>MAV_TYPE_GCS</code> süzgeçli pilot kilidi; GPS 3D Fix (<code>&ge; 6</code> uydu); <code>--gercek-iha</code> arm yasağı; kule etrafından eve dönüş enerjisini dinamik hesaplayan Akıllı RTH bütçesi (<code>enerji_butce.py</code>).</li>
         <li><b>Katman 7 (Çevrimdışı Yetkili Pilot Ses Biyometrisi):</b> Yalnızca kayıtlı yetkili pilotun ses profiliyle uyuşan komutlar işleme alınır; yabancı sesler <code>5.0 ms</code> içinde reddedilir (<code>--ses-kimlik</code>).</li>
-        <li><b>Otonom Görevler, Kargo (Pick-and-Place), Döngü ve Dinamik Sürü:</b> 3B kule kaçınmalı SAR tarama, 360° gözetleme (<code>otonom_gorev.py</code>), sıralama ve tekrar/döngü planlayıcısı (<code>MAX_TEKRAR=10</code>), işaret bırakma ile ağırlıklı fiziksel kargo taşıma (<code>kargo_gorev.py</code>, <code>MAV_CMD_DO_GRIPPER</code>, yüklü Smart RTH), uçuş ortası anlık sesli kesme (<code>acil_kesici.py</code>), düz pistler için <code>--engelsiz</code> modu ve sekmeli dinamik <code>+ İHA Ekle</code> destekli çoklu İHA sürü motoru (<code>suru_kontrol.py</code>, <code>suru_demo.html</code>).</li>
-        <li><b>Kitle Kaynaklı Veri, Sıfır Çöplü Karantina ve Şüpheli İnceleme:</b> Mobil ses toplama (<code>ses_toplama.html</code>), otomatik Drive senkronizasyonu (<code>drive_senkron.py</code>), işlenen ZIP arşivlerinin anında temizlenmesi ve yalnızca şüpheli kayıtların <code>supheliler/</code> klasöründen dinlenip onaylanması (<code>--supheli-incele</code>).</li>
+        <li><b>Otonom Görevler, Kargo (Pick-and-Place), Çoklu Görev Sürü ve Çoklu SITL MAVLink:</b> 3B kule kaçınmalı SAR tarama, 360° gözetleme (<code>otonom_gorev.py</code>), sıralama ve tekrar/döngü planlayıcısı (<code>MAX_TEKRAR=10</code>), işaret bırakma ile ağırlıklı fiziksel kargo taşıma (<code>kargo_gorev.py</code>, <code>MAV_CMD_DO_GRIPPER</code>, yüklü Smart RTH), uçuş ortası anlık sesli kesme (<code>acil_kesici.py</code>), düz pistler için tüm arayüzlerde <code>--engelsiz</code> / <code>Kuleler: Açık/Kapalı</code> modu, tek cümlede paralel kargo + SAR + çember paylaşabilen dinamik sürü (<code>suru_kontrol.py</code>, <code>suru_demo.html</code>) ve 3 eşzamanlı ArduCopter SITL örneğini gerçek MAVLink ile yöneten <code>suru_sitl.py</code>.</li>
+        <li><b>Kitle Kaynaklı 50 Komutluk Veri Hattı, Sıfır Çöplü Karantina ve Şüpheli İnceleme:</b> Mevcut 40 temel komutu koruyup 10 ileri otonom/kargo/döngü/sürü komutu ekleyen mobil ses toplama arayüzü (<code>ses_toplama.html</code>), otomatik Drive senkronizasyonu (<code>drive_senkron.py</code>), işlenen ZIP arşivlerinin anında temizlenmesi ve yalnızca şüpheli kayıtların <code>supheliler/</code> klasöründen dinlenip onaylanması (<code>--supheli-incele</code>).</li>
+      </ul>
+    </section>
+
+    <section id="sinerji">
+      <h2>5. Ekosistem Uyumluluğu, Regresyon Koruması ve Modüller Arası Sinerji</h2>
+      <p>Her yeni yetenek, mevcut modülleri olumsuz etkilemeyecek şekilde izole güvenlik sınırlarıyla tasarlanmış ve tüm arayüzlerde (<code>sesli_ucus.py</code>, <code>kokpit_sunucu.py</code>, <code>index.html</code>, <code>suru_demo.html</code>, <code>suru_sitl.py</code>) eşdeğer biçimde bütünleştirilmiştir:</p>
+      <ul>
+        <li><b>Regresyon Koruması (Diğer Özellikleri Bozmama):</b> Ses biyometrisi, kör SNR kapısı, 3B kaçınma, kargo ve sürü modülleri saf NumPy/Python olduğundan canlı tepe RAM <code>184.9 MB</code> sınırında kalır ve PyTorch hiç yüklenmez. <code>--pil-sinirsiz</code> uzun sunum modu <code>--gercek-iha</code> ile kesinlikle reddedilir; <code>--engelsiz</code> modu geofence ve pilot devralma kilitlerini asla kapatmaz. <code>ses_toplama.html</code> ilk 40 temel komutu koruyarak eski kayıtlarla tam uyumludur; <code>runToken</code> kilidi sıfırlama anındaki animasyon çakışmalarını önler.</li>
+        <li><b>Pozitif Modül Sinerjisi:</b> Ortak <code>engel.py</code> çekirdeği tekil uçuş, <code>eve_don</code>, SAR, çember, kargo taşıma, dinamik sürü ve 3 İHA'lı Multi-SITL uçuşunun tamamına aynı 3B kule korumasını sağlar. Kavranan kargo ağırlığı (<code>0.35–0.60 kg</code>) doğrudan <code>enerji_butce.py</code> Smart RTH hesabını günceller. Aynı <code>9.67 MB</code> Model C; acil hızlı yol, hibrit sesli onay ve uçuş ortası sıfır disk I/O acil sesli kesme (<code>--havada-dinle</code>) görevlerini ek bellek gerektirmeden birleştirir.</li>
       </ul>
     </section>
 
     <section id="deneyler">
-      <h2>5. Deneysel Sonuçlar Tablosu</h2>
+      <h2>6. Deneysel Sonuçlar Tablosu</h2>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Deney / Ölçüt</th><th>Sonuç</th><th>Değerlendirme</th></tr></thead>
@@ -368,14 +378,15 @@
             <tr><td>Zincirleme Ön-Uçuş, 3B Kaçınma, Smart RTH ve Sürü</td><td>5/5, 4/4 ve &ge; 3.5 m</td><td>60 m Geofence, kule dolanmalı enerji bütçesi ve 3 İHA V-formasyonu</td></tr>
             <tr><td>Rüzgâr (8 m/s) ve Sensör Arıza Stres Testi</td><td>4 / 4 (Sapma: 0.21 m)</td><td>29 km/sa yan rüzgârda kule kaçınma + LOITER (499.7 ms) + pil + GPS kilidi</td></tr>
             <tr><td>Sıralama/Döngü, İşaret vs Kargo (Pick-and-Place) ve Havada Kesme</td><td>7/7 + <code>DO_GRIPPER</code></td><td><code>2x15 m</code> açılım, <code>4x15 m</code> Geofence reddi, kıskaç kilidi, yüklü Smart RTH ve ~200 ms kesme</td></tr>
-            <tr><td>Sim-to-Real Fail-Safe ve Otomatik CI</td><td>7 / 7 ve 41 / 41 (&lt; 1 sn)</td><td>GitHub Actions üzerinde her commit ile doğrulama</td></tr>
+            <tr><td>Gerçek Çoklu SITL MAVLink Sürü (<code>suru_sitl.py</code>, 3 ArduCopter)</td><td>4 / 4 (Min: 8.48 m)</td><td>Eşzamanlı kalkış, Kuzey Kulesi kaçınmalı V-formasyon, dönüş ve iniş (TCP 5760/5770/5780)</td></tr>
+            <tr><td>Sim-to-Real Fail-Safe, Otomatik CI ve Web QA</td><td>7/7, 43/43 ve 58/58</td><td>PyTorch olmadan &lt; 1 sn Python CI + uçtan uca tarayıcı/DOM otomasyon testi</td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
     <section id="sorunlar">
-      <h2>6. Karşılaşılan Mühendislik Sorunları ve Çözümleri</h2>
+      <h2>7. Karşılaşılan Mühendislik Sorunları ve Çözümleri</h2>
       <div class="callout"><b>MAVLink Kalp Atışı Karışması (<code>MAV_TYPE_GCS</code>):</b> Yer istasyonu paketlerinin uçuş modu gibi okunması sahte pilot kilidi üretmiştir. Sistem kimliği ve tip süzgeciyle 20/20 başarıma ulaşılmıştır.</div>
       <div class="callout"><b>Eğitim Dışı Sayı Kırpılması (<code>37 &rarr; 3</code>):</b> Eğitim kümesindeki sabit açılar dışındaki sayılarda basamak düşmesi kara kutu kaydından tespit edilerek deterministik <code>_sayisal_sadakat_duzelt</code> katmanıyla giderilmiştir.</div>
       <div class="callout"><b>Gazebo ENU-NED Eşleşmesi ve <code>RTL</code> Kule Çarpışması:</b> Gazebo <code>gazeboXYZToNED (180, 0, 90)</code> matrisiyle birebir uyumlu silindir yerleşimi sağlanmış, dönüşte kuleye çarpmamak için <code>eve_don</code> teğet kaçınmalı olarak yenilenmiştir.</div>
@@ -383,7 +394,7 @@
     </section>
 
     <section id="gorseller">
-      <h2>7. Sistem Doğrulama Görselleri</h2>
+      <h2>8. Sistem Doğrulama Görselleri</h2>
       <div class="fig-grid">
         <figure>
           <img src="gorseller/kokpit_canli_kacinma.png" alt="Canlı Web Yer Kontrol Kokpiti" />
@@ -413,8 +424,8 @@
     </section>
 
     <section id="sunum">
-      <h2>8. Tek Komutla Sunum Menüsü (<code>demo_menu.py</code>)</h2>
-      <p>Tüm simülatörsüz testler, kısıtlı kaynak ölçümleri, 7. katman ses biyometrisi deneyi, dinamik enerji bütçesi, çoklu sürü, işaret/kargo Pick-and-Place ve havada sesli kesme doğrulamaları, 3B kaçınma, 8 m/s rüzgâr stres testi, normal ve <code>--pil-sinirsiz</code> canlı kokpit, eller serbest + <code>--havada-dinle</code> sesli uçuş, 3B kara kutu üretimi, otomatik Google Drive senkronizasyonu ve şüpheli ses inceleme ekranı <code>python demo_menu.py</code> üzerinden 1'den 25'e kadar tek ekrandan başlatılabilir.</p>
+      <h2>9. Tek Komutla Sunum Menüsü (<code>demo_menu.py</code>)</h2>
+      <p>Tüm simülatörsüz testler, kısıtlı kaynak ölçümleri, 7. katman ses biyometrisi deneyi, dinamik enerji bütçesi, çoklu görev sürü, işaret/kargo Pick-and-Place ve havada sesli kesme doğrulamaları, 3B kaçınma, 8 m/s rüzgâr stres testi, 3 eşzamanlı ArduCopter ile gerçek çoklu SITL MAVLink sürü uçuşu, normal ve <code>--pil-sinirsiz</code> canlı kokpit, eller serbest + <code>--havada-dinle</code> sesli uçuş, 3B kara kutu üretimi, otomatik Google Drive senkronizasyonu ve şüpheli ses inceleme ekranı <code>python demo_menu.py</code> üzerinden 1'den 26'ya kadar tek ekrandan başlatılabilir.</p>
     </section>
 
     <footer>

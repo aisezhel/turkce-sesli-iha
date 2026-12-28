@@ -1,9 +1,10 @@
 """
-İnovasyon 4 — Çoklu İHA Sürü Kontrolü, Çağrı Kodu Yönlendirme ve Çarpışmasız Formasyon (suru_kontrol.py).
-Desteklenen çağrı kodları: 'alfa', 'bravo', 'charlie' ve 'tüm sürü' (hepsi).
-Desteklenen formasyonlar : V formasyonu, Üçgen formasyon, Çizgi (Hat) formasyonu.
-Her İHA, diğer İHA'ları en az 3.0 m emniyet yarıçaplı hareketli 3B engel ve 25 m yasaklı
-kuleleri statik 3B engel olarak değerlendirir (İHA-arası çarpışma önleme).
+v6.0 — Çoklu İHA Sürü Kontrolü, Dinamik Filo ve Çoklu Görev Paylaşımı (suru_kontrol.py).
+  - Çağrı kodları (ses tanıma varyantları dâhil): 'alfa', 'bravo', 'charlie', 'delta', 'echo', 'tüm sürü'.
+  - Formasyonlar: V, Üçgen, Çizgi (dinamik N İHA destekli).
+  - Çoklu Görev Paylaşımı (Multi-Agent Task Allocation):
+    'alfa kutu a yı al ve b işaretine götür, bravo alanı tara, charlie 10 metre ileri git'
+  - Güvenlik: >= 3.5 m İHA-arası çarpışma önleme, 3B kule kaçınma, aynı kargoya çift atama kilidi.
 """
 
 import math
@@ -11,39 +12,42 @@ import re
 
 from onnx_motor import duzelt
 from engel import kacinma_rotasi_hesapla, nokta_engel_icinde_mi
+from kargo_gorev import kargo_komut_coz
+from otonom_gorev import otonom_komut_coz
 
 CAGRI_KODLARI = ("alfa", "bravo", "charlie")
 CAGRI_VARYANT = {
-    "alfa": r"\b(alfa|alpha|alpa|birinci)\b",
-    "bravo": r"\b(bravo|brava|pravo|ikinci)\b",
-    "charlie": r"\b(charlie|charli|çarli|carli|şarli|sarli|üçüncü|ucuncu)\b",
+    "alfa": r"\b(?:alfa|alpha|alpa|birinci)\b",
+    "bravo": r"\b(?:bravo|brava|pravo|ikinci)\b",
+    "charlie": r"\b(?:charlie|charli|çarli|carli|şarli|sarli|üçüncü|ucuncu)\b",
+    "delta": r"\b(?:delta|dördüncü|dorduncu)\b",
+    "echo": r"\b(?:echo|eko|beşinci|besinci)\b",
 }
 MIN_IHA_AYIRMA_M = 3.5
 
 
-def suru_komut_ayristir(metin):
+def suru_komut_ayristir(metin, filo=None):
     """
     Türkçe sürü komutunu (hedefler_listesi, alt_komut_veya_formasyon) şeklinde çözer.
-      - 'alfa on metre kalk'              -> (['alfa'], {'tip': 'komut', 'metin': '10 metre kalk'})
-      - 'tüm sürü v formasyonu al'        -> (['alfa', 'bravo', 'charlie'], {'tip': 'formasyon', 'sekil': 'v'})
-      - 'tüm sürü yirmi metre ileri git'  -> (['alfa', 'bravo', 'charlie'], {'tip': 'komut', 'metin': '20 metre ileri git'})
     """
     m = duzelt(metin)
     if not m:
         return [], None
 
+    aktif_filo = list(filo) if filo else list(CAGRI_KODLARI)
     hedefler = []
     kalan = m
     if re.search(r"\b(tüm sürü|tum suru|bütün sürü|butun suru|sürü|suru|hepsi|tümü|tumu)\b", m):
-        hedefler = list(CAGRI_KODLARI)
+        hedefler = list(aktif_filo)
         kalan = re.sub(r"\b(tüm sürü|tum suru|bütün sürü|butun suru|sürü|suru|hepsi|tümü|tumu)\b", "", m).strip()
     else:
-        for kod in CAGRI_KODLARI:
-            if re.search(CAGRI_VARYANT[kod], m):
+        for kod in aktif_filo:
+            desen = CAGRI_VARYANT.get(kod, rf"\b{re.escape(kod)}\b")
+            if re.search(desen, m):
                 hedefler.append(kod)
-                kalan = re.sub(CAGRI_VARYANT[kod], "", kalan).strip()
+                kalan = re.sub(desen, "", kalan).strip()
         if not hedefler:
-            hedefler = list(CAGRI_KODLARI)
+            hedefler = list(aktif_filo)
 
     if re.search(r"\b(formasyon|formasyonu|dizilim|hizalan)\b", kalan):
         if re.search(r"\b(üçgen|ucgen)\b", kalan):
@@ -52,30 +56,85 @@ def suru_komut_ayristir(metin):
             return hedefler, {"tip": "formasyon", "sekil": "cizgi"}
         return hedefler, {"tip": "formasyon", "sekil": "v"}
 
+    kargo_k = kargo_komut_coz(kalan)
+    if kargo_k is not None:
+        return hedefler, {"tip": "kargo", "komut": kargo_k, "metin": kalan}
+
+    otonom_k = otonom_komut_coz(kalan)
+    if otonom_k is not None:
+        return hedefler, {"tip": "otonom", "komut": otonom_k, "metin": kalan}
+
     return hedefler, {"tip": "komut", "metin": kalan}
 
 
-def formasyon_hedefleri(merkez_xy, sekil="v", aralik=6.0):
-    """3 İHA (Alfa lider + Bravo/Charlie kanat) için geometrik formasyon hedeflerini üretir."""
+def suru_gorev_paylastir(metin, filo=None):
+    """
+    Tek cümledeki çoklu İHA görevlerini parçalar ve her İHA'ya atar (Multi-Agent Task Allocation).
+    Örn: 'alfa kutu a yı al ve b işaretine götür, bravo alanı tara, charlie 10 metre ileri git'
+    Aynı kargo kutusu birden fazla İHA'ya atanmaya çalışılırsa çakışma hatası döner.
+    Döner: (gorevler_listesi, hata_veya_None)
+    """
+    aktif_filo = list(filo) if filo else list(CAGRI_KODLARI)
+    temiz = metin.replace("İ", "i").replace("I", "ı").lower().strip()
+    if not temiz:
+        return [], "Boş sürü komutu"
+
+    # Yalnızca yeni bir çağrı kodundan önce gelen virgül/noktalı virgül/bağlaçtan böl
+    cagri_desen = "|".join(CAGRI_VARYANT.get(k, re.escape(k)) for k in aktif_filo)
+    bol_re = re.compile(rf"(?:[;,]\s*|\s+(?:ve|sonra|ardından)\s+)(?=(?:{cagri_desen})\b)", re.IGNORECASE)
+    parcalar = [p.strip(" ,.!?") for p in bol_re.split(temiz) if p.strip(" ,.!?")]
+
+    gorevler = []
+    atanan_kargolar = {}
+    for parca in parcalar:
+        hedefler, icerik = suru_komut_ayristir(parca, filo=aktif_filo)
+        if not hedefler or icerik is None:
+            continue
+        if icerik["tip"] == "kargo":
+            k_ad = icerik["komut"].get("kargo")
+            if k_ad:
+                if len(hedefler) > 1:
+                    return [], f"Çakışma engeli: '{k_ad}' aynı anda birden fazla İHA'ya ({', '.join(hedefler)}) atanamaz."
+                if k_ad in atanan_kargolar and atanan_kargolar[k_ad] != hedefler[0]:
+                    return [], f"Çakışma engeli: '{k_ad}' zaten '{atanan_kargolar[k_ad]}' İHA'sına atandı."
+                atanan_kargolar[k_ad] = hedefler[0]
+        gorevler.append({"hedefler": hedefler, "gorev": icerik, "ham": parca})
+
+    return gorevler, None
+
+
+def formasyon_hedefleri(merkez_xy, sekil="v", aralik=6.0, filo=None):
+    """Dinamik N İHA (varsayılan 3: Alfa, Bravo, Charlie) için geometrik formasyon hedefleri üretir."""
+    adlar = list(filo) if filo else list(CAGRI_KODLARI)
     cx, cy = float(merkez_xy[0]), float(merkez_xy[1])
+    out = {}
     if sekil == "cizgi":
-        return {
-            "alfa": (round(cx, 2), round(cy, 2)),
-            "bravo": (round(cx, 2), round(cy - aralik, 2)),
-            "charlie": (round(cx, 2), round(cy + aralik, 2)),
-        }
+        y_bas = -((len(adlar) - 1) * aralik) / 2.0
+        for i, ad in enumerate(adlar):
+            out[ad] = (round(cx, 2), round(cy + y_bas + i * aralik, 2))
+        return out
     if sekil == "ucgen":
-        return {
-            "alfa": (round(cx + aralik * 0.7, 2), round(cy, 2)),
-            "bravo": (round(cx - aralik * 0.5, 2), round(cy - aralik * 0.7, 2)),
-            "charlie": (round(cx - aralik * 0.5, 2), round(cy + aralik * 0.7, 2)),
-        }
-    # Varsayılan: Havacılık V-Formasyonu (Alfa önde lider, Bravo sol-arka, Charlie sağ-arka)
-    return {
-        "alfa": (round(cx + aralik * 0.6, 2), round(cy, 2)),
-        "bravo": (round(cx - aralik * 0.6, 2), round(cy - aralik, 2)),
-        "charlie": (round(cx - aralik * 0.6, 2), round(cy + aralik, 2)),
-    }
+        duzen = [
+            (aralik * 0.7, 0.0),
+            (-aralik * 0.5, -aralik * 0.7),
+            (-aralik * 0.5, aralik * 0.7),
+            (-aralik * 1.5, -aralik * 1.4),
+            (-aralik * 1.5, 0.0),
+            (-aralik * 1.5, aralik * 1.4),
+        ]
+        for i, ad in enumerate(adlar):
+            dx, dy = duzen[i] if i < len(duzen) else (-aralik * 2.0, (1 if i % 2 else -1) * aralik)
+            out[ad] = (round(cx + dx, 2), round(cy + dy, 2))
+        return out
+    # Varsayılan: Dinamik Havacılık V-Formasyonu
+    for i, ad in enumerate(adlar):
+        if i == 0:
+            out[ad] = (round(cx + aralik * 0.6, 2), round(cy, 2))
+        else:
+            sira = (i + 1) // 2
+            yon = -1.0 if i % 2 == 1 else 1.0
+            out[ad] = (round(cx + aralik * 0.6 - sira * aralik * 1.2, 2), round(cy + yon * sira * aralik, 2))
+    return out
 
 
 def suru_carpisma_denetle(konumlar, min_mesafe=MIN_IHA_AYIRMA_M):
@@ -102,7 +161,6 @@ def suru_guvenli_rotalar(mevcut_konumlar, hedef_konumlar, irtifa=10.0, engeller=
     rotalar = {}
     ayrilan_hedefler = dict(hedef_konumlar)
 
-    # Hedef noktalar yasaklı kule içine düşüyorsa güvenli yan konuma kaydır
     for ad, (hx, hy) in list(ayrilan_hedefler.items()):
         engel_ic, _ = nokta_engel_icinde_mi((hx, hy), irtifa, engeller, pay=pay)
         if engel_ic is not None:
@@ -110,7 +168,6 @@ def suru_guvenli_rotalar(mevcut_konumlar, hedef_konumlar, irtifa=10.0, engeller=
             yon = 1.0 if hy >= float(engel_ic["y"]) else -1.0
             ayrilan_hedefler[ad] = (round(hx, 2), round(float(engel_ic["y"]) + yon * kayma, 2))
 
-    # İHA-arası minimum ayırmayı koru
     adlar = list(ayrilan_hedefler.keys())
     for i in range(len(adlar)):
         for j in range(i + 1, len(adlar)):
@@ -139,3 +196,9 @@ if __name__ == "__main__":
     print(f"=== ÇOKLU İHA SÜRÜ FORMASYON TESTİ (İHA-Arası Min Mesafe: {min_d} m | Güvenli: {ok}) ===")
     for ad, r in rotalar.items():
         print(f"  [{ad.upper():7s}] Hedef={r['hedef']} | {r['bilgi']} -> {r['rota']}")
+
+    print("\n=== ÇOKLU İHA GÖREV PAYLAŞIMI TESTİ (MULTI-AGENT TASK ALLOCATION) ===")
+    g_list, hata = suru_gorev_paylastir("alfa kutu a yı al ve b işaretine götür, bravo alanı tara, charlie 10 metre ileri git")
+    print(f"  Hata: {hata} | Parça sayısı: {len(g_list)}")
+    for g in g_list:
+        print(f"  -> Hedef={g['hedefler']} | Tip={g['gorev']['tip']} | Detay={g['gorev']}")

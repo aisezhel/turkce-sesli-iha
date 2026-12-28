@@ -278,12 +278,13 @@
         <span class="chip trap" onclick="sendPreset('bana kahve getir')">Kapsam Dışı</span>
       </div>
 
-      <div class="divider">Pilot Devralma ve Kaçınma</div>
+      <div class="divider">Pilot Devralma ve Parkur</div>
       <div class="mode-bar">
         <button class="btn-sm btn-active" id="m-GUIDED" onclick="setMode('GUIDED')">GUIDED</button>
         <button class="btn-sm btn-warn" id="m-LOITER" onclick="setMode('LOITER')">LOITER</button>
         <button class="btn-sm btn-warn" id="m-RTL" onclick="setMode('RTL')">RTL</button>
-        <button class="btn-sm btn-active" id="btnAvoid" onclick="toggleAvoid()" style="margin-left:auto;">Kaçınma: Açık</button>
+        <button class="btn-sm btn-active" id="btnEngel" onclick="toggleEngel()" style="margin-left:auto;">Kuleler: Açık</button>
+        <button class="btn-sm btn-active" id="btnAvoid" onclick="toggleAvoid()">Kaçınma: Açık</button>
       </div>
 
       <div id="decisionBox" class="status">Model hazır olduğunda tekli veya zincirleme bir komut gönderebilirsiniz.</div>
@@ -337,7 +338,7 @@ const MAX_TEKRAR = 10;
 
 let session = null, sozluk = [], h2i = {}, i2h = {};
 let drone = { x: 0, y: 0, alt: 0, yaw: 0, speed: 5, mode: "GUIDED", path: [{x:0, y:0}] };
-let ghostPath = null, karaKutu = [], busy = false, autoAvoid = true, runToken = 0;
+let ghostPath = null, karaKutu = [], busy = false, autoAvoid = true, engellerAktif = true, runToken = 0;
 let konumHafizasi = { "işaret b": { x: -6.0, y: 14.0, alt: 0 }, "işaret c": { x: 18.0, y: 10.0, alt: 0 } };
 let kargolar = {};
 let tasinanYuk = null;
@@ -491,6 +492,14 @@ function toggleAvoid() {
   b.textContent = autoAvoid ? "Kaçınma: Açık" : "Kaçınma: Katı Red";
   b.classList.toggle("btn-active", autoAvoid);
 }
+function toggleEngel() {
+  engellerAktif = !engellerAktif;
+  const b = document.getElementById("btnEngel");
+  if (b) { b.textContent = engellerAktif ? "Kuleler: Açık" : "Kuleler: Kapalı"; b.classList.toggle("btn-active", engellerAktif); }
+  addLog(engellerAktif ? "3B yasaklı kuleler açıldı." : "Engelsiz açık pist modu açıldı.");
+  drawRadar();
+}
+function aktifEngeller() { return engellerAktif ? ENGELLER : []; }
 
 function segDist(p1, p2, c) {
   const dx = p2.x - p1.x, dy = p2.y - p1.y, l2 = dx*dx + dy*dy;
@@ -500,7 +509,7 @@ function segDist(p1, p2, c) {
 }
 
 function rotaCarpisma(p1, p2, alt) {
-  for (const e of ENGELLER) {
+  for (const e of aktifEngeller()) {
     if (alt > e.maxH + 1) continue;
     const d = segDist(p1, p2, e);
     if (d < e.r + ENGEL_PAYI) return { engel: e, d };
@@ -509,7 +518,7 @@ function rotaCarpisma(p1, p2, alt) {
 }
 
 function kacinmaRotasi(p1, p2, alt) {
-  for (const e of ENGELLER) {
+  for (const e of aktifEngeller()) {
     if (alt <= e.maxH + 1 && Math.hypot(p2.x - e.x, p2.y - e.y) < e.r + ENGEL_PAYI) return { rota: null, sebep: `Hedef nokta yasaklı bölge içinde (${e.ad}).` };
   }
   const hit = rotaCarpisma(p1, p2, alt);
@@ -798,7 +807,7 @@ function guvenliAraNoktalar(bas, hamNoktalar, alt) {
   const temiz = []; let cur = { x: bas.x, y: bas.y };
   for (const pt of hamNoktalar) {
     if (Math.hypot(pt.x, pt.y) > MAX_YARICAP - 1.5) continue;
-    if (ENGELLER.some(e => alt <= e.maxH && Math.hypot(pt.x - e.x, pt.y - e.y) < e.r + ENGEL_PAYI)) continue;
+    if (aktifEngeller().some(e => alt <= e.maxH && Math.hypot(pt.x - e.x, pt.y - e.y) < e.r + ENGEL_PAYI)) continue;
     const kac = kacinmaRotasi(cur, pt, alt);
     if (kac.rota) { kac.rota.forEach(w => { temiz.push(w); cur = w; }); }
   }
@@ -902,7 +911,7 @@ function drawRadar() {
   ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.font = "600 10px -apple-system, Inter, sans-serif"; ctx.fillText("Kuzey (N)", cx - 22, 16);
   ctx.fillStyle = dark ? "#FF453A" : "#D93025"; ctx.fillText("50 m Geofence", cx + 42, cy - MAX_YARICAP*scale + 10);
 
-  for (const e of ENGELLER) {
+  for (const e of aktifEngeller()) {
     const ex = cx + e.y*scale, ey = cy - e.x*scale;
     ctx.fillStyle = dark ? "rgba(255,69,58,0.20)" : "rgba(217,48,37,0.12)";
     ctx.strokeStyle = dark ? "#FF453A" : "#D93025"; ctx.lineWidth = 1.2;

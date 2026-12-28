@@ -19,10 +19,10 @@ def calistir_komut(cmd):
 
 def menu_yazdir():
     print("\n" + "=" * 72)
-    print("  TÜRKÇE SESLİ KOMUTLA İHA KONTROLÜ — SUNUM VE DOĞRULAMA MENÜSÜ (v5.2)")
+    print("  TÜRKÇE SESLİ KOMUTLA İHA KONTROLÜ — SUNUM VE DOĞRULAMA MENÜSÜ (v6.0)")
     print("=" * 72)
     print("  [Simülatör Gerektirmeyen Test ve Ölçümler]")
-    print("   1) Otomatik Güvenlik, Kargo, Döngü, Biyometri ve ONNX Testleri (41 test)")
+    print("   1) Otomatik Güvenlik, Kargo, Döngü, Sürü, Biyometri ve ONNX Testleri (43 test)")
     print("   2) Saf ONNX + NumPy Canlı Motor ve Bellek Ölçümü (PyTorch yok)")
     print("   3) Tek Çekirdek (1 CPU) Kısıtlı Kaynak Ölçümü")
     print("   4) Klasik ML (TF-IDF + SVM/LogReg) vs Model B1 Karşılaştırması")
@@ -46,11 +46,12 @@ def menu_yazdir():
     print("  20) Canlı Web Kokpiti — Sınırsız Pil Uzun Sunum Modu (--pil-sinirsiz)")
     print("  21) 3B Yasaklı Bölge ve Otomatik Engelden Kaçınma Testi")
     print("  22) Rüzgâr (8 m/s) ve Sensör Arıza Enjeksiyon Stres Testi (4/4)")
+    print("  23) Gerçek Çoklu SITL MAVLink Sürü Uçuşu (3 Eşzamanlı ArduCopter)")
     print()
     print("  [Kara Kutu ve Kitle Kaynaklı Veri Toplama Hattı]")
-    print("  23) Mevcut Kara Kutu Günlüğünden 3B Rapor Üret (0.25x-2x Hız)")
-    print("  24) Google Drive Otomatik Senkron (İndir -> Filtrele -> Birleştir -> Sil)")
-    print("  25) Bekleyen Şüpheli Sesleri Dinleyip Onayla / Sil (supheliler/)")
+    print("  24) Mevcut Kara Kutu Günlüğünden 3B Rapor Üret (0.25x-2x Hız)")
+    print("  25) Google Drive Otomatik Senkron (İndir -> Filtrele -> Birleştir -> Sil)")
+    print("  26) Bekleyen Şüpheli Sesleri Dinleyip Onayla / Sil (supheliler/)")
     print()
     print("   0) Çıkış")
     print("=" * 72)
@@ -60,7 +61,7 @@ def main():
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     while True:
         menu_yazdir()
-        secim = input("Seçiminiz (0-25): ").strip()
+        secim = input("Seçiminiz (0-26): ").strip()
 
         if secim == "0":
             print("Çıkış yapıldı.")
@@ -118,13 +119,15 @@ def main():
         elif secim == "22":
             calistir_komut([PY, "stres_testi.py"])
         elif secim == "23":
-            calistir_komut([PY, "kara_kutu_ozet.py"])
+            calistir_komut([PY, "suru_sitl.py", "--demo", "--adet", "3"])
         elif secim == "24":
-            calistir_komut([PY, "drive_senkron.py"])
+            calistir_komut([PY, "kara_kutu_ozet.py"])
         elif secim == "25":
+            calistir_komut([PY, "drive_senkron.py"])
+        elif secim == "26":
             calistir_komut([PY, "ses_denetle.py", "--supheli-incele"])
         else:
-            print("Geçersiz seçim. Lütfen 0 ile 25 arasında bir sayı girin.")
+            print("Geçersiz seçim. Lütfen 0 ile 26 arasında bir sayı girin.")
 
 
 if __name__ == "__main__":

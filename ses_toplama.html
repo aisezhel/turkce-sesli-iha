@@ -235,7 +235,7 @@
       <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()">Koyu Tema</button>
     </div>
     <h1>Türkçe İHA Ses Verisi</h1>
-    <p class="sub">Çevrimdışı Türkçe sesli İHA kontrol modeli için anonim gönüllü ses katkısı. 40 kısa komut yaklaşık 2-3 dakika sürer.</p>
+    <p class="sub">Çevrimdışı Türkçe sesli İHA kontrol modeli için anonim gönüllü ses katkısı. 40 temel + 10 ileri görev komutu (~3 dakika; 10 kayıttan sonra dilediğiniz an gönderebilirsiniz).</p>
   </div>
 
   <!-- ADIM 1: GİRİŞ -->
@@ -245,7 +245,7 @@
       <ol class="guide-list">
         <li><b>Başlat ve Durdur:</b> "Kaydı Başlat" düğmesine 1 kez basın, ekrandaki cümleyi doğal sesinizle okuyun ve bitince tekrar basıp durdurun (5.5 sn sonra otomatik durur).</li>
         <li><b>Hata Düzeltme:</b> Kayıt bitince sonraki cümleye geçilir. Yanlış okursanız "Önceki" ile geri dönüp "Dinle" veya "Tekrar Kaydet" kullanabilirsiniz.</li>
-        <li><b>Gönderim:</b> En az 10 (tercihen 40) komutu bitirince "Tamamla ve Gönder" düğmesine basmanız yeterlidir.</li>
+        <li><b>Gönderim:</b> En az 10 (önerilen 40 temel veya 50 tam set) komutu bitirince "Tamamla ve Gönder" düğmesine basmanız yeterlidir.</li>
       </ol>
     </div>
 
@@ -279,8 +279,8 @@
   <!-- ADIM 2: KAYIT -->
   <div id="stepRecord" class="hidden">
     <div class="meta-row">
-      <span id="counterText">Komut 1 / 40</span>
-      <span id="doneText">Kaydedilen: 0 / 40</span>
+      <span id="counterText">Komut 1 / 50</span>
+      <span id="doneText">Kaydedilen: 0 / 50</span>
     </div>
     <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
 
@@ -340,7 +340,12 @@ const KOMUTLAR = [
   ["don", "doksan derece sağa dön"], ["don", "doksan derece sola dön"], ["don", "kırk beş derece sağa dön"],
   ["hiz", "hızı beş yap"], ["hiz", "hızlan"], ["hiz", "yavaşla"],
   ["onay", "onayla"], ["onay", "onaylıyorum"], ["onay", "evet"], ["onay", "evet onayla"],
-  ["iptal", "iptal"], ["iptal", "hayır"], ["iptal", "iptal et"]
+  ["iptal", "iptal"], ["iptal", "hayır"], ["iptal", "iptal et"],
+  ["otonom", "alanı tara"], ["otonom", "çember çiz"],
+  ["isaret", "buraya b işareti bırak"],
+  ["kargo", "kutu a'yı al"], ["kargo", "yükü bırak"], ["kargo", "kutu a'yı al ve b işaretine götür"],
+  ["dongu", "iki defa on metre sola git"],
+  ["suru", "alfa on metre kalk"], ["suru", "bravo doksan derece sağa dön"], ["suru", "tüm sürü v formasyonu al"]
 ];
 
 let stream = null, mediaRec = null, chunks = [], recTimer = null, meterRAF = null;
@@ -404,8 +409,8 @@ function renderPrompt() {
   const fBtn = document.getElementById("finishBtn");
   fBtn.disabled = (doneCount < MIN_GONDERIM || recording);
   fBtn.textContent = doneCount >= KOMUTLAR.length
-    ? "40 / 40 Tamamlandı · Paketi Gönder"
-    : (doneCount >= MIN_GONDERIM ? `Tamamla ve Gönder (${doneCount} Kayıt)` : `Tamamla ve Gönder (En Az ${MIN_GONDERIM} Kayıt)`);
+    ? `${KOMUTLAR.length} / ${KOMUTLAR.length} Tamamlandı · Paketi Gönder`
+    : (doneCount >= MIN_GONDERIM ? `Tamamla ve Gönder (${doneCount} / ${KOMUTLAR.length} Kayıt)` : `Tamamla ve Gönder (En Az ${MIN_GONDERIM} Kayıt)`);
 
   if (wavStore[idx]) {
     if (!recording) document.getElementById("recBtn").textContent = "Tekrar Kaydet";

@@ -337,7 +337,7 @@ const SIRALAMA_ONEK = /^(?:(?:sırayla|sirayla|sırasıyla|adım\s+adım|ilk\s+o
 const MAX_TEKRAR = 10;
 
 let session = null, sozluk = [], h2i = {}, i2h = {};
-let drone = { x: 0, y: 0, alt: 0, yaw: 0, speed: 5, mode: "GUIDED", path: [{x:0, y:0}] };
+let drone = { x: 0, y: 0, alt: 0, yaw: 0, gorunurYon: 0, speed: 5, mode: "GUIDED", path: [{x:0, y:0}] };
 let ghostPath = null, karaKutu = [], busy = false, autoAvoid = true, engellerAktif = true, runToken = 0;
 let konumHafizasi = { "işaret b": { x: -6.0, y: 14.0, alt: 0 }, "işaret c": { x: 18.0, y: 10.0, alt: 0 } };
 let kargolar = {};
@@ -399,8 +399,22 @@ function duzelt(metin) {
     } else { cikti.push(k); i++; }
   }
   let sonuc = cikti.join(" ").trim();
+  sonuc = sonuc.replace(/(?<![\p{L}\p{N}])tam\s+tur(?![\p{L}\p{N}])/gu, "360 derece");
   if (hizBaglami) sonuc = sonuc.replace(/(hızı|hızını|hız)\s+(\d+)(?:\s+(?:a|e|ya|ye))?\s+(çıkar|çıkart|düşür|indir|ayarla|getir)/g, "$1 $2 yap");
   return sonuc;
+}
+
+function hareketYonu(p1, p2, varsayilan) {
+  const dx = p2.x - p1.x, dy = p2.y - p1.y;
+  if (Math.hypot(dx, dy) < 0.05) return varsayilan;
+  return ((Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360;
+}
+
+function yeniIsaretAdi() {
+  for (const h of ["d", "e", "f", "g", "h", "k", "m", "n"]) {
+    if (!(`işaret ${h}` in konumHafizasi)) return `işaret ${h}`;
+  }
+  return `işaret ${Object.keys(konumHafizasi).length + 1}`;
 }
 
 function softmax(arr) {
@@ -588,25 +602,50 @@ function onUcusDogrula(adimlar) {
   return { ok: true, adimNo: null, sebep: "Plan onaylandı.", hayalet };
 }
 
-function uygula(komut) {
+async function yumusakUcur(noktalar, myToken, yukTasi = false) {
+  const adimMs = Math.max(35, Math.min(220, Math.round(450 / (drone.speed || 5))));
+  for (const hedef of noktalar) {
+    const basX = drone.x, basY = drone.y;
+    const dist = Math.hypot(hedef.x - basX, hedef.y - basY);
+    const parca = Math.max(1, Math.min(8, Math.ceil(dist / 5)));
+    if (dist >= 0.05) drone.gorunurYon = hareketYonu({x: basX, y: basY}, hedef, drone.gorunurYon);
+    for (let p = 1; p <= parca; p++) {
+      if (myToken !== runToken) return false;
+      const t = p / parca;
+      drone.x = Number((basX + (hedef.x - basX) * t).toFixed(2));
+      drone.y = Number((basY + (hedef.y - basY) * t).toFixed(2));
+      drone.path.push({ x: drone.x, y: drone.y });
+      if (yukTasi && tasinanYuk) { kargolar[tasinanYuk].x = drone.x; kargolar[tasinanYuk].y = drone.y; }
+      drawRadar();
+      await bekle(adimMs);
+    }
+  }
+  return myToken === runToken;
+}
+
+async function uygula(komut, myToken = runToken) {
   const e = komut.eylem;
   if (e === "kalk") { drone.mode = "GUIDED"; drone.alt = komut.irtifa; updateModeUI(); }
   else if (e === "in") drone.alt = 0;
   else if (e === "eve_don") {
     const kac = kacinmaRotasi({ x: drone.x, y: drone.y }, { x: 0, y: 0 }, drone.alt);
-    (kac.rota || [{x:0, y:0}]).forEach(pt => drone.path.push({ x: pt.x, y: pt.y }));
-    drone.x = 0; drone.y = 0; drone.alt = 0;
+    if (!(await yumusakUcur(kac.rota || [{x:0, y:0}], myToken))) return;
+    drone.x = 0; drone.y = 0; drone.alt = 0; drone.yaw = 0; drone.gorunurYon = 0;
   }
   else if (e === "yuksel") drone.alt += komut.mesafe;
   else if (e === "alcal") drone.alt -= komut.mesafe;
-  else if (e === "don") drone.yaw = (drone.yaw + (komut.yon === "sag" ? komut.aci : -komut.aci) + 360) % 360;
+  else if (e === "don") {
+    const baz = drone.gorunurYon !== undefined ? drone.gorunurYon : drone.yaw;
+    const yeni = (baz + (komut.yon === "sag" ? komut.aci : -komut.aci) + 360) % 360;
+    drone.yaw = yeni; drone.gorunurYon = yeni;
+  }
   else if (e === "hiz") drone.speed = komut.deger;
   else if (e === "git") {
     const nxt = hedefXY(drone, komut.yon, komut.mesafe);
     const kac = kacinmaRotasi({ x: drone.x, y: drone.y }, nxt, drone.alt);
     const noktalar = kac.rota || [nxt];
     if (noktalar.length > 1) addLog(`ENGELDEN KAÇINMA: ${kac.bilgi}`);
-    for (const pt of noktalar) { drone.x = pt.x; drone.y = pt.y; drone.path.push({ x: pt.x, y: pt.y }); }
+    if (!(await yumusakUcur(noktalar, myToken))) return;
   }
   drawRadar();
 }
@@ -680,9 +719,11 @@ async function runCommand() {
       if (myToken !== runToken) return;
       const a = adimlar[i];
       if (zincirMi) dec.textContent = `Uygulanıyor (${i+1}/${adimlar.length}): ${a.ham}`;
-      uygula(a.komut); addLog(`UYGULANDI: ${JSON.stringify(a.komut)}`);
+      await uygula(a.komut, myToken);
+      if (myToken !== runToken) return;
+      addLog(`UYGULANDI: ${JSON.stringify(a.komut)}`);
       karaKutuEkle(yol, a.metin, a.ham, a.guven, a.ms, "ONAYLANDI", true);
-      if (zincirMi && i + 1 < adimlar.length) await bekle(450);
+      if (zincirMi && i + 1 < adimlar.length) await bekle(Math.max(120, Math.min(520, Math.round(1400 / (drone.speed || 5)))));
     }
     if (myToken !== runToken) return;
     dec.textContent = zincirMi ? `ZİNCİR TAMAMLANDI: ${adimlar.length}/${adimlar.length} adım uygulandı.` : "ONAYLANDI: Komut tüm güvenlik katmanlarından geçti.";
@@ -693,10 +734,11 @@ function sendPreset(txt) { document.getElementById("cmdInput").value = txt; runC
 
 function kargoKomutCoz(metin) {
   const m = duzelt(metin);
-  if (trRe("buraya|burayı|burayi|bu\\s+noktaya").test(m) && trRe("işaret|isaret|işareti|isareti|nokta|bayrak|pin").test(m)) {
-    const es = m.match(/(?:buraya|burayı|burayi|bu\s+noktaya)\s+(.+?)\s+(?:olarak\s+)?(?:bırak|birak|koy|ekle|işaretle|yap|kaydet)(?![\p{L}\p{N}])/u);
-    const ham = (es ? es[1] : "x").replace(new RegExp("(?<![\\p{L}\\p{N}])(?:işareti|işaret|noktası|nokta|bayrak|pin)(?![\\p{L}\\p{N}])", "gu"), "").trim();
-    if (ham) return { eylem: "isaret_birak", ad: ham.includes(" ") ? ham : `işaret ${ham}` };
+  const kargoVar = trRe("kutu|kutuyu|kargo|kargoyu|yük|yükü|paket|paketi|medikal|cisim|nesne|al|alıp|alip|götür|gotur|taşı|tasi|teslim").test(m);
+  if (!kargoVar && trRe("işaret|isaret|işareti|isareti|nokta|bayrak|pin").test(m) && trRe("bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet").test(m)) {
+    const temiz = m.replace(new RegExp("(?<![\\p{L}\\p{N}])(?:buraya|burayı|burayi|bu\\s+noktaya|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrak|pin)(?![\\p{L}\\p{N}])", "giu"), " ").replace(/\s+/g, " ").trim();
+    const ad = temiz ? (temiz.includes(" ") ? temiz : `işaret ${temiz}`) : yeniIsaretAdi();
+    return { eylem: "isaret_birak", ad };
   }
   const kBul = (s) => {
     if (s.includes("medikal") || s.includes("paket")) return "medikal paket";
@@ -760,9 +802,10 @@ async function kargoUygula(text, k, myToken = runToken) {
     const kac = kacinmaRotasi({x: drone.x, y: drone.y}, hedef, drone.alt);
     for (const pt of (kac.rota || [hedef])) {
       if (myToken !== runToken) return false;
+      drone.gorunurYon = hareketYonu({x: drone.x, y: drone.y}, pt, drone.gorunurYon);
       drone.x = pt.x; drone.y = pt.y; drone.path.push({x: pt.x, y: pt.y});
       if (tasinanYuk) { kargolar[tasinanYuk].x = pt.x; kargolar[tasinanYuk].y = pt.y; }
-      drawRadar(); await bekle(340);
+      drawRadar(); await bekle(Math.max(90, Math.min(450, Math.round(1150 / (drone.speed || 5)))));
     }
     return myToken === runToken;
   };
@@ -794,6 +837,8 @@ function otonomKomutCoz(metin) {
   if (kay) return { eylem: "nokta_kaydet", ad: kay[1].replace(/\b(olarak|diye)\b/g, "").trim() };
   const git = m.match(/^(hedef\s+[\p{L}\p{N}]+|üs\s+[\p{L}\p{N}]+|us\s+[\p{L}\p{N}]+|nokta\s+[\p{L}\p{N}]+|işaret\s+[\p{L}\p{N}]+)(?:\s*(?:ya|ye|a|e))?\s+(?:geri\s+)?(?:dön|don|git)(?![\p{L}\p{N}])/u);
   if (git) return { eylem: "noktaya_git", ad: git[1].trim() };
+  const git2 = m.match(/^([\p{L}\p{N}]+)\s+(?:işaretine|isaretine|noktasına|noktasina)\s+(?:geri\s+)?(?:dön|don|git)(?![\p{L}\p{N}])/u);
+  if (git2) return { eylem: "noktaya_git", ad: `işaret ${git2[1].trim()}` };
   if (trRe("alanı|alani|bölgeyi|bolgeyi|alan|bölge|arama|tarama").test(m) && trRe("tara|tarama|taraması").test(m)) {
     const s = m.match(/\b(\d+)\b/); return { eylem: "alan_tara", boyut: Math.max(8, Math.min(30, s ? parseInt(s[1]) : 16)) };
   }
@@ -864,7 +909,9 @@ async function otonomUygula(text, otonom, myToken = runToken) {
   addLog(`OTONOM: ${ozet}`);
   for (const pt of rota) {
     if (myToken !== runToken) return;
-    drone.x = pt.x; drone.y = pt.y; drone.path.push({x: pt.x, y: pt.y}); drawRadar(); await bekle(180);
+    drone.gorunurYon = hareketYonu({x: drone.x, y: drone.y}, pt, drone.gorunurYon);
+    drone.x = pt.x; drone.y = pt.y; drone.path.push({x: pt.x, y: pt.y}); drawRadar();
+    await bekle(Math.max(80, Math.min(360, Math.round(900 / (drone.speed || 5)))));
   }
   if (myToken !== runToken) return;
   dec.textContent = `OTONOM GÖREV TAMAMLANDI: ${ozet}`;
@@ -880,7 +927,7 @@ function setMode(m) {
 function updateModeUI() { ["GUIDED","LOITER","RTL"].forEach(m => document.getElementById("m-"+m).classList.toggle("btn-active", drone.mode === m)); }
 function resetDrone() {
   runToken++; busy = false;
-  drone = { x:0, y:0, alt:0, yaw:0, speed:5, mode:"GUIDED", path:[{x:0, y:0}] };
+  drone = { x:0, y:0, alt:0, yaw:0, gorunurYon:0, speed:5, mode:"GUIDED", path:[{x:0, y:0}] };
   ghostPath = null; kargolariKur();
   konumHafizasi = { "işaret b": { x: -6.0, y: 14.0, alt: 0 }, "işaret c": { x: 18.0, y: 10.0, alt: 0 } };
   updateModeUI(); drawRadar(); addLog("Simülasyon ve kargolar sıfırlandı.");
@@ -954,14 +1001,15 @@ function drawRadar() {
   }
   ctx.fillStyle = dark ? "#8E8E93" : "#86868B"; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill();
   const dx = cx + drone.y*scale, dy = cy - drone.x*scale;
-  ctx.save(); ctx.translate(dx, dy); ctx.rotate(drone.yaw * Math.PI / 180);
+  const gYon = drone.gorunurYon !== undefined ? drone.gorunurYon : drone.yaw;
+  ctx.save(); ctx.translate(dx, dy); ctx.rotate(gYon * Math.PI / 180);
   ctx.fillStyle = drone.alt > 0 ? (dark ? "#30D158" : "#1D1D1F") : "#8E8E93";
   ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(8,9); ctx.lineTo(0,5); ctx.lineTo(-8,9); ctx.closePath(); ctx.fill();
   ctx.restore();
 
   document.getElementById("tAlt").textContent = drone.alt.toFixed(1) + " m";
   document.getElementById("tDist").textContent = Math.hypot(drone.x, drone.y).toFixed(1) + " m";
-  document.getElementById("tYaw").textContent = Math.round(drone.yaw) + "°";
+  document.getElementById("tYaw").textContent = Math.round(gYon) + "°";
   document.getElementById("tMode").textContent = `${drone.mode} · ${drone.speed}`;
   const ab = document.getElementById("armBadge");
   ab.textContent = drone.alt > 0 ? "ARMED · HAVADA" : "DISARMED · YERDE";

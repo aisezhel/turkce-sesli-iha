@@ -107,6 +107,7 @@ def duzelt(metin):
         else:
             cikti.append(k); i += 1
     sonuc = " ".join(cikti).strip()
+    sonuc = re.sub(r"\btam\s+tur\b", "360 derece", sonuc)
     if hiz_baglami:
         sonuc = re.sub(
             r"\b(hızı|hızını|hız)\s+(\d+)(?:\s+(?:a|e|ya|ye))?\s+(çıkar|çıkart|düşür|indir|ayarla|getir)\b",

@@ -69,8 +69,9 @@ def suru_komut_ayristir(metin, filo=None):
 
 def suru_gorev_paylastir(metin, filo=None):
     """
-    Tek cümledeki çoklu İHA görevlerini parçalar ve her İHA'ya atar (Multi-Agent Task Allocation).
-    Örn: 'alfa kutu a yı al ve b işaretine götür, bravo alanı tara, charlie 10 metre ileri git'
+    Tek cümledeki çoklu İHA görevlerini ve sıralı zincirleri parçalar ('ve / sonra / ardından' dâhil).
+    Örn: '10 metre kalk ve 20 metre ileri git' veya
+         'alfa kutu a yı al ve b işaretine götür, bravo alanı tara, charlie 10 metre ileri git'
     Aynı kargo kutusu birden fazla İHA'ya atanmaya çalışılırsa çakışma hatası döner.
     Döner: (gorevler_listesi, hata_veya_None)
     """
@@ -79,15 +80,34 @@ def suru_gorev_paylastir(metin, filo=None):
     if not temiz:
         return [], "Boş sürü komutu"
 
-    # Yalnızca yeni bir çağrı kodundan önce gelen virgül/noktalı virgül/bağlaçtan böl
-    cagri_desen = "|".join(CAGRI_VARYANT.get(k, re.escape(k)) for k in aktif_filo)
-    bol_re = re.compile(rf"(?:[;,]\s*|\s+(?:ve|sonra|ardından)\s+)(?=(?:{cagri_desen})\b)", re.IGNORECASE)
-    parcalar = [p.strip(" ,.!?") for p in bol_re.split(temiz) if p.strip(" ,.!?")]
+    # Kargo taşıma içindeki 'al ve ... götür' bağlacını koru
+    korumali = re.sub(
+        r"((?:al|alıp|alip|topla|yakala)\s+)ve(\s+[^,;]*?(?:götür|gotur|taşı|tasi|teslim|bırak|birak))",
+        r"\1KARGOBAGLACI\2",
+        temiz,
+        flags=re.IGNORECASE,
+    )
+    cagri_desen = "|".join(CAGRI_VARYANT.get(k, rf"\b{re.escape(k)}\b") for k in aktif_filo)
+    bol_re = re.compile(
+        rf"(?:;\s*|,\s*(?={cagri_desen}|\b(?:tüm|tum|sürü|suru|kalk|in|ileri|geri|sağ|sol|dön|ters|yüksel|alçal|hız|yavaşla|hızlan|bekle|eve|alan|çember|kutu|işaret|formasyon)\b)|[\s,]*(?:\b(?:ve\s+sonra|ve\s+ardından|daha\s+sonra|ardından|ardindan|sonra|en\s+son|son\s+olarak|sonunda|ve)\b)[\s,]*)",
+        re.IGNORECASE,
+    )
+    parcalar = [
+        p.replace("KARGOBAGLACI", "ve").strip(" ,.!?;")
+        for p in bol_re.split(korumali)
+        if p and p.strip(" ,.!?;")
+    ]
 
     gorevler = []
     atanan_kargolar = {}
+    son_hedefler = None
     for parca in parcalar:
+        acik_cagri = bool(re.search(rf"(?:{cagri_desen}|\btüm\b|\btum\b|\bsürü\b|\bsuru\b|\bhepsi\b)", parca, re.IGNORECASE))
         hedefler, icerik = suru_komut_ayristir(parca, filo=aktif_filo)
+        if not acik_cagri and son_hedefler:
+            hedefler = list(son_hedefler)
+        elif acik_cagri and hedefler:
+            son_hedefler = list(hedefler)
         if not hedefler or icerik is None:
             continue
         if icerik["tip"] == "kargo":

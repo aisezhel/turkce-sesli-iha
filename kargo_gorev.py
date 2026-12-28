@@ -154,19 +154,27 @@ def kargo_komut_coz(metin, durum=None, hafiza_dosya=HAFIZA_DOSYASI):
     durum = durum or kargo_durumu_yukle()
     isaretler = tum_isaretleri_getir(hafiza_dosya)
 
-    # 1) İşaret Bırakma (Waypoint): "buraya b işareti bırak", "burayı işaret d olarak bırak", "buraya nokta x koy"
-    if re.search(r"\b(buraya|burayı|burayi|bu noktaya|bu noktayı|mevcut konuma)\b", m) and re.search(
-        r"\b(işaret|isaret|işareti|isareti|işaretle|isaretle|nokta|pin|bayrak)\b", m
+    # 1) İşaret Bırakma (Waypoint): "buraya b işareti bırak", "işaret d bırak", "d işareti bırak", "işaret bırak"
+    kargo_kelimesi_var = re.search(
+        r"\b(kutu|kutuyu|kargo|kargoyu|yük|yuk|yükü|yuku|paket|paketi|medikal|cisim|nesne|al|alıp|alip|götür|gotur|taşı|tasi|teslim)\b",
+        m,
+    )
+    if (
+        not kargo_kelimesi_var
+        and re.search(r"\b(işaret|isaret|işareti|isareti|işaretle|isaretle|nokta|pin|bayrak)\b", m)
+        and re.search(r"\b(bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet)\b", m)
     ):
-        es = re.search(
-            r"(?:buraya|burayı|burayi|bu noktaya|bu noktayı|mevcut konuma)\s+(.+?)\s+(?:olarak\s+)?(?:bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet)\b",
+        temiz_ad = re.sub(
+            r"\b(buraya|burayı|burayi|bu\s+noktaya|bu\s+noktayı|mevcut\s+konuma|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrağı|bayragi|bayrak|pin|konumu)\b",
+            " ",
             m,
         )
-        ham_ad = es.group(1) if es else "işaret x"
-        temiz_ad = re.sub(r"\b(işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrağı|bayragi|pin|konumu)\b", "", ham_ad).strip()
+        temiz_ad = re.sub(r"\s+", " ", temiz_ad).strip()
         if temiz_ad:
             ad = f"işaret {temiz_ad}" if len(temiz_ad.split()) == 1 else temiz_ad
-            return {"eylem": "isaret_birak", "ad": ad}
+        else:
+            ad = next((f"işaret {h}" for h in ("d", "e", "f", "g", "h") if f"işaret {h}" not in isaretler), f"işaret {len(isaretler) + 1}")
+        return {"eylem": "isaret_birak", "ad": ad}
 
     # 2) Uçtan Uca Kargo Taşıma (Pick-and-Place):
     # "kutu a'yı al ve b işaretine götür", "hedef a'yı a konumundan b konumuna götür", "medikal paketi alıp c noktasına bırak"

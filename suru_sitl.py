@@ -24,8 +24,8 @@ import sys
 import time
 from pymavlink import mavutil
 
-from ucus import baglan, yukseklik, konum, mevcut_mod, kalk, konuma_git, don, in_, irtifa_bekle, hedef_konum_bekle, yere_inene_kadar_bekle
-from suru_kontrol import suru_komut_ayristir, formasyon_hedefleri, suru_guvenli_rotalar, suru_carpisma_denetle
+from ucus import baglan, yukseklik, konum, mevcut_mod, kalk, konuma_git, don, hiz_ayarla, in_, irtifa_bekle, hedef_konum_bekle, yere_inene_kadar_bekle
+from suru_kontrol import suru_komut_ayristir, suru_gorev_paylastir, formasyon_hedefleri, suru_guvenli_rotalar, suru_carpisma_denetle
 from komut import YASAKLI_BOLGELER, MAX_YARICAP, ENGEL_PAYI
 
 SIM_SCRIPT = os.path.expanduser("~/ardupilot/Tools/autotest/sim_vehicle.py")
@@ -159,10 +159,26 @@ class CokluSitlSuru:
 
     def komut_uygula(self, metin):
         adlar = list(self.baglantilar.keys())
+        gorevler, hata = suru_gorev_paylastir(metin, filo=adlar)
+        if hata:
+            return False, hata
+        if len(gorevler) > 1:
+            mesajlar = []
+            for g in gorevler:
+                ok_g, msg_g = self._tek_gorev_uygula(g["hedefler"], g["gorev"])
+                mesajlar.append(msg_g)
+                if not ok_g:
+                    return False, " · ".join(mesajlar)
+            return True, " · ".join(mesajlar)
+        if len(gorevler) == 1:
+            return self._tek_gorev_uygula(gorevler[0]["hedefler"], gorevler[0]["gorev"])
         hedefler, icerik = suru_komut_ayristir(metin, filo=adlar)
         if not hedefler or icerik is None:
             return False, "Geçersiz sürü komutu."
+        return self._tek_gorev_uygula(hedefler, icerik)
 
+    def _tek_gorev_uygula(self, hedefler, icerik):
+        adlar = list(self.baglantilar.keys())
         tip = icerik["tip"]
         k_metin = icerik.get("metin", "")
 
@@ -196,10 +212,27 @@ class CokluSitlSuru:
             ok_sep, gercek_min, _ = suru_carpisma_denetle(son_konum)
             return (all(sonuclar) and ok_sep), f"{icerik['sekil'].upper()} formasyonu tamamlandı | İHA-arası min mesafe: {gercek_min} m (güvenli={ok_sep})"
 
+        if tip == "komut" and any(k in k_metin for k in ("hız", "hiz", "yavaşla", "yavasla", "hızlan", "hizlan")):
+            import re
+            s = re.search(r"\b(\d+)\b", k_metin)
+            yeni_hiz = int(s.group(1)) if s else (2 if ("yavaş" in k_metin or "yavas" in k_metin) else 6)
+            if not (1 <= yeni_hiz <= 10):
+                return False, f"Hız sınır dışı (1-10 m/s): {yeni_hiz}"
+            for a in hedefler:
+                hiz_ayarla(self.baglantilar[a], yeni_hiz)
+            return True, f"{', '.join(a.upper() for a in hedefler)} hızı {yeni_hiz} m/s yapıldı."
+
         if tip == "komut" and ("dön" in k_metin or "don" in k_metin):
             import re
             s = re.search(r"\b(\d+)\b", k_metin)
-            aci = int(s.group(1)) if s else 90
+            if s:
+                aci = int(s.group(1))
+            elif any(w in k_metin for w in ("ters", "geri", "arkana", "arkaya")):
+                aci = 180
+            elif "tam tur" in k_metin:
+                aci = 360
+            else:
+                aci = 90
             yon = "sol" if "sol" in k_metin else "sag"
             for a in hedefler:
                 don(self.baglantilar[a], aci, yon)

@@ -198,7 +198,7 @@ flowchart TB
   - Harita işaretleri (`"buraya d işareti bırak"`) ile ağırlıklı fiziksel kargo kutuları (`Kutu A · 0.45 kg`, `Kutu B · 0.35 kg`, `Medikal Paket · 0.60 kg`) ayrılmıştır.
   - `"kutu a'yı al ve b işaretine götür"` komutu 3B kule kaçınmalı alma + teslimat rotasını planlar, kıskaç dolu/boş güvenlik kilidini ve yük ağırlığına duyarlı Dinamik Enerji Bütçesini (`enerji_butce.py`) doğrular ve ArduPilot'a standart `MAV_CMD_DO_GRIPPER` (`GRAB` / `RELEASE`) komutu gönderir. 3D Gazebo pistine renkli kargo kutuları ve yeşil bırakma alanları eklenmiştir.
 - **Havada Anlık Sesli Acil Kesme (`acil_kesici.py` + `sesli_ucus.py --havada-dinle`):** Uzun zincirleme, SAR veya kargo görevleri yürütülürken arka planda `Model C` (sıfır disk I/O, ~200 ms) yalnızca `bekle / eve_don / in` sınıflarını izler ve yüksek güven (`>= 0.90`) yakaladığında `threading.Event` ile uçuşu anında keser.
-- **Otomatik Birim Testleri ve Sürekli Entegrasyon (`test_sistem.py` + `qa_web_test.js` + GitHub Actions CI):** Her commit sonrası PyTorch yüklenmeden **`43 / 43`** Python birim/güvenlik/çoklu-görev/kargo/döngü/biyometri/ONNX testi (`< 1 sn`) ve **`58 / 58`** web arayüzü + çoklu görev doğrulama testi çalıştırılmaktadır.
+- **Otomatik Birim Testleri ve Sürekli Entegrasyon (`test_sistem.py` + `qa_web_test.js` + GitHub Actions CI):** Her commit sonrası PyTorch yüklenmeden **`43 / 43`** Python birim/güvenlik/çoklu-görev/kargo/döngü/biyometri/ONNX testi (`< 1 sn`) ve **`73 / 73`** web arayüzü + çoklu görev doğrulama testi çalıştırılmaktadır.
 
 ---
 

@@ -154,9 +154,10 @@ const ENGELLER = [
   { ad: "Kuzey Kulesi", x: 11.0, y: 0.0, r: 3.0, maxH: 25.0 },
   { ad: "Doğu Yasaklı", x: 0.0, y: 12.0, r: 3.0, maxH: 25.0 }
 ];
-const MAX_R = 50, PAY = 1.5, MIN_SEP = 3.5, MIN_ALT = 2, MAX_ALT = 30, MAX_STEP = 20, MAX_IHA = 6, MAX_TEKRAR = 10;
+const MAX_R = 50, PAY = 1.5, MIN_SEP = 3.5, MIN_ALT = 2, MAX_ALT = 30, MAX_STEP = 20, MIN_HIZ = 1, MAX_HIZ = 10, MAX_IHA = 6, MAX_TEKRAR = 10;
 const BIR = {bir:1, iki:2, üç:3, uc:3, dört:4, dort:4, beş:5, bes:5, altı:6, alti:6, yedi:7, sekiz:8, dokuz:9};
 const ON = {on:10, yirmi:20, otuz:30, kırk:40, kirk:40, elli:50, altmış:60, altmis:60, yetmiş:70, yetmis:70, seksen:80, doksan:90};
+const EKLI_SAYI = {bire:1, ikiye:2, üçe:3, uce:3, dörde:4, dorde:4, beşe:5, bese:5, altıya:6, altiya:6, yediye:7, sekize:8, dokuza:9, ona:10};
 const EKSTRA_ADLAR = ["Delta", "Echo", "Foxtrot", "Golf", "Hotel"];
 const EKSTRA_RENKLER = ["#EA580C", "#0891B2", "#DB2777", "#CA8A04", "#4F46E5"];
 const EKSTRA_KONUMLAR = [{x:-14,y:0}, {x:-14,y:-12}, {x:-14,y:12}, {x:-20,y:-6}, {x:-20,y:6}];
@@ -179,26 +180,42 @@ function anahtarYap(ad) {
 }
 
 function turkceDuzelt(metin) {
-  let m = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().replace(/[^\p{L}\p{N}\s,]/gu, " ");
+  let m = metin.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase().replace(/[^\p{L}\p{N}\s,;]/gu, " ");
   const kel = m.trim().split(/\s+/).filter(Boolean);
+  const hizBaglami = kel.some(k => k.replace(/[,;]/g, "").startsWith("hız") || k.replace(/[,;]/g, "").startsWith("hiz"));
   const out = [];
   let i = 0;
   while (i < kel.length) {
-    const w = kel[i].replace(/,/g, "");
+    const w = kel[i].replace(/[,;]/g, "");
+    if (hizBaglami && w in EKLI_SAYI) { out.push(String(EKLI_SAYI[w])); i++; continue; }
     if (w in BIR || w in ON || w === "yüz" || w === "yuz") {
       let top = 0, ak = 0, j = i;
       while (j < kel.length) {
-        const k = kel[j].replace(/,/g, "");
+        const k = kel[j].replace(/[,;]/g, "");
         if (k === "yüz" || k === "yuz") { top += (ak || 1) * 100; ak = 0; j++; }
         else if (k in ON) { ak += ON[k]; j++; }
         else if (k in BIR) { ak += BIR[k]; j++; }
         else break;
       }
-      out.push(String(top + ak));
+      const sonNokt = kel[j - 1].endsWith(",") ? "," : (kel[j - 1].endsWith(";") ? ";" : "");
+      out.push(String(top + ak) + sonNokt);
       i = j;
     } else { out.push(kel[i]); i++; }
   }
   return out.join(" ");
+}
+
+function hareketYonu(p1, p2, varsayilan) {
+  const dx = p2.x - p1.x, dy = p2.y - p1.y;
+  if (Math.hypot(dx, dy) < 0.05) return varsayilan;
+  return ((Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360;
+}
+
+function yeniIsaretAdiUret() {
+  for (const h of ["d", "e", "f", "g", "h", "k", "m", "n"]) {
+    if (!(`işaret ${h}` in isaretler)) return `işaret ${h}`;
+  }
+  return `işaret ${Object.keys(isaretler).length + 1}`;
 }
 
 function gunlukEkle(komut, sonuc, ok) {
@@ -247,7 +264,7 @@ function ihaEkle(ozelAd) {
   for (const aday of EKSTRA_KONUMLAR) {
     if (keys.every(k => Math.hypot(suru[k].x - aday.x, suru[k].y - aday.y) >= MIN_SEP + 1.5)) { pt = aday; break; }
   }
-  suru[key] = { ad, renk, x: pt.x, y: pt.y, alt: 0, yaw: 0, yuk: null, path: [{x: pt.x, y: pt.y}], ev: {x: pt.x, y: pt.y}, temel: false };
+  suru[key] = { ad, renk, x: pt.x, y: pt.y, alt: 0, yaw: 0, gorunurYon: 0, speed: 5, yuk: null, path: [{x: pt.x, y: pt.y}], ev: {x: pt.x, y: pt.y}, temel: false };
   toggleAddBox(false);
   sekmeSec(key);
   durumYaz(`${ad} filoya eklendi (${pt.x}, ${pt.y}).`, "ok");
@@ -337,9 +354,9 @@ function sifirla() {
   runToken++; busy = false;
   seciliSekme = "hepsi";
   suru = {
-    alfa:    { ad:"Alfa",    renk:"#0071E3", x:0,  y:0,   alt:0, yaw:0, yuk:null, path:[{x:0,y:0}],    ev:{x:0,y:0},    temel:true },
-    bravo:   { ad:"Bravo",   renk:"#1E8E3E", x:-7, y:-10, alt:0, yaw:0, yuk:null, path:[{x:-7,y:-10}], ev:{x:-7,y:-10}, temel:true },
-    charlie: { ad:"Charlie", renk:"#AF52DE", x:-7, y:10,  alt:0, yaw:0, yuk:null, path:[{x:-7,y:10}],  ev:{x:-7,y:10},  temel:true }
+    alfa:    { ad:"Alfa",    renk:"#0071E3", x:0,  y:0,   alt:0, yaw:0, gorunurYon:0, speed:5, yuk:null, path:[{x:0,y:0}],    ev:{x:0,y:0},    temel:true },
+    bravo:   { ad:"Bravo",   renk:"#1E8E3E", x:-7, y:-10, alt:0, yaw:0, gorunurYon:0, speed:5, yuk:null, path:[{x:-7,y:-10}], ev:{x:-7,y:-10}, temel:true },
+    charlie: { ad:"Charlie", renk:"#AF52DE", x:-7, y:10,  alt:0, yaw:0, gorunurYon:0, speed:5, yuk:null, path:[{x:-7,y:10}],  ev:{x:-7,y:10},  temel:true }
   };
   kargoVeIsaretKur();
   durumYaz("Sürü, kargolar ve işaretler başlangıç konumuna sıfırlandı.", "");
@@ -380,16 +397,23 @@ function kuleKacin(p1, p2, alt) {
   return { rota: [p2], bilgi: "DOGRUDAN" };
 }
 
-function cagriKodlariCoz(norm) {
+function cagriKodlariBul(norm) {
   const keys = Object.keys(suru);
-  if (trRe("tüm|tum|bütün|butun|sürü|suru|hepsi|tümü|tumu").test(norm)) return keys;
+  if (trRe("tüm|tum|bütün|butun|sürü|suru|hepsi|tümü|tumu").test(norm)) return { hedefler: keys, acik: true };
   const bulunan = [];
   for (const k of keys) {
     const desen = VARYANT_HARITA[k] || k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (trRe(desen).test(norm)) bulunan.push(k);
   }
-  if (bulunan.length) return bulunan;
-  return seciliSekme === "hepsi" ? keys : (suru[seciliSekme] ? [seciliSekme] : keys);
+  if (bulunan.length) return { hedefler: bulunan, acik: true };
+  return { hedefler: seciliSekme === "hepsi" ? keys : (suru[seciliSekme] ? [seciliSekme] : keys), acik: false };
+}
+
+function cagriKodlariCoz(norm, mirasHedefler = null) {
+  const b = cagriKodlariBul(norm);
+  if (b.acik) return b.hedefler;
+  if (mirasHedefler && mirasHedefler.length) return mirasHedefler;
+  return b.hedefler;
 }
 
 function sayiCikar(norm, varsayilan) {
@@ -507,13 +531,26 @@ function ayirmaKoru(hedeflerXY) {
 }
 
 function cokluGorevBol(norm) {
+  // 'kutu a yı al ve b işaretine götür' içindeki 've' bağlacını koru
+  const korumali = norm.replace(
+    /((?:al|alıp|alip|topla|yakala)\s+)ve(\s+[^,;]*?(?:götür|gotur|taşı|tasi|teslim|bırak|birak))/giu,
+    "$1KARGOBAGLACI$2"
+  );
   const keys = Object.keys(suru);
   const cagriStr = keys.map(k => VARYANT_HARITA[k] || k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const bolRe = new RegExp(`(?:[;,]\\s*|\\s+(?:ve|sonra|ardından)\\s+)(?=(?:${cagriStr})(?![\\p{L}\\p{N}]))`, "giu");
-  return norm.split(bolRe).map(p => p.replace(/^[,\s]+|[,\s]+$/g, "")).filter(Boolean);
+  const eylemStr = "tüm|tum|sürü|suru|hepsi|kalk|havalan|in|iniş|ileri|geri|sağ|sol|dön|ters|arkana|arkaya|yüksel|alçal|hız|yavaş|bekle|eve|başlangıca|alan|çember|kutu|yükü|işaret|buraya|formasyon|v\\s|üçgen|çizgi|sırayla|önce|arka\\s+arkaya";
+  const bolRe = new RegExp(
+    `(?:;\\s*|,\\s*(?=(?:${cagriStr}|${eylemStr})(?![\\p{L}\\p{N}]))|[\\s,]*(?<![\\p{L}\\p{N}])(?:ve\\s+sonra|ve\\s+ardından|daha\\s+sonra|ondan\\s+sonra|ardından|ardindan|sonrasında|sonra|en\\s+son|son\\s+olarak|sonunda|ve)(?![\\p{L}\\p{N}])[\\s,]*)`,
+    "giu"
+  );
+  return korumali
+    .split(bolRe)
+    .map(p => p.replace(/KARGOBAGLACI/g, "ve").replace(/^[,\s;]+|[,\s;]+$/g, "").trim())
+    .map(p => p.replace(/^(?:(?:sırayla|sirayla|sırasıyla|ilk\s+önce|öncelikle|önce|en\s+son|son\s+olarak|sonunda)\s+)+/iu, "").trim())
+    .filter(Boolean);
 }
 
-async function tekParcaYurut(parca, myToken) {
+async function tekParcaYurut(parca, myToken, mirasHedefler = null) {
   // Tekrar/döngü desteği ("alfa 2 defa 10 metre sola git")
   const tekMatch = parca.match(/(\d+)\s*(?:defa|kez|kere|sefer)\s+(.+)$/i);
   if (tekMatch) {
@@ -524,7 +561,7 @@ async function tekParcaYurut(parca, myToken) {
     let son = { ok: true, msg: "" };
     for (let i = 0; i < n; i++) {
       if (myToken !== runToken) return { ok: false, msg: "İptal edildi." };
-      son = await tekParcaYurut(temizGovde, myToken);
+      son = await tekParcaYurut(temizGovde, myToken, mirasHedefler);
       if (!son.ok) return son;
       if (son.plan) {
         const bitti = await planAnimasyonuYurut(son.plan, myToken);
@@ -534,14 +571,16 @@ async function tekParcaYurut(parca, myToken) {
     return { ok: true, msg: `${n}x tekrar tamamlandı: ${son.msg}` };
   }
 
-  const hedefler = cagriKodlariCoz(parca);
+  const hedefler = cagriKodlariCoz(parca, mirasHedefler);
   const adlar = hedefler.map(k => suru[k].ad).join(", ");
 
-  // İşaret bırakma
-  if (trRe("buraya|burayı|burayi|bu\\s+noktaya").test(parca) && trRe("işaret|isaret|işareti|nokta|pin|bayrak").test(parca)) {
-    const es = parca.match(/(?:buraya|burayı|burayi|bu\s+noktaya)\s+(.+?)\s+(?:olarak\s+)?(?:bırak|birak|koy|ekle|işaretle|yap|kaydet)/u);
-    const ham = (es ? es[1] : "x").replace(new RegExp("(?<![\\p{L}\\p{N}])(?:işareti|işaret|noktası|nokta|bayrak|pin)(?![\\p{L}\\p{N}])", "gu"), "").trim();
-    const ad = ham.includes(" ") ? ham : `işaret ${ham}`;
+  // İşaret bırakma ("işaret d bırak", "d işareti bırak", "buraya d işareti bırak", "işaret bırak")
+  const kargoKelimesiVar = trRe("kutu|kutuyu|kargo|kargoyu|yük|yükü|paket|paketi|medikal|cisim|nesne|al|alıp|alip|götür|gotur|taşı|tasi|teslim").test(parca);
+  if (!kargoKelimesiVar && trRe("işaret|isaret|işareti|isareti|nokta|pin|bayrak").test(parca) && trRe("bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet").test(parca)) {
+    const keys = Object.keys(suru);
+    const cagriTemiz = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(k => VARYANT_HARITA[k] || k).join("|")}|buraya|burayı|burayi|bu\\s+noktaya|olarak|diye|bırak|birak|koy|ekle|işaretle|isaretle|yap|kaydet|işareti|isareti|işaret|isaret|noktası|noktasi|nokta|bayrak|pin)(?![\\p{L}\\p{N}])`, "giu");
+    const temizAd = parca.replace(cagriTemiz, " ").replace(/\s+/g, " ").trim();
+    const ad = temizAd ? (temizAd.includes(" ") ? temizAd : `işaret ${temizAd}`) : yeniIsaretAdiUret();
     const u = suru[hedefler[0]];
     isaretler[ad] = { x: u.x, y: u.y };
     return { ok: true, msg: `${u.ad} konumuna '${ad}' işareti bırakıldı (${u.x}, ${u.y}).` };
@@ -566,13 +605,50 @@ async function tekParcaYurut(parca, myToken) {
   const yerdekiler = hedefler.filter(k => suru[k].alt < 1);
   if (yerdekiler.length) return { ok: false, msg: `Güvenlik engeli: ${yerdekiler.map(k => suru[k].ad).join(", ")} yerde. Önce kalkış komutu verin.` };
 
-  // Dönüş / Yüksel / Alçal
-  if (trRe("dön|don|çevir|cevir|derece").test(parca) && !trRe("eve\\s+dön|eve\\s+don|başlangıca\\s+dön").test(parca)) {
-    const aci = sayiCikar(parca, 90);
+  // Hız ayarı ("hızı 5 yap", "hızı ona çıkar", "yavaşla", "hızlan")
+  if (trRe("hız|hızı|hızını|hiz|hizi|yavaşla|yavasla|hızlan|hizlan").test(parca)) {
+    let yeniHiz = sayiCikar(parca, null);
+    if (yeniHiz === null) yeniHiz = trRe("yavaşla|yavasla|düşür|dusur|indir").test(parca) ? 2 : 6;
+    if (yeniHiz < MIN_HIZ || yeniHiz > MAX_HIZ) return { ok: false, msg: `Güvenlik engeli: Hız ${MIN_HIZ}-${MAX_HIZ} m/s aralığında olmalıdır (istenen: ${yeniHiz} m/s).` };
+    hedefler.forEach(k => { suru[k].speed = yeniHiz; });
+    return { ok: true, msg: `${adlar} uçuş hızı ${yeniHiz} m/s olarak ayarlandı.` };
+  }
+
+  // Kayıtlı işarete git / dön ("işaret d ye git", "b işaretine dön")
+  if (!kargoKelimesiVar && trRe("işaret|isaret|işaretine|isaretine|hedef").test(parca) && trRe("git|dön|don|uç|uc").test(parca)) {
+    const hAd = isaretBul(parca);
+    if (hAd && isaretler[hAd]) {
+      const hPt = isaretler[hAd];
+      const hedeflerXY = {};
+      hedefler.forEach(k => { hedeflerXY[k] = { x: hPt.x, y: hPt.y }; });
+      const duz = ayirmaKoru(hedeflerXY);
+      const plan = {};
+      for (const k of Object.keys(duz)) {
+        const kac = kuleKacin({ x: suru[k].x, y: suru[k].y }, duz[k], suru[k].alt);
+        if (!kac.rota) return { ok: false, msg: `Güvenlik engeli (${suru[k].ad}): ${kac.sebep}` };
+        plan[k] = { rota: kac.rota };
+      }
+      return { ok: true, plan, msg: `${adlar} '${hAd}' noktasına yönlendirildi.` };
+    }
+  }
+
+  // Dönüş (ters dön / geri dön / arkana dön -> 180°, tam tur -> 360°, diğerleri sayı veya 90°)
+  if (trRe("dön|don|çevir|cevir|derece").test(parca) && !trRe("eve\\s+dön|eve\\s+don|başlangıca\\s+dön|baslangica\\s+don|üsse\\s+dön|usse\\s+don").test(parca)) {
+    let aci = sayiCikar(parca, null);
+    if (aci === null) {
+      if (trRe("tam\\s+tur|tam\\s+daire").test(parca)) aci = 360;
+      else if (trRe("ters|tersine|geri|arkana|arkaya|yüzünü|yuzunu").test(parca)) aci = 180;
+      else aci = 90;
+    }
     if (aci <= 0 || aci > 360) return { ok: false, msg: `Güvenlik engeli: Dönüş açısı 1-360 derece arasında olmalıdır (istenen: ${aci}°).` };
     const solMu = trRe("sol|sola").test(parca);
-    hedefler.forEach(k => { suru[k].yaw = (suru[k].yaw + (solMu ? -aci : aci) + 360) % 360; });
-    return { ok: true, msg: `${adlar} ${aci}° ${solMu ? "sola" : "sağa"} döndü.` };
+    hedefler.forEach(k => {
+      const baz = suru[k].gorunurYon !== undefined ? suru[k].gorunurYon : suru[k].yaw;
+      const yeni = (baz + (solMu ? -aci : aci) + 360) % 360;
+      suru[k].yaw = yeni;
+      suru[k].gorunurYon = yeni;
+    });
+    return { ok: true, msg: aci === 180 ? `${adlar} ters yöne (180°) döndü.` : `${adlar} ${aci}° ${solMu ? "sola" : "sağa"} döndü.` };
   }
   if (trRe("yüksel|yuksel|çık|cik").test(parca)) {
     const m = sayiCikar(parca, 5);
@@ -695,38 +771,69 @@ async function tekParcaYurut(parca, myToken) {
   return { ok: true, plan, msg: aciklama };
 }
 
+function rotaAraAdimla(bas, rota) {
+  const detay = [];
+  let cur = { x: bas.x, y: bas.y };
+  for (let wi = 0; wi < rota.length; wi++) {
+    const hedef = rota[wi];
+    const dist = Math.hypot(hedef.x - cur.x, hedef.y - cur.y);
+    const parca = Math.max(1, Math.min(8, Math.ceil(dist / 5)));
+    for (let p = 1; p <= parca; p++) {
+      const t = p / parca;
+      detay.push({
+        x: Number((cur.x + (hedef.x - cur.x) * t).toFixed(1)),
+        y: Number((cur.y + (hedef.y - cur.y) * t).toFixed(1)),
+        sonMu: p === parca,
+        wpIdx: wi,
+      });
+    }
+    cur = hedef;
+  }
+  return detay;
+}
+
 async function planAnimasyonuYurut(planlar, myToken) {
   const keys = Object.keys(planlar);
-  const maks = Math.max(...keys.map(k => (planlar[k].rota || []).length), 0);
+  const detayli = {};
+  for (const k of keys) {
+    const r = planlar[k].rota || [];
+    detayli[k] = r.length ? rotaAraAdimla({ x: suru[k].x, y: suru[k].y }, r) : [];
+  }
+  const maks = Math.max(...keys.map(k => detayli[k].length), 0);
+  const ortHiz = keys.length ? keys.reduce((t, k) => t + (suru[k].speed || 5), 0) / keys.length : 5;
+  const adimMs = Math.max(35, Math.min(220, Math.round(450 / ortHiz)));
   for (let s = 0; s < maks; s++) {
     if (myToken !== runToken) return false;
     for (const k of keys) {
-      const p = planlar[k], r = p.rota || [];
-      if (!r.length) continue;
-      const idx = Math.min(s, r.length - 1);
-      const pt = r[idx];
-      suru[k].x = Number(pt.x.toFixed(1));
-      suru[k].y = Number(pt.y.toFixed(1));
+      const p = planlar[k], adimlar = detayli[k];
+      if (!adimlar.length || s >= adimlar.length) continue;
+      const pt = adimlar[s];
+      const onceki = { x: suru[k].x, y: suru[k].y };
+      if (Math.hypot(pt.x - onceki.x, pt.y - onceki.y) >= 0.05) {
+        suru[k].gorunurYon = hareketYonu(onceki, pt, suru[k].gorunurYon);
+      }
+      suru[k].x = pt.x;
+      suru[k].y = pt.y;
       suru[k].path.push({ x: suru[k].x, y: suru[k].y });
       if (suru[k].yuk && kargolar[suru[k].yuk]) {
         kargolar[suru[k].yuk].x = suru[k].x;
         kargolar[suru[k].yuk].y = suru[k].y;
       }
-      if (p.alKargo && s === p.alIdx) {
+      if (p.alKargo && pt.sonMu && pt.wpIdx === p.alIdx) {
         suru[k].yuk = p.alKargo;
       }
-      if (p.birak && s === r.length - 1 && suru[k].yuk) {
+      if (p.birak && s === adimlar.length - 1 && suru[k].yuk) {
         kargolar[suru[k].yuk].x = suru[k].x;
         kargolar[suru[k].yuk].y = suru[k].y;
         suru[k].yuk = null;
       }
     }
     ciz();
-    await new Promise(r => setTimeout(r, 240));
+    await new Promise(r => setTimeout(r, adimMs));
   }
   if (myToken !== runToken) return false;
   for (const k of keys) {
-    if (planlar[k].bitisInis) { suru[k].alt = 0; suru[k].yaw = 0; }
+    if (planlar[k].bitisInis) { suru[k].alt = 0; suru[k].yaw = 0; suru[k].gorunurYon = 0; }
   }
   return true;
 }
@@ -741,19 +848,23 @@ async function calistir() {
     const norm = turkceDuzelt(raw);
     const parcalar = cokluGorevBol(norm);
 
-    // Çoklu İHA eşzamanlı görev paylaşımı (Multi-Agent Task Allocation)
+    // Çoklu İHA eşzamanlı görev paylaşımı ve sıralı zincir yürütümü
     const birlesikPlan = {};
     const mesajlar = [];
     const atananKargolar = new Set();
+    let sonHedefler = null;
 
     for (const p of parcalar) {
-      const adayHedefler = cagriKodlariCoz(p);
+      const bul = cagriKodlariBul(p);
+      const adayHedefler = bul.acik ? bul.hedefler : (sonHedefler || bul.hedefler);
+      if (bul.acik) sonHedefler = bul.hedefler;
+
       if (adayHedefler.some(k => birlesikPlan[k])) {
         const bitti = await planAnimasyonuYurut(birlesikPlan, myToken);
         if (!bitti) return;
         for (const k of Object.keys(birlesikPlan)) delete birlesikPlan[k];
       }
-      const res = await tekParcaYurut(p, myToken);
+      const res = await tekParcaYurut(p, myToken, adayHedefler);
       if (!res.ok) {
         durumYaz(res.msg, "err");
         gunlukEkle(raw, res.msg, false);
@@ -792,7 +903,8 @@ function ciz() {
     const secili = seciliSekme === k;
     const silBtn = u.temel ? "" : `<button class="uav-del" title="Filodan çıkar" onclick="ihaSil('${k}', event)">×</button>`;
     const yukNot = u.yuk && kargolar[u.yuk] ? `<br/>Yük: ${kargolar[u.yuk].ad}` : "";
-    return `<div class="uav ${secili ? 'active' : ''}" onclick="sekmeSec('${k}')"><div class="uav-top"><b style="color:${u.renk}">${u.ad}</b>${silBtn}</div>İrtifa: ${u.alt} m · Yön: ${Math.round(u.yaw)}°<br/>Konum: (${u.x}, ${u.y})${yukNot}</div>`;
+    const gYon = u.gorunurYon !== undefined ? u.gorunurYon : u.yaw;
+    return `<div class="uav ${secili ? 'active' : ''}" onclick="sekmeSec('${k}')"><div class="uav-top"><b style="color:${u.renk}">${u.ad}</b>${silBtn}</div>İrtifa: ${u.alt} m · Yön: ${Math.round(gYon)}° · Hız: ${u.speed || 5} m/s<br/>Konum: (${u.x}, ${u.y})${yukNot}</div>`;
   }).join("");
 
   let minD = 999;
@@ -872,7 +984,7 @@ function ciz() {
     const dx = cx + u.y * scale, dy = cy - u.x * scale;
     ctx.save();
     ctx.translate(dx, dy);
-    ctx.rotate(u.yaw * Math.PI / 180);
+    ctx.rotate(((u.gorunurYon !== undefined ? u.gorunurYon : u.yaw) * Math.PI) / 180);
     ctx.fillStyle = u.alt > 0 ? u.renk : "#8E8E93";
     ctx.strokeStyle = dark ? "#FFFFFF" : "#1D1D1F";
     ctx.lineWidth = 1.1;

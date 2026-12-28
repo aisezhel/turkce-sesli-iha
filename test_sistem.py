@@ -507,6 +507,23 @@ class TestSuruIhaKontrol(unittest.TestCase):
         self.assertEqual(gorevler[1]["gorev"]["tip"], "otonom")
         self.assertEqual(gorevler[2]["hedefler"], ["charlie"])
 
+        # v6.1: Çağrı kodu tekrar edilmeden 've' ile zincirleme ('10 metre kalk ve 20 metre ileri git' + miras)
+        z1, h1 = suru_gorev_paylastir("10 metre kalk ve 20 metre ileri git")
+        self.assertIsNone(h1)
+        self.assertEqual(len(z1), 2)
+        self.assertEqual(z1[0]["hedefler"], ["alfa", "bravo", "charlie"])
+        self.assertEqual(z1[1]["hedefler"], ["alfa", "bravo", "charlie"])
+
+        z2, h2 = suru_gorev_paylastir("alfa 10 metre kalk ve 10 metre sola git")
+        self.assertIsNone(h2)
+        self.assertEqual(len(z2), 2)
+        self.assertEqual(z2[0]["hedefler"], ["alfa"])
+        self.assertEqual(z2[1]["hedefler"], ["alfa"])
+
+        # v6.1: 'buraya' demeden kısa işaret bırakma ('işaret d bırak')
+        k_isaret = kargo_komut_coz("işaret d bırak")
+        self.assertEqual(k_isaret, {"eylem": "isaret_birak", "ad": "işaret d"})
+
         # Aynı kargo kutusunu iki İHA'ya atama -> çakışma reddi
         _, cakisma = suru_gorev_paylastir("alfa kutu a yı al, bravo kutu a yı al")
         self.assertIsNotNone(cakisma)

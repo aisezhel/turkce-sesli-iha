@@ -22,7 +22,7 @@ def menu_yazdir():
     print("  TÜRKÇE SESLİ KOMUTLA İHA KONTROLÜ — SUNUM VE DOĞRULAMA MENÜSÜ")
     print("=" * 68)
     print("  [Simülatör Gerektirmeyen Test ve Ölçümler]")
-    print("   1) Otomatik Güvenlik ve ONNX Birim Testleri (26 test)")
+    print("   1) Otomatik Güvenlik ve ONNX Birim Testleri (31 test)")
     print("   2) Saf ONNX + NumPy Canlı Motor ve Bellek Ölçümü (PyTorch yok)")
     print("   3) Tek Çekirdek (1 CPU) Kısıtlı Kaynak Ölçümü")
     print("   4) Klasik ML (TF-IDF + SVM/LogReg) vs Model B1 Karşılaştırması")
@@ -41,11 +41,12 @@ def menu_yazdir():
     print("  15) Eller Serbest Sesli Uçuş (Uyanma Kelimesi: komut / asistan / iha)")
     print("  16) Canlı Web Yer Kontrol Kokpiti (http://localhost:8080)")
     print("  17) 3D Yasaklı Bölge ve Otomatik Engelden Kaçınma Testi")
+    print("  18) Rüzgâr (8 m/s) ve Sensör Arıza Enjeksiyon Stres Testi")
     print()
     print("  [Kara Kutu ve Veri Toplama Hattı]")
-    print("  18) Mevcut Kara Kutu Günlüğünden Rapor Üret (ucus_kaydi.csv)")
-    print("  19) Gelen Gönüllü Sesleri Yerel Karantina Denetiminden Geçir")
-    print("  20) Google Drive Otomatik Senkron (İndir -> Filtrele -> Birleştir -> Sil)")
+    print("  19) Mevcut Kara Kutu Günlüğünden Rapor Üret (ucus_kaydi.csv)")
+    print("  20) Gelen Gönüllü Sesleri Yerel Karantina Denetiminden Geçir")
+    print("  21) Google Drive Otomatik Senkron (İndir -> Filtrele -> Birleştir -> Sil)")
     print()
     print("   0) Çıkış")
     print("=" * 68)
@@ -55,7 +56,7 @@ def main():
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     while True:
         menu_yazdir()
-        secim = input("Seçiminiz (0-20): ").strip()
+        secim = input("Seçiminiz (0-21): ").strip()
 
         if secim == "0":
             print("Çıkış yapıldı.")
@@ -106,13 +107,15 @@ def main():
         elif secim == "17":
             calistir_komut([PY, "engel_test.py"])
         elif secim == "18":
-            calistir_komut([PY, "kara_kutu_ozet.py"])
+            calistir_komut([PY, "stres_testi.py"])
         elif secim == "19":
-            calistir_komut([PY, "ses_denetle.py"])
+            calistir_komut([PY, "kara_kutu_ozet.py"])
         elif secim == "20":
+            calistir_komut([PY, "ses_denetle.py"])
+        elif secim == "21":
             calistir_komut([PY, "drive_senkron.py"])
         else:
-            print("Geçersiz seçim. Lütfen 0 ile 20 arasında bir sayı girin.")
+            print("Geçersiz seçim. Lütfen 0 ile 21 arasında bir sayı girin.")
 
 
 if __name__ == "__main__":

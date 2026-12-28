@@ -298,7 +298,7 @@
     <div class="meta-strip">
       <span><b>Geliştirici:</b> Murat Can Tiken</span>
       <span><b>Danışman:</b> Doç. Dr. Savaş Takan</span>
-      <span><b>Sürüm:</b> v3.4 (Sim-to-Real)</span>
+      <span><b>Sürüm:</b> v4.0 (Sim-to-Real + Otonom Görev)</span>
       <span><b>Lisans:</b> MIT Açık Kaynak</span>
     </div>
 
@@ -308,7 +308,7 @@
       <div class="kpi"><div class="k">Görev Başarımı</div><div class="v">20 / 20</div><div class="d">200/200 komut (%100.0)</div></div>
       <div class="kpi"><div class="k">Yanlış Kabul</div><div class="v">%0.0</div><div class="d">0.95 eşiği (0/87)</div></div>
       <div class="kpi"><div class="k">15 dB Gürültü</div><div class="v">%87.5</div><div class="d">Pervane filtresi (+4.2 puan)</div></div>
-      <div class="kpi"><div class="k">Otomatik CI Test</div><div class="v">26 / 26</div><div class="d">PyTorch olmadan &lt; 1 sn</div></div>
+      <div class="kpi"><div class="k">Otomatik CI Test</div><div class="v">31 / 31</div><div class="d">PyTorch olmadan &lt; 1 sn</div></div>
     </div>
 
     <section id="ozet">
@@ -332,8 +332,8 @@
       <h3>Model Karşılaştırması ve Nöral-Sembolik Sayısal Sadakat</h3>
       <p>Serbest Türkçe sözcük sırası ve konuşma tanıma bozulmalarıyla üretilen 8.400 cümlelik şablon kümesi ve 38 cümlelik dış-dağılım doğal konuşma sınavı (<code>elle_test_son.tsv</code>) üzerinde klasik ML (<code>TF-IDF + Linear SVM</code>), sıfırdan 1.4M Transformer (<code>Model B1</code>) ve ön-eğitimli <code>BERTurk</code> (110M) kıyaslanmıştır. Dizi düzeyinde bilgi damıtması ile Model B1'in doğal konuşma başarısı aynı <code>1.69 MB</code> boyutta <code>%55.3</code>'ten <code>%76.3</code>'e çıkarılmıştır. Eğitim dışı serbest sayılarda (<code>37 derece sağa dönün</code>, <code>17 metre ileri git</code>) basamak kaybını sıfırlayan deterministik <code>_sayisal_sadakat_duzelt</code> katmanı eklenmiştir.</p>
 
-      <h3>Gürültüye Duyarlı Model C ve Saf NumPy Pervane Filtresi</h3>
-      <p>Model C (<code>8.26M</code>, <code>9.67 MB</code> ONNX INT8), 90-160 Hz değişken pervane harmonikleri ve 3-20 dB rüzgâr gürültüsü ile eğitilerek 5 dB ağır gürültüde <code>%37.5</code>'ten <code>%75.0</code>'a çıkmıştır. Saf NumPy iki aşamalı spektral pervane filtresi (<code>-19.0 dB</code> motor bandı bastırma, <code>21.7 ms</code>), 15 dB gürültüde <code>A+B</code> başarısını <code>%83.3</code>'ten <code>%87.5</code>'e yükseltmiştir.</p>
+      <h3>Gürültüye Duyarlı Model C ve Uyarlamalı SNR Pervane Filtresi</h3>
+      <p>Model C (<code>8.26M</code>, <code>9.67 MB</code> ONNX INT8), 90-160 Hz değişken pervane harmonikleri ve 3-20 dB rüzgâr gürültüsü ile eğitilerek 5 dB ağır gürültüde <code>%37.5</code>'ten <code>%75.0</code>'a çıkmıştır. Saf NumPy kör SNR akustik kapısı (<code>gurultu_filtre.py</code>, <code>8.7 ms</code>, <code>123.4 MB</code> RAM), sessiz ortamda (<code>ort. 20.3 dB</code>) sabit filtrenin kaybını <code>+8.3 puan</code> geri kazanırken (<code>%83.3</code>) 15 dB gürültüde (<code>ort. 8.9 dB</code>) <code>%87.5</code> başarısını (<code>+4.2 puan</code>) korumuştur.</p>
     </section>
 
     <section id="guvenlik">
@@ -343,6 +343,7 @@
         <li><b>Uçuş Sınırları ve 50 m Geofence:</b> Mesafe <code>1-20 m</code>, irtifa <code>2-30 m</code>, hız <code>1-10 m/s</code> ve merkezden en fazla <code>50 m</code> yarıçap sınırı.</li>
         <li><b>3B Yasaklı Bölge ve Güvenli Dönüş:</b> <code>Kuzey Kulesi (11, 0, r=3 m, h=25 m)</code> ve <code>Doğu Yasaklı Bölge (0, 12, r=3 m, h=25 m)</code> için <code>1.5 m</code> emniyet paylı teğet geçiş ve kuleye çarpmadan eve dönüş (<code>eve_don</code>).</li>
         <li><b>Donanım Fail-Safe Kilitleri:</b> <code>MAV_TYPE_GCS</code> süzgeçli pilot devralma kilidi, batarya <code>&lt; %25</code> acil kısıtı, GPS 3D Fix (<code>&ge; 6</code> uydu) zorunluluğu ve <code>--gercek-iha</code> profilinde sesle motor <code>arm</code> yasağı.</li>
+        <li><b>Otonom Görev Şablonları ve Konum Hafızası (<code>otonom_gorev.py</code>):</b> 3B kırmızı yasaklı kulelerin etrafından otomatik dolanan Arama-Kurtarma (SAR) zikzak alan tarama, 360° çember gözetleme ve kalıcı anlamsal konum hafızası (<code>"burayı hedef a olarak kaydet"</code> &rarr; <code>"hedef a'ya dön"</code>) canlı kokpit, sesli uçuş ve web demosuna entegre edilmiştir.</li>
         <li><b>Kitle Kaynaklı Veri ve Anti-Troll QA:</b> Mobil ses toplama sayfası (<code>ses_toplama.html</code>), sunucusuz karantina alıcısı, 3 katmanlı troll filtresi (<code>ses_denetle.py</code>) ve tek komutla otomatik Drive senkronizasyonu (<code>drive_senkron.py</code>).</li>
       </ul>
     </section>
@@ -358,11 +359,12 @@
             <tr><td>Model B2 (Ön-eğitimli <code>BERTurk</code> 110M)</td><td>%97.5 / %94.7 (36/38)</td><td>Öğretmen model üst sınırı</td></tr>
             <tr><td>Model A (<code>whisper-tiny</code> İnce Ayar WER)</td><td>%91.7 &rarr; %41.7</td><td>63 kayıt ile 50.0 puan düşüş</td></tr>
             <tr><td>Model C v2 (Sessiz / 15 dB / 5 dB)</td><td>%83.3 / %83.3 / %75.0</td><td>Gürültülü eğitimle 5 dB'de +37.5 puan artış</td></tr>
-            <tr><td><code>A+B</code> v2.4 + Pervane Filtresi (15 dB)</td><td>%87.5 (21/24)</td><td>21.7 ms, -19.0 dB motor bastırma; &ge; %85 ölçütü aşıldı</td></tr>
+            <tr><td><code>A+B</code> v2.4 + Uyarlamalı SNR Kapısı (Sessiz / 15 dB / 5 dB)</td><td>%83.3 / %87.5 / %75.0</td><td>8.7 ms, 123.4 MB RAM; sabit filtreye göre sessizde +8.3p, 15 dB'de +4.2p</td></tr>
             <tr><td>Saf ONNX + NumPy Canlı Motor Tepe RAM</td><td>184.9 MB</td><td>PyTorch: False, Transformers: False (940.5 MB'tan 5.1x düşüş)</td></tr>
             <tr><td>Resmi 20 Tekrarlı Görev Başarımı</td><td>20 / 20 (%100.0)</td><td>200/200 komut, 105.0 MB RAM</td></tr>
             <tr><td>Zincirleme Ön-Uçuş ve 3B Kule Kaçınma</td><td>5 / 5 ve 4 / 4 + Canlı OK</td><td>60 m Geofence, 100 m ve kule çarpışma koruması</td></tr>
-            <tr><td>Sim-to-Real Fail-Safe ve Otomatik CI</td><td>7 / 7 ve 26 / 26 (&lt; 1 sn)</td><td>GitHub Actions üzerinde her commit ile doğrulama</td></tr>
+            <tr><td>Rüzgâr (8 m/s) ve Sensör Arıza Stres Testi</td><td>4 / 4 (Sapma: 0.21 m)</td><td>29 km/sa yan rüzgârda kule kaçınma + LOITER (499.7 ms) + pil + GPS kilidi</td></tr>
+            <tr><td>Sim-to-Real Fail-Safe ve Otomatik CI</td><td>7 / 7 ve 31 / 31 (&lt; 1 sn)</td><td>GitHub Actions üzerinde her commit ile doğrulama</td></tr>
           </tbody>
         </table>
       </div>
@@ -404,7 +406,7 @@
 
     <section id="sunum">
       <h2>8. Tek Komutla Sunum Menüsü (<code>demo_menu.py</code>)</h2>
-      <p>Tüm simülatörsüz testler, kısıtlı kaynak ölçümleri, 3B kaçınma, canlı kokpit, eller serbest sesli uçuş ve otomatik Google Drive senkronizasyonu <code>python demo_menu.py</code> üzerinden 1'den 20'ye kadar tek ekrandan başlatılabilir.</p>
+      <p>Tüm simülatörsüz testler, kısıtlı kaynak ölçümleri, 3B kaçınma, otonom görevler, 8 m/s rüzgâr ve arıza enjeksiyon stres testi, canlı kokpit, eller serbest sesli uçuş ve otomatik Google Drive senkronizasyonu <code>python demo_menu.py</code> üzerinden 1'den 21'e kadar tek ekrandan başlatılabilir.</p>
     </section>
 
     <footer>

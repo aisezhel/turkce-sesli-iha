@@ -21,6 +21,7 @@ from otonom_gorev import (
     hafiza_kaydet_nokta,
     hafizadan_rota_hesapla,
 )
+from stres_testi import ariza_matrisi_dogrula
 
 
 class TestTurkceNormalizer(unittest.TestCase):
@@ -400,6 +401,12 @@ class TestOtonomGorevVeHafiza(unittest.TestCase):
             self.assertGreater(len(rota), 1)
             self.assertEqual(rota[-1], (20.0, 0.0))
             self.assertIn("KACINMA", bilgi)
+
+    def test_stres_ariza_matrisi(self):
+        sonuclar = ariza_matrisi_dogrula()
+        self.assertEqual(len(sonuclar), 3)
+        for _, gecti in sonuclar:
+            self.assertTrue(gecti)
 
 
 if __name__ == "__main__":

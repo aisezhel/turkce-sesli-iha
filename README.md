@@ -112,6 +112,9 @@ flowchart TB
 | **Dönüş (Serbest Açı)** | "doksan derece sağa dön" / "otuz yedi derece sağa dönün" | `don sag 90` / `don sag 37` | `MAV_CMD_CONDITION_YAW` |
 | **Hız** | "yavaşla" / "hızı ona çıkar" | `hiz 2` / `hiz 10` | `MAV_CMD_DO_CHANGE_SPEED` |
 | **Zincirleme Görev** | "kalk on metre ve beş metre ileri git sonra eve dön" | Sıralı uçuş planı + ön-uçuş simülasyonu | Atomik doğrulama sonrası sıralı yürütme |
+| **Otonom Alan Tarama (SAR)** | "alanı tara" / "yirmi metre bölgeyi tara" | `alan_tara` (3B kule kaçınmalı zikzak grid) | Çoklu `MAV_FRAME_LOCAL_NED` arama rotası |
+| **360° Çember Gözetleme** | "çember çiz" / "on metre yarıçapla gözetle" | `cember_tara` (8 noktalı güvenli yörünge) | Geofence ve kule korumalı dairesel keşif |
+| **Anlamsal Konum Hafızası** | "burayı hedef a olarak kaydet" -> "hedef a'ya dön" | `nokta_kaydet` / `noktaya_git` | Kalıcı konum kaydı ve kaçınmalı geri dönüş |
 | **Eller Serbest Uyanma** | "komut, on metre kalk" / "asistan" | Uyanma kelimesi ayıklanır; sohbet yoksayılır | Klavyesiz sürekli dinleme (`--eller-serbest`) |
 | **Onay / İptal** | "onayla" / "onaylıyorum" / "evet" / "iptal" | Model C + `whisper.cpp` çift doğrulama | Sistem içi fail-safe onay (~200 ms) |
 | **Reddet** | "bana kahve getir" / "motoru kapat" | `reddet` | Güvenlik katmanınca engellenir |
@@ -139,10 +142,11 @@ flowchart TB
 | **İki Aşamalı (`A + B` v2.0:** `whisper.cpp` + Model B1) | `%75.0` (18/24) | `%75.0` (18/24) | `%58.3` (14/24) |
 | **Model C v1** (Tek model, temiz eğitim) | `%75.0` (18/24) | `%62.5` (15/24) | `%37.5` (9/24) |
 | **Model C v2** (Tek model, gürültülü ve hız çoğaltmalı eğitim) | **`%83.3` (20/24)** | `%83.3` (20/24) | **`%75.0` (18/24)** |
-| **İki Aşamalı (`A + B` v2.4 damıtmalı, Filtresiz)** | **`%83.3` (20/24)** | `%83.3` (20/24) | **`%75.0` (18/24)** |
-| **İki Aşamalı (`A + B` v2.4 + Saf NumPy Pervane Filtresi, `21.7 ms`)** | `%75.0` (18/24) (-8.3) | **`%87.5` (21/24)** (+4.2 puan) | **`%75.0` (18/24)** (+0.0) |
+| **İki Aşamalı (`A + B` v2.4 damıtmalı, Filtresiz)** | **`%87.5` (21/24)** | `%83.3` (20/24) | `%75.0` (18/24) |
+| **İki Aşamalı (`A + B` v2.4 + Sabit Pervane Filtresi, `21.7 ms`)** | `%75.0` (18/24) (-12.5) | **`%87.5` (21/24)** (+4.2 puan) | **`%75.0` (18/24)** (+0.0) |
+| **İki Aşamalı (`A + B` v2.4 + Uyarlamalı SNR Kapısı, `8.7 ms`)** | **`%83.3` (20/24)** (Sabite göre +8.3 puan) | **`%87.5` (21/24)** (+4.2 puan) | **`%75.0` (18/24)** (`Kapı: 24/24`) |
 
-> **Akustik Filtre Bulgusu (`gurultu_filtre.py`, `-19.0 dB` motor bandı bastırma, `123.5 MB` RAM):** Saf NumPy ile geliştirilen iki aşamalı spektral gürültü filtresi, orta seviye pervane gürültüsünde (`15 dB`) doğruluk oranını `%83.3` seviyesinden `%87.5` seviyesine taşıyarak `%85` gürültülü başarı ölçütünü aşmıştır. Sessiz ortamda ise temiz konuşma harmoniklerini hafifçe zayıflattığı (-8.3 puan) gözlemlenmiş; bu nedenle filtrenin yalnızca gürültülü ortamlarda uyarlamalı olarak etkinleştirilmesi gerektiği sonucuna varılmıştır.
+> **Uyarlamalı Akustik Kapı Bulgusu (`gurultu_filtre.py`, `8.7 ms`, `123.4 MB` RAM, `PyTorch: False`):** En sessiz `%5` (~100 ms) taban ile aktif `%80` konuşma çerçevelerinden hesaplanan kör SNR kapısı (`< 15.0 dB` eşiği), sessiz ortamda (`ort. 20.3 dB`) sabit filtrenin neden olduğu kaybı `+8.3 puan` geri kazanmış (`%75.0 -> %83.3`), orta pervane gürültüsünde (`15 dB`, `ort. 8.9 dB`) ise `%87.5` başarısını (`+4.2 puan`, `>= %85` hedefi) koruyarak çalışma süresini `21.7 ms`'den `8.7 ms`'ye düşürmüştür.
 
 ### 3. Kısıtlı Donanım (`1 CPU`), Saf ONNX Canlı Motor ve Görev Başarımı
 
@@ -163,7 +167,9 @@ flowchart TB
 - **Kitle Kaynaklı Ses Toplama, 3 Katmanlı Anti-Troll QA ve Otomatik Drive Senkronizasyonu (`ses_toplama.html` + `ses_denetle.py` + `drive_senkron.py` + `google_apps_script.gs`):**
   - Canlı gürültülü kafe testinde 15 kayıttan `13` temiz kayıt onaylanmış, `2` sahte kayıt otomatik elenmiştir (`%86.7` konuşmacı güveni).
   - `drive_senkron.py` ile Google Drive karantina klasöründeki paketler gizli anahtarla indirilir, 3 katmanlı süzgeçten geçirilir, temiz kayıtlar `ses_verisi/`'ne eklenir, düşük kaliteli paketler `cop_troll/`'a ayrılır ve işlenenler Drive'dan temizlenir.
-- **Otomatik Birim Testleri ve Sürekli Entegrasyon (`test_sistem.py` + GitHub Actions CI):** Her commit sonrası PyTorch yüklenmeden **`26 / 26`** güvenlik, sayısal sadakat, 3B kaçınma, eller serbest uyanma, Drive senkronizasyonu ve ONNX çıkarım testi (`< 1 sn`) otomatik olarak doğrulanmaktadır.
+- **Otonom Görev Şablonları ve Anlamsal Konum Hafızası (`otonom_gorev.py`):** 3B yasaklı kulelerin etrafından otomatik dolanan Arama-Kurtarma (SAR) zikzak alan tarama, 360° çember gözetleme yörüngesi ve kalıcı konum hafızası (`"burayı hedef a olarak kaydet"` -> `"hedef a'ya dön"`) hem Canlı Kokpit, hem sesli uçuş, hem WebAssembly demosuna entegre edilmiştir.
+- **Otomatik Rüzgâr ve Sensör Arıza Enjeksiyon Stres Testi (`stres_testi.py`):** ArduPilot SITL üzerinde `8.0 m/s` (29 km/sa) şiddetli yan rüzgâr + türbülans altında 3B kule kaçınma uçuşu hedefe yalnızca **`0.21 m` sapmayla** ulaşmış; uçuş ortası ani pilot devralma (`LOITER`, `499.7 ms`), düşük batarya çökmesi (`%18 < %25`) ve ani GPS kopması (`Fix=0`) güvenlik kilitleri **`4 / 4`** doğrulanmıştır.
+- **Otomatik Birim Testleri ve Sürekli Entegrasyon (`test_sistem.py` + GitHub Actions CI):** Her commit sonrası PyTorch yüklenmeden **`31 / 31`** güvenlik, sayısal sadakat, uyarlamalı SNR kapısı, 3B kaçınma, otonom görev, arıza matrisi, eller serbest uyanma, Drive senkronizasyonu ve ONNX çıkarım testi (`< 1 sn`) otomatik olarak doğrulanmaktadır.
 
 ---
 
@@ -187,7 +193,10 @@ Depoda eğitilmiş model ağırlıkları (`komut_modeli.pt`, `komut_modeli_int8.
 
 ## Dosya Yapısı
 
-- `demo_menu.py` — 20 maddelik çevrimdışı test, ölçüm, kokpit, uçuş ve senkronizasyon sunum menüsü
+- `demo_menu.py` — 21 maddelik çevrimdışı test, ölçüm, kokpit, otonom görev, stres testi ve senkronizasyon sunum menüsü
+- `otonom_gorev.py` — 3B kule kaçınmalı SAR alan tarama, 360° çember gözetleme ve anlamsal konum hafızası modülü
+- `stres_testi.py` — ArduPilot SITL 8 m/s yan rüzgâr, pilot devralma, batarya çökmesi ve GPS kopması arıza enjeksiyon stres testi
+- `proje_raporu.html` — Açık/Koyu tema geçişli, tek tıkla A4 PDF yazdırılabilir kurumsal proje raporu
 - `ayarlar.json` — Sim-to-Real bağlantı adresi, 3B yasaklı bölge koordinatları ve güvenlik sınırları
 - `onnx_motor.py` — PyTorch/Transformers gerektirmeyen saf NumPy Slaney Mel + 8-bit ONNX motoru ve Sayısal Sadakat Koruması
 - `planlayici.py` — Türkçe zincirleme komut ayırıcı, atomik ön-uçuş durum simülasyonu ve eller serbest uyanma kelimesi çözücüsü
@@ -200,7 +209,7 @@ Depoda eğitilmiş model ağırlıkları (`komut_modeli.pt`, `komut_modeli_int8.
 - `komut.py` — Altı katmanlı güvenlik doğrulayıcısı (mesafe, irtifa, hız, 50 m geofence, 3B engel kaçınma, pilot devralma, batarya, GPS ve gerçek İHA arm kilidi)
 - `sesli_ucus.py` — Hibrit (`Model C` hızlı yol/onay + tekli/zincirleme `A+B` + TTS + Kara Kutu + `--eller-serbest` + `--gercek-iha`) ana uçuş programı
 - `ses_toplama.html` / `google_apps_script.gs` / `ses_denetle.py` / `drive_senkron.py` — Kitle kaynaklı 16 kHz ses toplama arayüzü, sunucusuz karantina API'si, 3 katmanlı Anti-Troll denetçisi ve tam otomatik Drive senkronizasyonu
-- `test_sistem.py` / `.github/workflows/ci.yml` — 26 testlik otomatik birim, güvenlik, kaçınma, uyanma ve senkronizasyon paketi ile GitHub Actions CI iş akışı
+- `test_sistem.py` / `.github/workflows/ci.yml` — 31 testlik otomatik birim, güvenlik, kaçınma, otonom görev, SNR kapısı ve senkronizasyon paketi ile GitHub Actions CI iş akışı
 - `sim2real_test.py` / `gorev_testi.py` / `gorev_zincir_test.py` / `gorev_20_test.py` — Otomatik uçuş ve güvenlik doğrulama scriptleri
 - `veri_uret.py` / `model_komut.py` / `model_c_canli.py` / `onnx_cevir.py` / `kisitli_olcum.py` / `baseline_karsilastirma.py` / `esik_test.py` / `gurultu_testi.py` / `ses_test.py` / `ses_topla.py` — Veri üretimi, eğitim, nicemleme ve deney modülleri
 - `index.html` / `app.py` — Sunucusuz WebAssembly ONNX canlı web demosu

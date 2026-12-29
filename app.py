@@ -215,7 +215,7 @@ with gr.Blocks(title="Türkçe Sesli Komutla İHA Kontrolü") as demo:
     gr.Markdown(
         "# 🚁 Küçük Transformer Modelleriyle Türkçe Sesli Komutla İHA Kontrolü\n"
         "**PyTorch olmadan saf ONNX 8-bit (`Model B1: 1.69 MB`, `Model C v2: 9.67 MB`)** üzerinde çalışan canlı demo. "
-        "Kod deposu: [github.com/aisezhel/turkce-sesli-iha](https://github.com/aisezhel/turkce-sesli-iha)"
+        "Kod deposu: [github.com/muratcantiken/turkce-sesli-iha](https://github.com/muratcantiken/turkce-sesli-iha)"
     )
 
     with gr.Tab("💬 Metin Komutu + Güvenlik Simülatörü (Model B1)"):

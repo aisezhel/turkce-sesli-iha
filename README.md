@@ -1,3 +1,5 @@
+> **English Overview:** Fully offline voice-controlled autonomous UAV and dynamic 6-UAV swarm platform over MAVLink (`ArduPilot SITL`, `3D Gazebo Jetty`, Web Cockpit). Runs a 1.4M-parameter char-level Seq2Seq Transformer distilled from BERTurk (110M) and quantized to **ONNX INT8 (1.69 MB, 13.5 ms CPU)** alongside a direct audio model (**9.67 MB**) in a zero-PyTorch ONNX + NumPy runtime (**184.9 MB peak RAM** on 1 CPU core), backed by a 7-layer safety validator, 56-dim MFCC pilot voice biometrics (`96.0%` TAR/TRR), **277 automated GitHub Actions CI tests**, live browser demos, and an [IEEE-format technical paper](https://aisezhel.github.io/turkce-sesli-iha/bildiri_ieee_siu.pdf).
+
 <div align="center">
 
 # Küçük Transformer Modelleriyle Türkçe Sesli Komutla İHA Kontrolü

@@ -1,4 +1,4 @@
-> **English Overview:** Fully offline voice-controlled autonomous UAV and dynamic 6-UAV swarm platform over MAVLink (`ArduPilot SITL`, `3D Gazebo Jetty`, Web Cockpit). Runs a 1.4M-parameter char-level Seq2Seq Transformer distilled from BERTurk (110M) and quantized to **ONNX INT8 (1.69 MB, 13.5 ms CPU)** alongside a direct audio model (**9.67 MB**) in a zero-PyTorch ONNX + NumPy runtime (**184.9 MB peak RAM** on 1 CPU core), backed by a 7-layer safety validator, 56-dim MFCC pilot voice biometrics (`96.0%` TAR/TRR), **277 automated GitHub Actions CI tests**, live browser demos, and an [IEEE-format technical paper](https://aisezhel.github.io/turkce-sesli-iha/bildiri_ieee_siu.pdf).
+> **English Overview:** Fully offline voice-controlled autonomous UAV and dynamic 6-UAV swarm platform over MAVLink (`ArduPilot SITL`, `3D Gazebo Jetty`, Web Cockpit). Runs a 1.4M-parameter char-level Seq2Seq Transformer distilled from BERTurk (110M) and quantized to **ONNX INT8 (1.69 MB, 13.5 ms CPU)** alongside a direct audio model (**9.67 MB**) in a zero-PyTorch ONNX + NumPy runtime (**184.9 MB peak RAM** on 1 CPU core), backed by a 7-layer safety validator, 56-dim MFCC pilot voice biometrics (`96.0%` TAR/TRR), **277 automated tests** (43 GitHub Actions CI + 120 Turkish NLP stress + 114 Web QA), live browser demos, and an [IEEE-format technical paper](https://muratcantiken.github.io/turkce-sesli-iha/bildiri_ieee_siu.pdf).
 
 <div align="center">
 
@@ -24,8 +24,8 @@
 
 Bu proje, internet bağlantısına ihtiyaç duymadan (çevrimdışı) çalışan Türkçe sesli komutları yapılandırılmış uçuş komutlarına dönüştüren, yedi katmanlı güvenlik doğrulayıcısı (yetkili pilot ses biyometrisi ve dinamik akıllı dönüş enerji bütçesi dâhil) ile 3B yasaklı bölge engelden kaçınma planlayıcısından geçiren ve standart MAVLink protokolü üzerinden **ArduPilot SITL**, **Mission Planner**, **Canlı Web Yer Kontrol Kokpiti** ve **3D Gazebo Jetty** ortamındaki dört pervaneli bir İHA'yı yöneten hibrit bir yapay zekâ kontrol sistemidir. Mimari, bağlantı adresi ve güvenlik profili üzerinden gerçek Pixhawk/ArduPilot donanımına geçişe (Sim-to-Real) uyumlu olacak şekilde tasarlanmıştır.
 
-- **Tarayıcıda Kurulumsuz Tekil İHA Demosu (v6.0):** [Hugging Face Spaces](https://huggingface.co/spaces/muratcantiken/turkce-sesli-iha) · [GitHub Pages](https://muratcantiken.github.io/turkce-sesli-iha/) (WebAssembly üzerinde doğrudan çalışan `1.69 MB` ONNX INT8 model, sayısal sadakat koruması, aç/kapa 3B yasaklı kule kaçınması, fiziksel kargo/işaret taşıma, SAR tarama / 360° çember, döngü planlayıcısı ve 50 m geofence radarı).
-- **Tarayıcıda Çoklu İHA Sürü Demosu (v6.0):** [Sürü İHA Çoklu Görev Demosu](https://muratcantiken.github.io/turkce-sesli-iha/suru_demo.html) (sekmeli dinamik filo ve `+ İHA Ekle`, tek cümlede paralel çoklu görev paylaşımı *"alfa kutu a'yı al ve b işaretine götür, bravo alanı tara, charlie çember çiz"*, kargo çift-atama çakışma kilidi, döngü desteği, yönlü İHA okları, V/Üçgen/Çizgi formasyonları, `>= 3.5 m` çarpışma önleme, aç/kapa 3B kuleler ve CSV kara kutu indirme).
+- **Tarayıcıda Kurulumsuz Tekil İHA Demosu (v6.4):** [Hugging Face Spaces](https://huggingface.co/spaces/muratcantiken/turkce-sesli-iha) · [GitHub Pages](https://muratcantiken.github.io/turkce-sesli-iha/) (WebAssembly üzerinde doğrudan çalışan `1.69 MB` ONNX INT8 model, sayısal sadakat koruması, aç/kapa 3B yasaklı kule kaçınması, fiziksel kargo/işaret taşıma, SAR tarama / 360° çember, döngü planlayıcısı ve 50 m geofence radarı).
+- **Tarayıcıda Çoklu İHA Sürü Demosu (v6.4):** [Sürü İHA Çoklu Görev Demosu](https://muratcantiken.github.io/turkce-sesli-iha/suru_demo.html) (sekmeli dinamik filo ve `+ İHA Ekle`, tek cümlede paralel çoklu görev paylaşımı *"alfa kutu a'yı al ve b işaretine götür, bravo alanı tara, charlie çember çiz"*, kargo çift-atama çakışma kilidi, döngü desteği, yönlü İHA okları, V/Üçgen/Çizgi formasyonları, `>= 3.5 m` çarpışma önleme, aç/kapa 3B kuleler ve CSV kara kutu indirme).
 - **Kitle Kaynaklı Ses Toplama Platformu (50 Komut):** [Gönüllü Türkçe İHA Ses Katkı Sayfası](https://muratcantiken.github.io/turkce-sesli-iha/ses_toplama.html) (mevcut 40 temel komutu bozmadan eklenen 10 ileri otonom/kargo/döngü/sürü komutuyla toplam 50 komut, 10 kayıtla teslim kolaylığı, 16 kHz WAV karantina aktarımı ve 3 katmanlı Anti-Troll denetimi).
 
 ---
@@ -204,7 +204,7 @@ flowchart TB
 
 ---
 
-## Ekosistem Uyumluluk Matrisi ve Modüller Arası Sinerji (v6.0)
+## Ekosistem Uyumluluk Matrisi ve Modüller Arası Sinerji (v6.4)
 
 Projeye eklenen her modül, mevcut yetenekleri zayıflatmadan izole güvenlik sınırlarıyla çalışacak ve diğer modülleri doğrudan güçlendirecek şekilde tasarlanmıştır:
 

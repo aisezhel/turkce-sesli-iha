@@ -1,8 +1,30 @@
 \documentclass[conference]{IEEEtran}
 
-% Türkçe karakter ve UTF-8 desteği (Overleaf pdfLaTeX ile doğrudan derlenir)
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
+% Türkçe karakter ve UTF-8 desteği (Overleaf pdfLaTeX ve Tectonic/XeLaTeX uyumlu)
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\else
+  \usepackage{fontspec}
+  \setmainfont[
+    Language = Turkish,
+    BoldFont = texgyretermes-bold.otf,
+    ItalicFont = texgyretermes-italic.otf,
+    BoldItalicFont = texgyretermes-bolditalic.otf
+  ]{texgyretermes-regular.otf}
+  \setmonofont[
+    Scale = 0.86,
+    BoldFont = texgyrecursor-bold.otf,
+    ItalicFont = texgyrecursor-italic.otf,
+    BoldItalicFont = texgyrecursor-bolditalic.otf
+  ]{texgyrecursor-regular.otf}
+  % XeTeX küçük-büyük harf (\scshape / \MakeUppercase) Türkçe İ/I eşlemesi
+  \uccode`\i="0130
+  \lccode"0130=`\i
+  \uccode"0131=`\I
+  \lccode`\I="0131
+\fi
 \usepackage[turkish,shorthands=off]{babel}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
@@ -73,7 +95,7 @@ Komut çözümleme eğitimi için Türkçe serbest sözcük sırası ve \%15 kar
 Acil komutlar (\texttt{in}, \texttt{bekle}, \texttt{eve\_don}) ve sesli onay için doğrudan ses dalgasından karar veren \textbf{Model~C}~\cite{radford2023whisper}, diğer komutlar için \textbf{Model~A + Model~B1} hattı çalışmaktadır:
 \begin{itemize}
   \item \textbf{Model~A (Konuşma Tanıma):} \texttt{openai/whisper-tiny} 63 Türkçe uçuş kaydıyla ince ayarlanarak WER \%91.7'den \%41.7'ye düşürülmüştür; canlı uçuşta 8-bit \texttt{whisper.cpp} (\texttt{ggml-small-q8\_0}) kullanılmaktadır.
-  \item \textbf{Model~B1 (1.4M Transformer + Sayısal Sadakat):} 44 karakterlik harf bazlı Encoder-Decoder Transformer~\cite{vaswani2017attention} sıfırdan eğitilmiş, \texttt{BERTurk}~\cite{schweter2020berturk} öğretmen modelinden 1.164 etiketsiz cümle üzerinde dizi düzeyinde bilgi damıtması~\cite{hinton2015distilling,kim2016sequence} ve Sayısal Sadakat Koruması eklenerek serbest sayılarda (\textit{"37 derece"} $\rightarrow$ \texttt{don sag 37}) basamak kaybı sıfırlanmıştır.
+  \item \textbf{Model~B1 (1.4M Transformer + Sayısal Sadakat):} 44 karakterlik harf bazlı Encoder-Decoder Transformer~\cite{vaswani2017attention} sıfırdan eğitilmiş, \texttt{BERTurk}~\cite{schweter2020berturk} öğretmen modelinden 1.164 etiketsiz cümle üzerinde dizi düzeyinde bilgi damıtması~\cite{hinton2015distilling,kim2016sequence} ve Sayısal Sadakat Koruması eklenerek serbest sayılarda (\textit{``37 derece''} $\rightarrow$ \texttt{don sag 37}) basamak kaybı sıfırlanmış; zarf-fiil ve karma zincir normalleştiriciyle 120/120 doğal Türkçe stres senaryosu hatasız çözümlenmiştir.
   \item \textbf{Model~C (Gürültüye Duyarlı Sınıflandırıcı):} Whisper kodlayıcısının ilk 150 çerçevesi (3~sn) + Dikkatli Havuzlama (8.26M) üzerine 90--160~Hz pervane harmonikleri, 3--20~dB rüzgâr gürültüsü ve \%90--110 hız çoğaltması uygulanmıştır.
   \item \textbf{Saf NumPy + 8-bit ONNX:} 80 bantlı Slaney Mel-spektrogramı saf NumPy ile yazılarak canlı çıkarımdan PyTorch/Transformers çıkarılmış, INT8 nicemleme~\cite{onnxruntime} ile modeller 1.69~MB (B1) ve 9.67~MB (C) boyutlarına indirilmiştir.
 \end{itemize}
@@ -90,7 +112,7 @@ Yetkisiz kişilerin sesli komut vermesini önleyen \textbf{7. Katman Ses Biyomet
 \subsection{Yedi Katmanlı Güvenlik, Smart RTH, 3B Kaçınma ve Sürü}
 Her komut şu yedi katmandan geçer: (1)~güven eşiği ve hibrit sesli onay; (2)~mesafe (1--20~m), irtifa (2--30~m) ve hız (1--10~m/s) sınırları; (3)~$R_{\max}=50$~m geofence; (4)~\texttt{MAV\_TYPE\_GCS} süzgeçli pilot devralma kilidi; (5)~GPS 3D~Fix ($\ge 6$~uydu) ve \textbf{Dinamik Akıllı Eve Dönüş (Smart~RTH)} enerji bütçesi (mevcut konumdan 3B kulelerin etrafından dolanarak üsse dönüş + iniş + rüzgâr yedeği); (6)~\texttt{-{}-gercek-iha} profilinde sesle motor \texttt{arm} yasağı; (7)~yetkili pilot ses biyometrisi.
 
-Silindirik 3B yasaklı bölgelerde ($x_i, y_i, r_i, h_{\max,i}$) $d_{\min} < r_i + 1.5$~m ise teğet ara nokta rotası üretilir; \texttt{eve\_don}, SAR tarama, 360$^\circ$ gözetleme, tekrar/döngü planlayıcısı (\texttt{MAX\_TEKRAR}=10), \texttt{MAV\_CMD\_DO\_GRIPPER} kargo taşıma ve havada sesli kesme (~200~ms) aynı güvenlik çekirdeğini paylaşır. Çoklu İHA sürü katmanı ise paralel görev paylaşımı, kargo çakışma kilidi ve 3 eşzamanlı SITL MAVLink örneğinde $\ge 3.5$~m ayırmalı V/Üçgen/Çizgi formasyonları yürütür.
+Silindirik 3B yasaklı bölgelerde ($x_i, y_i, r_i, h_{\max,i}$) $d_{\min} < r_i + 1.5$~m ise teğet ara nokta rotası üretilir; \texttt{eve\_don}, SAR tarama, 360$^\circ$ gözetleme, tekrar/döngü planlayıcısı (\texttt{MAX\_TEKRAR}=10), \texttt{MAV\_CMD\_DO\_GRIPPER} kargo taşıma ve havada sesli kesme ($\approx 200$~ms) aynı güvenlik çekirdeğini paylaşır. Çoklu İHA sürü katmanı ise paralel görev paylaşımı, kargo çakışma kilidi ve 3 eşzamanlı SITL MAVLink örneğinde $\ge 3.5$~m ayırmalı V/Üçgen/Çizgi formasyonları yürütür.
 
 %-------------------------------------------------------------------------------
 \section{Deneysel Sonuçlar ve Tartışma}
@@ -168,7 +190,7 @@ Güven Eşiği (0.95) Yanlış Kabul & $\le \%1.0$ & \textbf{\%0.0 (0/87)} \\
 Resmi 20 Tekrarlı Görev Başarımı & $\ge 18/20$ & \textbf{20/20 (\%100.0)} \\
 8.0~m/s Rüzgâr + Arıza Stres Testi & 4/4 & \textbf{4/4 (0.21~m sapma)} \\
 3 İHA Gerçek Çoklu SITL MAVLink Sürü & $\ge 3.5$~m & \textbf{4/4 (Min: 8.48~m)} \\
-Smart RTH + Kargo + Döngü + Sürü CI & Tam Geçiş & \textbf{43/43 ($<1$~sn)} \\
+CI + Türkçe Stres + Web QA Doğrulama & Tam Geçiş & \textbf{43/43 · 120/120 · 114/114} \\
 \bottomrule
 \end{tabular}%
 }
@@ -189,6 +211,19 @@ Smart RTH + Kargo + Döngü + Sürü CI & Tam Geçiş & \textbf{43/43 ($<1$~sn)}
 \end{figure}
 
 Şekil~\ref{fig:kokpit} ve Şekil~\ref{fig:gazebo}, 25~m silindirik yasaklı bölge çevresindeki teğet kaçınma rotasını canlı kokpit ve 3D Gazebo'da doğrulamaktadır. Çevrimdışı Piper Türkçe TTS~\cite{piper} ile pilotun ekran bağımlılığı azaltılmış, kara kutu kayıtları 0.25x--2x hız kontrollü 3B tekrar oynatıcıya aktarılmıştır.
+
+%-------------------------------------------------------------------------------
+\subsection{Çoklu İHA Sürü, Doğal Türkçe Zarf-Fiil ve Uçtan Uca Ekosistem Doğrulaması}
+Sürü ölçeklenebilirliğini doğrulamak amacıyla üç eşzamanlı ArduCopter SITL örneği (\texttt{TCP~5760/5770/5780}) üzerinde gerçek çoklu MAVLink uçuşu gerçekleştirilmiştir. Sürü planlayıcısı; \texttt{V}, \texttt{Üçgen} ve \texttt{Çizgi} formasyonlarında tüm İHA'ları en az 3.5~m güvenli ayırma ile yönetmiş, Kuzey Kulesi çevresindeki kaçınmalı ortak görevde 4/4 başarım ve minimum \textbf{8.48~m} ayırma mesafesi elde etmiştir. Paralel görev paylaşımında kargo çift-atama kilidi aynı yükün iki İHA'ya atanmasını önlemektedir.
+
+Türkçenin günlük konuşma biçimlerini kapsamak üzere \mbox{\textit{-ıp/-ip}} ve \mbox{\textit{-dıktan}} \textit{sonra} zarf-fiilleri, ters kargo tamlamaları (\textit{``a kutusunu alıp b işaretine bırak''}) ve virgüllü karma zincirler tek çekirdekte normalleştirilmiştir. \textit{``10 metre kalk ve hızı 2 yapıp c işaretine gittikten sonra a kutusunu alıp b işaretine bırak''} şeklindeki 15 kelimelik karma komut; 3B yasaklı kuleler açıkken canlı ArduPilot SITL kokpitinde 4/4 adım ve hedef işarete \textbf{3~cm} hassasiyetle (\texttt{xy=(-5.99,\,14.03)}, 9.94~m) tamamlanmıştır. Tüm ekosistem; 120/120 doğal Türkçe stres senaryosu, 114/114 tarayıcı/DOM doğrulaması ve 43/43 GitHub Actions CI testiyle gerilemesiz (sıfır regresyon) doğrulanmıştır.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{gorseller/suru_canli_demo.png}
+  \caption{Dinamik Çoklu İHA Sürü Demosu: Alfa kargo teslimatı, Bravo SAR alan taraması ve Charlie 360$^\circ$ çember gözetlemesinin 3B kuleler açıkken paralel yürütülmesi (min ayırma 8.6~m).}
+  \label{fig:suru}
+\end{figure}
 
 %-------------------------------------------------------------------------------
 \section{Sonuç ve Gelecek Çalışmalar}
